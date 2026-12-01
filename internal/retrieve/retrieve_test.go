@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/metruzanca/sherpa/internal/kb"
 )
@@ -30,6 +31,20 @@ func (fakeEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error
 
 func (fakeEmbedder) Dimensions() int { return 3 }
 func (fakeEmbedder) Model() string   { return "fake" }
+
+type slowEmbedder struct{}
+
+func (slowEmbedder) Embed(ctx context.Context, _ []string) ([][]float32, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(100 * time.Millisecond):
+		return [][]float32{{1, 0, 0}}, nil
+	}
+}
+
+func (slowEmbedder) Dimensions() int { return 3 }
+func (slowEmbedder) Model() string   { return "slow" }
 
 func newTestStore(t *testing.T) *kb.Store {
 	t.Helper()
@@ -234,5 +249,29 @@ func TestRelatedTitles(t *testing.T) {
 	}
 	if len(titles) != 2 || titles[0] != "Damage" || titles[1] != "Serration" {
 		t.Fatalf("unexpected related titles: %#v", titles)
+	}
+}
+
+func TestEmbeddingTimeoutFallsBackToText(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "serration", Title: "Serration",
+		ContentHash: "serration", FactType: "items", Role: "facts",
+	}, []kb.ChunkInput{{Heading: "Serration > Overview", Text: "Serration adds base damage to rifles."}})
+
+	engine := New(store, slowEmbedder{}, Config{EmbeddingTimeout: 10 * time.Millisecond})
+	result, err := engine.Retrieve(ctx, Options{Query: "serration", FactType: "items"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Facts) == 0 {
+		t.Fatal("expected text search results after embedding timeout")
+	}
+	if len(result.Warnings) == 0 || !strings.Contains(result.Warnings[0], "embedding failed") {
+		t.Fatalf("expected an embedding timeout warning, got %#v", result.Warnings)
 	}
 }

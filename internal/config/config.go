@@ -27,6 +27,7 @@ func setDefaults() {
 	viper.SetDefault("OPENROUTER_APP_URL", "https://github.com/metruzanca/sherpa")
 	viper.SetDefault("EMBEDDING_MODEL", "openai/text-embedding-3-small")
 	viper.SetDefault("EMBEDDING_DIMENSIONS", 1536)
+	viper.SetDefault("EMBEDDING_TIMEOUT_SECONDS", 3)
 
 	viper.SetDefault("DB_PATH", "./data/sherpa.db")
 	viper.SetDefault("GAME_PROFILE", "./config/warframe.yaml")

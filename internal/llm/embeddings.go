@@ -34,9 +34,15 @@ type EmbeddingClient struct {
 }
 
 type embeddingRequest struct {
-	Model      string   `json:"model"`
-	Input      []string `json:"input"`
-	Dimensions int      `json:"dimensions,omitempty"`
+	Model      string             `json:"model"`
+	Input      []string           `json:"input"`
+	Dimensions int                `json:"dimensions,omitempty"`
+	Provider   *embeddingProvider `json:"provider,omitempty"`
+}
+
+type embeddingProvider struct {
+	Sort           string `json:"sort,omitempty"`
+	AllowFallbacks bool   `json:"allow_fallbacks,omitempty"`
 }
 
 type embeddingResponse struct {
@@ -82,6 +88,10 @@ func (c *EmbeddingClient) embedBatch(ctx context.Context, texts []string) ([][]f
 		Model:      c.ModelName,
 		Input:      texts,
 		Dimensions: c.Dimension,
+		Provider: &embeddingProvider{
+			Sort:           "latency",
+			AllowFallbacks: true,
+		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("cannot encode embedding request: %w", err)

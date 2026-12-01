@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
@@ -20,6 +21,7 @@ type Config struct {
 	GuidanceMinScore float64
 	GuidanceMaxChars int
 	WeakScore        float64
+	EmbeddingTimeout time.Duration
 }
 
 // Engine retrieves curated guidance and current facts.
@@ -65,6 +67,9 @@ func New(store *kb.Store, embedder llm.Embedder, cfg Config) *Engine {
 	}
 	if cfg.WeakScore <= 0 {
 		cfg.WeakScore = 0.008
+	}
+	if cfg.EmbeddingTimeout <= 0 {
+		cfg.EmbeddingTimeout = 3 * time.Second
 	}
 	return &Engine{Store: store, Embedder: embedder, Config: cfg}
 }
@@ -183,7 +188,13 @@ func (e *Engine) embed(ctx context.Context, text string, result *Result) []float
 	if e.Embedder == nil {
 		return nil
 	}
-	vectors, err := e.Embedder.Embed(ctx, []string{text})
+	embedCtx := ctx
+	var cancel context.CancelFunc
+	if e.Config.EmbeddingTimeout > 0 {
+		embedCtx, cancel = context.WithTimeout(ctx, e.Config.EmbeddingTimeout)
+		defer cancel()
+	}
+	vectors, err := e.Embedder.Embed(embedCtx, []string{text})
 	if err != nil {
 		result.Warnings = append(result.Warnings, "embedding failed: "+err.Error())
 		return nil
