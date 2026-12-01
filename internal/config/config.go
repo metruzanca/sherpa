@@ -35,8 +35,8 @@ func setDefaults() {
 	viper.SetDefault("HEALTH_ADDR", ":8080")
 
 	viper.SetDefault("CHAT_CONTEXT_MESSAGES", 6)
-	viper.SetDefault("CHAT_MAX_TOKENS", 300)
-	viper.SetDefault("CHAT_BUILD_MAX_TOKENS", 800)
+	viper.SetDefault("CHAT_MAX_TOKENS", 600)
+	viper.SetDefault("CHAT_BUILD_MAX_TOKENS", 1200)
 	viper.SetDefault("CHAT_MAX_CONTEXT_CHARS", 16000)
 	viper.SetDefault("CHAT_TIMEOUT_SECONDS", 60)
 	viper.SetDefault("CHAT_MAX_CONCURRENT", 4)
