@@ -22,6 +22,50 @@ sources:
       - Platinum
       - Trading
       - Forma
+      - The_Steel_Path
+      - Star_Chart
+      - Junction
+      - Arbitrations
+      - Archon_Hunt
+      - Sortie
+      - Nightwave
+      - Focus
+      - Operator
+      - Railjack
+      - Empyrean
+      - Duviri
+      - The_Duviri_Paradox
+      - The_Circuit
+      - Incarnon
+      - Status_Effect
+      - Elemental_Damage
+      - Armor
+      - Shield
+      - Health
+      - Void_Relic
+      - Void_Fissure
+      - Prime_Vault
+      - Prime_Resurgence
+      - Kuva_Lich
+      - Sisters_of_Parvos
+      - Adversary_System
+      - Helminth
+      - Archwing
+      - Necramech
+      - Amp
+      - Zaw
+      - Kitgun
+      - MOA
+      - Affinity
+      - Critical_Hit
+      - Multishot
+      - Factions
+      - Syndicate
+      - Mission
+      - Resources
+      - Riven_Mods
+      - The_New_War
+      - Angels_of_the_Zariman
     categories:
       - Warframes
       - Prime Weapons
@@ -30,12 +74,19 @@ sources:
       - Companion
       - Boss
       - Arcane Enhancements
-    max_pages: 700
+      - Mechanics
+      - Factions
+      - Syndicates
+      - Missions
+      - Damage
+      - Riven Mod
+      - Incarnon
+    max_pages: 1500
     exclude_patterns:
       - /Main
-      - Abilities
       - Animation Set
       - /Quotes
+      - Alert (Old)
     default_fact_type: mechanics
     fact_types:
       Mirage_Prime: items
@@ -48,6 +99,15 @@ sources:
       Platinum: items
       Trading: mechanics
       Forma: items
+      Amp: items
+      Archwing: items
+      Kitgun: items
+      MOA: items
+      Necramech: items
+      Resources: items
+      Riven_Mods: items
+      Void_Relic: items
+      Zaw: items
     authority:
       items:
         rank: 1

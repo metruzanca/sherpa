@@ -97,3 +97,63 @@ questions:
     fact_type: mechanics
     expect_sources: [Captain Vor]
     expect_terms: [grineer]
+
+  - id: steel-path
+    question: What is The Steel Path?
+    fact_type: mechanics
+    expect_sources: [The Steel Path]
+    expect_terms: [steel]
+
+  - id: star-chart
+    question: What is the Star Chart?
+    fact_type: mechanics
+    expect_sources: [Star Chart]
+    expect_terms: [planet]
+
+  - id: junction
+    question: What is a Junction?
+    fact_type: mechanics
+    expect_sources: [Junction]
+    expect_terms: [junction]
+
+  - id: arbitrations
+    question: What are Arbitrations?
+    fact_type: mechanics
+    expect_sources: [Arbitrations]
+    expect_terms: [arbitration]
+
+  - id: archon-hunt
+    question: What is an Archon Hunt?
+    fact_type: mechanics
+    expect_sources: [Archon Hunt]
+    expect_terms: [archon]
+
+  - id: focus
+    question: What is Focus?
+    fact_type: mechanics
+    expect_sources: [Focus]
+    expect_terms: [operator]
+
+  - id: riven-mods
+    question: What are Riven mods?
+    fact_type: items
+    expect_sources: [Riven Mods]
+    expect_terms: [riven]
+
+  - id: incarnon
+    question: What is Incarnon?
+    fact_type: mechanics
+    expect_sources: [Incarnon]
+    expect_terms: [incarnon]
+
+  - id: helminth
+    question: What is the Helminth?
+    fact_type: mechanics
+    expect_sources: [Helminth]
+    expect_terms: [helminth]
+
+  - id: kuva-lich
+    question: What is a Kuva Lich?
+    fact_type: mechanics
+    expect_sources: [Kuva Lich]
+    expect_terms: [lich]
