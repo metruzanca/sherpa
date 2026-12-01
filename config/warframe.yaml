@@ -25,11 +25,17 @@ sources:
     categories:
       - Warframes
       - Prime Weapons
-    max_pages: 200
+      - Primed Mods
+      - Quest
+      - Companion
+      - Boss
+      - Arcane Enhancements
+    max_pages: 700
     exclude_patterns:
       - /Main
       - Abilities
       - Animation Set
+      - /Quotes
     default_fact_type: mechanics
     fact_types:
       Mirage_Prime: items
