@@ -175,32 +175,6 @@ func TestBuildGuidanceTruncatesWithOutline(t *testing.T) {
 	}
 }
 
-func TestMergeFactsRespectsPerDocumentCap(t *testing.T) {
-	primary := []kb.Chunk{
-		{ID: 1, DocumentID: "a"},
-		{ID: 2, DocumentID: "a"},
-		{ID: 3, DocumentID: "a"},
-		{ID: 4, DocumentID: "b"},
-	}
-	secondary := []kb.Chunk{
-		{ID: 5, DocumentID: "b"},
-		{ID: 6, DocumentID: "c"},
-	}
-	merged := mergeFacts(primary, secondary, 5, 2)
-	if len(merged) != 5 {
-		t.Fatalf("expected 5 chunks, got %d", len(merged))
-	}
-	perDoc := make(map[string]int)
-	for _, chunk := range merged {
-		perDoc[chunk.DocumentID]++
-	}
-	for documentID, count := range perDoc {
-		if count > 2 {
-			t.Fatalf("document %s exceeded cap with %d chunks", documentID, count)
-		}
-	}
-}
-
 func TestDetectQueryIntent(t *testing.T) {
 	cases := []struct {
 		query       string

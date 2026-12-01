@@ -140,15 +140,9 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		result.Warnings = append(result.Warnings, warnings...)
 	}
 
-	factsQuery := opts.Query
-	factsVector := queryVector
-	if len(result.Guidance) > 0 {
-		factsQuery = expandFactsQuery(opts.Query, result.Guidance)
-	}
-
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{
-		Query:            factsQuery,
-		Vector:           factsVector,
+		Query:            opts.Query,
+		Vector:           queryVector,
 		FactType:         opts.FactType,
 		Role:             "facts",
 		Limit:            e.Config.FactLimit,
@@ -161,25 +155,6 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	})
 	if err != nil {
 		return result, err
-	}
-
-	if len(result.Guidance) > 0 && factsQuery != opts.Query {
-		original, err := e.Store.Search(ctx, kb.SearchOptions{
-			Query:            opts.Query,
-			Vector:           queryVector,
-			FactType:         opts.FactType,
-			Role:             "facts",
-			Limit:            e.Config.FactLimit,
-			Candidates:       e.Config.Candidates,
-			PerDocument:      e.Config.PerDocument,
-			BoostOverview:    intent.definition,
-			BoostAcquisition: intent.acquisition,
-			ExactTitle:       intent.subject,
-			AnchorTitles:     anchors,
-		})
-		if err == nil {
-			facts = mergeFacts(original, facts, e.Config.FactLimit, e.Config.PerDocument)
-		}
 	}
 	result.Facts = facts
 
@@ -329,42 +304,6 @@ func buildGuidance(chunks []kb.Chunk, matched kb.Chunk, maxChars int) kb.Guidanc
 	guidance.Text = truncateRunes(strings.TrimSpace(b.String()), maxChars)
 	guidance.Truncated = true
 	return guidance
-}
-
-func expandFactsQuery(query string, guidance []kb.Guidance) string {
-	parts := make([]string, 0, len(guidance)*2+1)
-	for _, guide := range guidance {
-		parts = append(parts, guide.Title)
-		text := truncateRunes(guide.Text, 1200)
-		if text != "" {
-			parts = append(parts, text)
-		}
-	}
-	parts = append(parts, query)
-	return truncateRunes(strings.Join(parts, "\n"), 2400)
-}
-
-func mergeFacts(primary, secondary []kb.Chunk, limit, perDocument int) []kb.Chunk {
-	seen := make(map[int64]bool)
-	perDoc := make(map[string]int)
-	out := make([]kb.Chunk, 0, limit)
-	for _, group := range [][]kb.Chunk{primary, secondary} {
-		for _, chunk := range group {
-			if seen[chunk.ID] {
-				continue
-			}
-			if perDocument > 0 && perDoc[chunk.DocumentID] >= perDocument {
-				continue
-			}
-			seen[chunk.ID] = true
-			perDoc[chunk.DocumentID]++
-			out = append(out, chunk)
-			if len(out) >= limit {
-				return out
-			}
-		}
-	}
-	return out
 }
 
 func truncateRunes(text string, max int) string {
