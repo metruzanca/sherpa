@@ -3,7 +3,7 @@ questions:
     question: What does Serration do?
     fact_type: items
     expect_sources: [Serration]
-    expect_terms: [base damage, rifle]
+    expect_terms: [base damage, primary]
     max_chars: 400
     forbid_terms: [heavy caliber, elemental]
 
