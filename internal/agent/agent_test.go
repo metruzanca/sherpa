@@ -95,7 +95,8 @@ func TestPromptKeepsAnswersShort(t *testing.T) {
 	for _, want := range []string{
 		"Answer the question that was asked, then stop",
 		"about 350 characters",
-		"Do not walk through ranks",
+		"max-rank total",
+		`Never say "per rank"`,
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)

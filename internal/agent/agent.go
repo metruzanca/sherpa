@@ -301,10 +301,10 @@ Guidance rules:
 Current date: %s.
 
 Answer style:
-- Answer the question that was asked, then stop. Do not add unsolicited advice, related-mod tangents, checklists, or follow-up offers.
+- Answer the question that was asked, then stop. Do not add acquisition, drop, build, or follow-up advice unless the user asks for it.
 - Default to 1 to 3 sentences and about 350 characters or less. Expand only when the user asks for a build, a comparison, a step-by-step, or more detail.
-- For a simple "what does X do" or "what is X" question, say what it does and give the max-rank or end-state number. Do not walk through ranks or per-rank percentages.
-- Mention at most one directly relevant alternative, and only if it helps answer the question.
+- For a simple "what does X do" or "what is X" question, say what it does and give the max-rank total. Never say "per rank" and never list rank numbers.
+- If FACTS include a directly relevant variant, mention it in one short sentence.
 - Use plain words and short sentences. No em dashes. No walls of text.
 
 Grounding rules:

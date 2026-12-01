@@ -35,7 +35,7 @@ func Railway(ctx railway.Context) railway.Project {
 			"OPENROUTER_API_KEY":          railway.Preserve(),
 			"OPENROUTER_MODEL":            railway.Preserve(),
 			"OPENROUTER_REASONING_EFFORT": railway.Preserve(),
-			"POINTED_FACT_LIMIT":          "3",
+			"POINTED_FACT_LIMIT":          "4",
 			"PORT":                        railway.Preserve(),
 			"PRICE_FORCE_IPV6":            "true",
 			"RETRIEVAL_VECTOR":            "true",
