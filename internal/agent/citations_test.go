@@ -36,6 +36,19 @@ func TestValidateCitationsStripsFooterLink(t *testing.T) {
 	}
 }
 
+func TestValidateCitationsStripsStandaloneFooterLink(t *testing.T) {
+	allowed := map[string]bool{"https://wiki.warframe.com/w/Focus": true}
+	text := "Focus is the system where you spend Focus Points to unlock a school. " +
+		"[Focus](https://wiki.warframe.com/w/Focus)"
+	result := ValidateCitations(text, allowed)
+	if strings.Contains(result.Text, "[Focus](") {
+		t.Fatalf("standalone footer link was not stripped: %q", result.Text)
+	}
+	if !strings.HasSuffix(result.Text, "school.") {
+		t.Fatalf("unexpected text: %q", result.Text)
+	}
+}
+
 func TestValidateCitationsStripsInvalid(t *testing.T) {
 	allowed := map[string]bool{"https://wiki.warframe.com/w/Serration": true}
 	text := "Serration adds [base damage](https://wiki.warframe.com/w/Serration) and [a made up page](https://example.com/fake)."

@@ -162,7 +162,7 @@ questions:
     question: What is Focus?
     fact_type: mechanics
     expect_sources: [Focus]
-    expect_terms: [operator]
+    expect_terms: [operator, school]
     max_chars: 500
 
   - id: riven-mods
