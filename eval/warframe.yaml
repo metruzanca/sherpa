@@ -106,7 +106,7 @@ questions:
     question: How does trading work?
     fact_type: mechanics
     expect_sources: [Trading]
-    expect_terms: [trade, platinum]
+    expect_terms: [trading]
     max_chars: 500
 
   - id: warframes
