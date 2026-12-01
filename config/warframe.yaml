@@ -14,6 +14,7 @@ sources:
     seed_pages:
       - Mirage_Prime
       - Serration
+      - Amalgam_Serration
       - Heavy_Caliber
       - Damage
       - Mod
@@ -92,6 +93,7 @@ sources:
     fact_types:
       Mirage_Prime: items
       Serration: items
+      Amalgam_Serration: items
       Heavy_Caliber: items
       Damage: mechanics
       Mod: items

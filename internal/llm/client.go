@@ -79,24 +79,30 @@ type Usage struct {
 
 // ChatClient calls OpenRouter's chat completions endpoint.
 type ChatClient struct {
-	APIKey      string
-	AppName     string
-	AppURL      string
-	Model       string
-	BaseURL     string
-	MaxTokens   int
-	Temperature *float64
-	RetryDelay  time.Duration
-	HTTPClient  *http.Client
+	APIKey          string
+	AppName         string
+	AppURL          string
+	Model           string
+	BaseURL         string
+	MaxTokens       int
+	Temperature     *float64
+	ReasoningEffort string
+	RetryDelay      time.Duration
+	HTTPClient      *http.Client
 }
 
 type chatRequest struct {
-	Model       string    `json:"model"`
-	Messages    []Message `json:"messages"`
-	MaxTokens   int       `json:"max_tokens,omitempty"`
-	Temperature *float64  `json:"temperature,omitempty"`
-	Tools       []Tool    `json:"tools,omitempty"`
-	ToolChoice  string    `json:"tool_choice,omitempty"`
+	Model       string           `json:"model"`
+	Messages    []Message        `json:"messages"`
+	MaxTokens   int              `json:"max_tokens,omitempty"`
+	Temperature *float64         `json:"temperature,omitempty"`
+	Tools       []Tool           `json:"tools,omitempty"`
+	ToolChoice  string           `json:"tool_choice,omitempty"`
+	Reasoning   *reasoningConfig `json:"reasoning,omitempty"`
+}
+
+type reasoningConfig struct {
+	Effort string `json:"effort,omitempty"`
 }
 
 type chatResponse struct {
@@ -117,6 +123,14 @@ type chatResponse struct {
 
 // Chat sends a conversation and returns the assistant message.
 func (c *ChatClient) Chat(ctx context.Context, system string, messages []Message, tools []Tool) (Message, Usage, error) {
+	return c.ChatLimit(ctx, system, messages, tools, c.MaxTokens)
+}
+
+// ChatLimit sends a conversation with a per-request completion budget.
+func (c *ChatClient) ChatLimit(ctx context.Context, system string, messages []Message, tools []Tool, maxTokens int) (Message, Usage, error) {
+	if maxTokens <= 0 {
+		maxTokens = c.MaxTokens
+	}
 	if strings.TrimSpace(c.APIKey) == "" {
 		return Message{}, Usage{}, errors.New("openrouter API key is empty")
 	}
@@ -134,12 +148,15 @@ func (c *ChatClient) Chat(ctx context.Context, system string, messages []Message
 	request := chatRequest{
 		Model:       c.Model,
 		Messages:    messages,
-		MaxTokens:   c.MaxTokens,
+		MaxTokens:   maxTokens,
 		Temperature: c.Temperature,
 		Tools:       tools,
 	}
 	if len(tools) > 0 {
 		request.ToolChoice = "auto"
+	}
+	if effort := strings.TrimSpace(c.ReasoningEffort); effort != "" {
+		request.Reasoning = &reasoningConfig{Effort: effort}
 	}
 
 	body, err := json.Marshal(request)

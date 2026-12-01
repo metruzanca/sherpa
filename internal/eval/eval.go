@@ -30,6 +30,8 @@ type Question struct {
 	ExpectSources  []string `yaml:"expect_sources"`
 	ExpectGuidance []string `yaml:"expect_guidance"`
 	ExpectTerms    []string `yaml:"expect_terms"`
+	MaxChars       int      `yaml:"max_chars"`
+	ForbidTerms    []string `yaml:"forbid_terms"`
 }
 
 // Result is one evaluated question.
@@ -42,6 +44,8 @@ type Result struct {
 	TermsHit         int      `json:"terms_hit"`
 	TermsTotal       int      `json:"terms_total"`
 	AnswerHit        bool     `json:"answer_hit"`
+	AnswerTooLong    bool     `json:"answer_too_long,omitempty"`
+	ForbiddenTerms   []string `json:"forbidden_terms,omitempty"`
 	InvalidLinks     int      `json:"invalid_links"`
 	Answer           string   `json:"answer"`
 	TopTitles        []string `json:"top_titles"`
@@ -58,6 +62,9 @@ type Summary struct {
 	TermsTotal        int      `json:"terms_total"`
 	Answers           int      `json:"answers"`
 	AnswerHits        int      `json:"answer_hits"`
+	LengthChecks      int      `json:"length_checks"`
+	LengthHits        int      `json:"length_hits"`
+	ForbiddenHits     int      `json:"forbidden_hits"`
 	InvalidLinks      int      `json:"invalid_links"`
 	Results           []Result `json:"results"`
 }
@@ -167,6 +174,22 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 			if result.AnswerHit {
 				summary.AnswerHits++
 			}
+			if question.MaxChars > 0 {
+				summary.LengthChecks++
+				if len([]rune(response.Text)) <= question.MaxChars {
+					summary.LengthHits++
+				} else {
+					result.AnswerTooLong = true
+				}
+			}
+			for _, term := range question.ForbidTerms {
+				if strings.Contains(answerText, strings.ToLower(term)) {
+					result.ForbiddenTerms = append(result.ForbiddenTerms, term)
+				}
+			}
+			if len(result.ForbiddenTerms) > 0 {
+				summary.ForbiddenHits++
+			}
 		}
 
 		summary.Questions++
@@ -190,12 +213,18 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 func (s Summary) Print() {
 	for _, result := range s.Results {
 		status := "PASS"
-		if !result.SourceHit || (result.GuidanceExpected && !result.GuidanceHit) {
+		if !result.SourceHit || (result.GuidanceExpected && !result.GuidanceHit) || result.AnswerTooLong || len(result.ForbiddenTerms) > 0 {
 			status = "FAIL"
 		}
 		fmt.Printf("[%s] %s: source=%t terms=%d/%d", status, result.ID, result.SourceHit, result.TermsHit, result.TermsTotal)
 		if result.GuidanceExpected {
 			fmt.Printf(" guidance=%t", result.GuidanceHit)
+		}
+		if result.AnswerTooLong {
+			fmt.Printf(" too_long=true")
+		}
+		if len(result.ForbiddenTerms) > 0 {
+			fmt.Printf(" forbidden=%s", strings.Join(result.ForbiddenTerms, ","))
 		}
 		if result.InvalidLinks > 0 {
 			fmt.Printf(" invalid_links=%d", result.InvalidLinks)
@@ -213,7 +242,14 @@ func (s Summary) Print() {
 		fmt.Printf(", guidance %d/%d", s.GuidanceHits, s.GuidanceQuestions)
 	}
 	if s.Answers > 0 {
-		fmt.Printf(", answers %d/%d, invalid links %d", s.AnswerHits, s.Answers, s.InvalidLinks)
+		fmt.Printf(", answers %d/%d", s.AnswerHits, s.Answers)
+		if s.LengthChecks > 0 {
+			fmt.Printf(", length %d/%d", s.LengthHits, s.LengthChecks)
+		}
+		if s.ForbiddenHits > 0 {
+			fmt.Printf(", forbidden %d", s.ForbiddenHits)
+		}
+		fmt.Printf(", invalid links %d", s.InvalidLinks)
 	}
 	fmt.Println()
 }

@@ -53,7 +53,7 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 		discordgo.IntentMessageContent
 
 	if cfg.ContextMessages <= 0 {
-		cfg.ContextMessages = 10
+		cfg.ContextMessages = 6
 	}
 	if cfg.MaxConcurrent <= 0 {
 		cfg.MaxConcurrent = 4
@@ -143,8 +143,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	_ = s.ChannelTyping(m.ChannelID)
 
-	history := b.history(s, m, referenced, botID)
-	query := retrievalQuery(prompt, referenced, history)
+	query := retrievalQuery(prompt, referenced)
 	factType := "mechanics"
 	if b.Profile != nil {
 		factType = b.Profile.DetectFactType(query)
@@ -152,6 +151,9 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), b.Config.Timeout)
 	defer cancel()
+
+	historyCh := make(chan []agent.Turn, 1)
+	go func() { historyCh <- b.history(s, m, referenced, botID) }()
 
 	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
 	if err != nil {
@@ -163,6 +165,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		log.Warn("retrieval warning", "warning", warning, "channel", m.ChannelID)
 	}
 	retrievalDone := time.Now()
+	history := <-historyCh
 
 	agentStart := time.Now()
 	response, err := b.Agent.Ask(ctx, agent.Request{
@@ -339,19 +342,14 @@ func cleanPrompt(content, botID string) string {
 	return strings.TrimSpace(content)
 }
 
-func retrievalQuery(prompt string, referenced *discordgo.Message, history []agent.Turn) string {
-	parts := make([]string, 0, 3)
+func retrievalQuery(prompt string, referenced *discordgo.Message) string {
+	parts := make([]string, 0, 2)
 	if referenced != nil && strings.TrimSpace(referenced.Content) != "" {
 		parts = append(parts, referenced.Content)
 	}
 	parts = append(parts, prompt)
-	for i := len(history) - 1; i >= 0 && len(parts) < 4; i-- {
-		if history[i].Role == "user" && strings.TrimSpace(history[i].Content) != "" {
-			parts = append(parts, history[i].Content)
-		}
-	}
 	query := strings.Join(parts, "\n")
-	const maxQuery = 2000
+	const maxQuery = 1000
 	if len([]rune(query)) > maxQuery {
 		runes := []rune(query)
 		query = string(runes[:maxQuery])

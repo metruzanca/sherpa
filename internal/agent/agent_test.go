@@ -86,6 +86,26 @@ func TestPromptRefusesUngroundedAnswers(t *testing.T) {
 	}
 }
 
+func TestPromptKeepsAnswersShort(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"Answer the question that was asked, then stop",
+		"about 350 characters",
+		"Do not walk through ranks",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "follow its structure, order, emphasis") {
+		t.Fatalf("prompt still tells the model to follow guide structure for pointed questions")
+	}
+}
+
 type fakePriceClient struct{}
 
 func (fakePriceClient) Price(_ context.Context, item, platform string) (price.Result, error) {

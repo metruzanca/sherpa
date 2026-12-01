@@ -16,6 +16,7 @@ import (
 type Config struct {
 	GuidanceLimit    int
 	FactLimit        int
+	PointedFactLimit int
 	Candidates       int
 	PerDocument      int
 	GuidanceMinScore float64
@@ -54,6 +55,9 @@ func New(store *kb.Store, embedder llm.Embedder, cfg Config) *Engine {
 	if cfg.FactLimit <= 0 {
 		cfg.FactLimit = 6
 	}
+	if cfg.PointedFactLimit <= 0 {
+		cfg.PointedFactLimit = 3
+	}
 	if cfg.Candidates <= 0 {
 		cfg.Candidates = 20
 	}
@@ -86,51 +90,54 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		return result, fmt.Errorf("empty retrieval query")
 	}
 	intent := detectQueryIntent(opts.Query)
+	useGuidance := isAdviceQuery(opts.Query, opts.FactType)
 
 	var queryVector []float32
 	if !e.Config.DisableVector {
 		queryVector = e.embed(ctx, opts.Query, &result)
 	}
-	guidanceLimit := e.Config.GuidanceLimit * 2
-	if guidanceLimit < 4 {
-		guidanceLimit = 4
-	}
-	guidanceHits, err := e.Store.Search(ctx, kb.SearchOptions{
-		Query:       opts.Query,
-		Vector:      queryVector,
-		FactType:    opts.FactType,
-		Role:        "guidance",
-		Limit:       guidanceLimit,
-		Candidates:  e.Config.Candidates,
-		PerDocument: 1,
-	})
-	if err != nil {
-		return result, err
-	}
-	guidanceMinScore := e.Config.GuidanceMinScore
-	if len(queryVector) == 0 {
-		// Without embeddings, only the FTS lane can match. Accept that signal
-		// instead of silently disabling guidance.
-		guidanceMinScore /= 2
-	}
-	qualified := make([]kb.Chunk, 0, len(guidanceHits))
-	for _, hit := range guidanceHits {
-		if hit.Relevance >= guidanceMinScore {
-			qualified = append(qualified, hit)
+	if useGuidance {
+		guidanceLimit := e.Config.GuidanceLimit * 2
+		if guidanceLimit < 4 {
+			guidanceLimit = 4
 		}
-	}
-	sort.SliceStable(qualified, func(i, j int) bool {
-		if qualified[i].Priority != qualified[j].Priority {
-			return qualified[i].Priority > qualified[j].Priority
-		}
-		return qualified[i].Relevance > qualified[j].Relevance
-	})
-	if len(qualified) > 0 {
-		guidance, err := e.expandGuidance(ctx, qualified)
+		guidanceHits, err := e.Store.Search(ctx, kb.SearchOptions{
+			Query:       opts.Query,
+			Vector:      queryVector,
+			FactType:    opts.FactType,
+			Role:        "guidance",
+			Limit:       guidanceLimit,
+			Candidates:  e.Config.Candidates,
+			PerDocument: 1,
+		})
 		if err != nil {
 			return result, err
 		}
-		result.Guidance = guidance
+		guidanceMinScore := e.Config.GuidanceMinScore
+		if len(queryVector) == 0 {
+			// Without embeddings, only the FTS lane can match. Accept that signal
+			// instead of silently disabling guidance.
+			guidanceMinScore /= 2
+		}
+		qualified := make([]kb.Chunk, 0, len(guidanceHits))
+		for _, hit := range guidanceHits {
+			if hit.Relevance >= guidanceMinScore {
+				qualified = append(qualified, hit)
+			}
+		}
+		sort.SliceStable(qualified, func(i, j int) bool {
+			if qualified[i].Priority != qualified[j].Priority {
+				return qualified[i].Priority > qualified[j].Priority
+			}
+			return qualified[i].Relevance > qualified[j].Relevance
+		})
+		if len(qualified) > 0 {
+			guidance, err := e.expandGuidance(ctx, qualified)
+			if err != nil {
+				return result, err
+			}
+			result.Guidance = guidance
+		}
 	}
 
 	var anchors []string
@@ -140,12 +147,17 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		result.Warnings = append(result.Warnings, warnings...)
 	}
 
+	factLimit := e.Config.FactLimit
+	if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
+		factLimit = e.Config.PointedFactLimit
+	}
+
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{
 		Query:            opts.Query,
 		Vector:           queryVector,
 		FactType:         opts.FactType,
 		Role:             "facts",
-		Limit:            e.Config.FactLimit,
+		Limit:            factLimit,
 		Candidates:       e.Config.Candidates,
 		PerDocument:      e.Config.PerDocument,
 		BoostOverview:    intent.definition,
@@ -329,6 +341,9 @@ func detectQueryIntent(query string) queryIntent {
 		definition: strings.HasPrefix(query, "what is") ||
 			strings.HasPrefix(query, "what are") ||
 			strings.HasPrefix(query, "what's") ||
+			strings.HasPrefix(query, "what does") ||
+			strings.HasPrefix(query, "what do") ||
+			strings.HasPrefix(query, "how does") ||
 			strings.HasPrefix(query, "who is") ||
 			strings.HasPrefix(query, "who are") ||
 			strings.HasPrefix(query, "define") ||
@@ -343,7 +358,7 @@ func detectQueryIntent(query string) queryIntent {
 	}
 	if intent.definition {
 		subject := query
-		for _, prefix := range []string{"what is ", "what are ", "what's ", "who is ", "who are ", "define ", "explain "} {
+		for _, prefix := range []string{"what is ", "what are ", "what's ", "what does ", "what do ", "how does ", "who is ", "who are ", "define ", "explain "} {
 			if strings.HasPrefix(subject, prefix) {
 				subject = strings.TrimSpace(subject[len(prefix):])
 				break
@@ -354,7 +369,34 @@ func detectQueryIntent(query string) queryIntent {
 		subject = strings.TrimPrefix(subject, "an ")
 		subject = strings.TrimPrefix(subject, "the ")
 		subject = strings.TrimSuffix(subject, " used for")
+		subject = strings.TrimSuffix(subject, " do")
+		subject = strings.TrimSuffix(subject, " work")
 		intent.subject = strings.TrimSpace(subject)
 	}
 	return intent
+}
+
+// isAdviceQuery reports whether a question wants guidance and a recommendation
+// rather than a pointed fact. Build questions and explicit advice markers use
+// the guidance lane; simple factual questions skip it.
+func isAdviceQuery(query, factType string) bool {
+	if factType == "builds" {
+		return true
+	}
+	lower := strings.ToLower(query)
+	markers := []string{
+		"should i", "should we", "should you",
+		"worth it", "worth using", "worth building",
+		"bad idea", "rate my", "rate this",
+		"how should", "how do i mod", "how to mod",
+		"recommend", "improve", "fix my", "help me",
+		"which is better", "better than", "good on", "best for",
+		"is it good", "is this good",
+	}
+	for _, marker := range markers {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }

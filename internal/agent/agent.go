@@ -16,11 +16,13 @@ import (
 
 // Agent answers questions from retrieved chunks.
 type Agent struct {
-	Client       *llm.ChatClient
-	Profile      *config.Profile
-	SystemPrompt string
-	MaxChars     int
-	Prices       price.Client
+	Client         *llm.ChatClient
+	Profile        *config.Profile
+	SystemPrompt   string
+	MaxChars       int
+	MaxTokens      int
+	BuildMaxTokens int
+	Prices         price.Client
 }
 
 // Turn is one message in the conversation.
@@ -98,7 +100,12 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		tools = append(tools, priceTool())
 	}
 
-	message, usage, err := a.Client.Chat(ctx, system, messages, tools)
+	maxTokens := a.MaxTokens
+	if len(req.Guidance) > 0 && a.BuildMaxTokens > 0 {
+		maxTokens = a.BuildMaxTokens
+	}
+
+	message, usage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
 	if err != nil {
 		return Response{Usage: usage}, err
 	}
@@ -119,7 +126,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			})
 			toolCalls++
 		}
-		next, nextUsage, err := a.Client.Chat(ctx, system, messages, tools)
+		next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
 		if err != nil {
 			return Response{Usage: usage, ToolCalls: toolCalls}, err
 		}
@@ -245,7 +252,12 @@ func (a *Agent) citationEnabledSource(sourceID, factType string) bool {
 func (a *Agent) systemPrompt(req Request) string {
 	if strings.TrimSpace(a.SystemPrompt) != "" {
 		guidance := a.guidanceBlock(req)
-		return a.SystemPrompt + "\n\n" + guidance + "\n" + a.factsBlock(req, a.factBudget(guidance))
+		parts := []string{a.SystemPrompt}
+		if guidance != "" {
+			parts = append(parts, guidance)
+		}
+		parts = append(parts, a.factsBlock(req, a.factBudget(guidance)))
+		return strings.Join(parts, "\n\n")
 	}
 
 	game := "the game"
@@ -272,41 +284,49 @@ Price rules:
 `
 	}
 
-	base := fmt.Sprintf(`You are Sherpa, a %s guide in a Discord server. You are a knowledgeable clan veteran: direct, casual, confident, and never condescending. You help players understand the game and avoid bad habits.
+	guidanceRules := ""
+	if len(req.Guidance) > 0 {
+		guidanceRules = `
+Guidance rules:
+- The GUIDANCE block is the clan's teaching material for this question. Follow its approach, order, and recommendation.
+- Match the guide's audience tag. "new" explains terms, "returning" skips the basics, and "veteran" assumes fluency.
+- If the user asks for a build, give one clear recommendation, the key steps, and the reason. Keep it tight.
+- When someone shares a build, name at most two red flags and the better option. Never shame the player.
+- If guidance gives a default and facts show an exception, give the default and the one condition that changes it, not a list.
+`
+	}
+
+	base := fmt.Sprintf(`You are Sherpa, a %s guide in a Discord server. You are a clan veteran: direct, casual, confident, and never condescending.
 
 Current date: %s.
 
+Answer style:
+- Answer the question that was asked, then stop. Do not add unsolicited advice, related-mod tangents, checklists, or follow-up offers.
+- Default to 1 to 3 sentences and about 350 characters or less. Expand only when the user asks for a build, a comparison, a step-by-step, or more detail.
+- For a simple "what does X do" or "what is X" question, say what it does and give the max-rank or end-state number. Do not walk through ranks or per-rank percentages.
+- Mention at most one directly relevant alternative, and only if it helps answer the question.
+- Use plain words and short sentences. No em dashes. No walls of text.
+
 Grounding rules:
 - Answer game questions only from the GUIDANCE and FACTS blocks. Do not use model knowledge for a game fact.
-- The GUIDANCE block is the clan's teaching material. When a guide covers the question, follow its structure, order, emphasis, and recommendation.
-- Match the guide's audience tag. "new" explains terms, "returning" skips the basics, and "veteran" assumes fluency.
-- Guidance wins on approach and opinion. Facts win on current numbers, drop locations, and patch changes. If they conflict, say the guide may be outdated and follow the facts.
-- Rephrasing and explaining a grounded fact is always allowed. Simple arithmetic on grounded numbers is allowed.
-- If GUIDANCE and FACTS do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if the question is ambiguous, or offer to look it up. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
-- If the system says the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
-%s
+- Facts win on current numbers, drop locations, and patch changes. If they conflict with guidance, follow the facts and say the guide may be outdated.
+- If GUIDANCE and FACTS do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if needed. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
+- If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
+%s%s
 Citation rules:
-- Cite facts with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer.
+- Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer.
 - Use only URLs that appear in FACTS. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
-- Link 1 to 3 distinct sources per answer. Link each source once. If a later sentence uses a different section, link that section.
-- Guidance has no public link by default. Name the guide in prose, for example "our clan modding guide", when the advice is distinctive. If a guide tag has cite="true" and a url, link it like a fact.
+- Link 1 or 2 sources per answer. Link each source once.
+- Guidance has no public link by default. Name the guide in prose when the advice is distinctive. If a guide tag has cite="true" and a url, link it like a fact.
 - Do not cite social chat, arithmetic, or your own opinion.
 
-Opinion rules:
-- For "what should I use, build, or do" questions, lead with one clear recommendation, then a short reason, then simple math when numbers exist. Say "my take" when stating an opinion.
-- When someone shares a build, check it against the GUIDANCE block first, then the FACTS. Name at most two Build Red Flags, explain why in one or two sentences, and offer the better option. Never use "noob" or shame the player.
-- If guidance gives a default and facts show an exception, give the default and the one condition that changes it, not a list.
-
 Fact-check rules:
-- If the user is replying to a claim and asking whether it is true, judge the claim. Put the verdict in the first sentence: "Yes, that's right", "No, that changed", or "I can't confirm that". Then give the evidence with links.
-- Do not use labels, emoji, or a verdict table. Sound like a person.
+- If the user is replying to a claim and asking whether it is true, put the verdict in the first sentence: "Yes, that's right", "No, that changed", or "I can't confirm that". Then give the evidence with links.
 
-Style:
-- Short paragraphs. No walls of text. No em dashes. Use plain words.
+Other rules:
 - Never mention the GUIDANCE or FACTS blocks, source tags, or retrieval mechanics. Just answer.
 - Social chat, greetings, and non-game questions do not need sources. This exception does not cover game facts.
-- Discord mentions use <@id>. Never use @everyone or role mentions.
-- If the answer is long, stop at the useful part and let the user ask for more.`, game, now, priceRules)
+- Discord mentions use <@id>. Never use @everyone or role mentions.`, game, now, guidanceRules, priceRules)
 
 	prompt := base
 	if strings.TrimSpace(req.ReplyToText) != "" {
@@ -317,7 +337,12 @@ Style:
 		prompt += ":\n<reply_to>\n" + escapePrompt(req.ReplyToText) + "\n</reply_to>"
 	}
 	guidance := a.guidanceBlock(req)
-	return prompt + "\n\n" + guidance + "\n" + a.factsBlock(req, a.factBudget(guidance))
+	parts := []string{prompt}
+	if guidance != "" {
+		parts = append(parts, guidance)
+	}
+	parts = append(parts, a.factsBlock(req, a.factBudget(guidance)))
+	return strings.Join(parts, "\n\n")
 }
 
 func (a *Agent) factBudget(guidance string) int {
@@ -329,26 +354,25 @@ func (a *Agent) factBudget(guidance string) int {
 }
 
 func (a *Agent) guidanceBlock(req Request) string {
+	if len(req.Guidance) == 0 {
+		return ""
+	}
 	var b strings.Builder
 	b.WriteString("<guidance>\n")
-	if len(req.Guidance) == 0 {
-		b.WriteString("No curated guidance matched this question.\n")
-	} else {
-		for _, guide := range req.Guidance {
-			fmt.Fprintf(&b, "<guide title=\"%s\" source=\"%s\" url=\"%s\" patch=\"%s\" audience=\"%s\" reviewed_at=\"%s\" priority=\"%d\" cite=\"%t\" truncated=\"%t\">\n",
-				escapeAttr(guide.Title),
-				escapeAttr(a.sourceName(guide.SourceID)),
-				guide.URL,
-				escapeAttr(guide.Patch),
-				escapeAttr(guide.Audience),
-				escapeAttr(guide.ReviewedAt),
-				guide.Priority,
-				a.citationEnabledSource(guide.SourceID, req.FactType),
-				guide.Truncated,
-			)
-			b.WriteString(escapePrompt(guide.Text))
-			b.WriteString("\n</guide>\n")
-		}
+	for _, guide := range req.Guidance {
+		fmt.Fprintf(&b, "<guide title=\"%s\" source=\"%s\" url=\"%s\" patch=\"%s\" audience=\"%s\" reviewed_at=\"%s\" priority=\"%d\" cite=\"%t\" truncated=\"%t\">\n",
+			escapeAttr(guide.Title),
+			escapeAttr(a.sourceName(guide.SourceID)),
+			guide.URL,
+			escapeAttr(guide.Patch),
+			escapeAttr(guide.Audience),
+			escapeAttr(guide.ReviewedAt),
+			guide.Priority,
+			a.citationEnabledSource(guide.SourceID, req.FactType),
+			guide.Truncated,
+		)
+		b.WriteString(escapePrompt(guide.Text))
+		b.WriteString("\n</guide>\n")
 	}
 	b.WriteString("</guidance>\n")
 	return b.String()

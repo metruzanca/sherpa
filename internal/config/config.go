@@ -24,6 +24,7 @@ func setDefaults() {
 
 	viper.SetDefault("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 	viper.SetDefault("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash-1017")
+	viper.SetDefault("OPENROUTER_REASONING_EFFORT", "")
 	viper.SetDefault("OPENROUTER_APP_URL", "https://github.com/metruzanca/sherpa")
 	viper.SetDefault("EMBEDDING_MODEL", "openai/text-embedding-3-small")
 	viper.SetDefault("EMBEDDING_DIMENSIONS", 1536)
@@ -33,8 +34,9 @@ func setDefaults() {
 	viper.SetDefault("GAME_PROFILE", "./config/warframe.yaml")
 	viper.SetDefault("HEALTH_ADDR", ":8080")
 
-	viper.SetDefault("CHAT_CONTEXT_MESSAGES", 10)
-	viper.SetDefault("CHAT_MAX_TOKENS", 2048)
+	viper.SetDefault("CHAT_CONTEXT_MESSAGES", 6)
+	viper.SetDefault("CHAT_MAX_TOKENS", 300)
+	viper.SetDefault("CHAT_BUILD_MAX_TOKENS", 800)
 	viper.SetDefault("CHAT_MAX_CONTEXT_CHARS", 16000)
 	viper.SetDefault("CHAT_TIMEOUT_SECONDS", 60)
 	viper.SetDefault("CHAT_MAX_CONCURRENT", 4)
@@ -45,6 +47,7 @@ func setDefaults() {
 	viper.SetDefault("RETRIEVAL_WEAK_SCORE", 0.008)
 	viper.SetDefault("RETRIEVAL_VECTOR", true)
 	viper.SetDefault("FACT_LIMIT", 6)
+	viper.SetDefault("POINTED_FACT_LIMIT", 3)
 	viper.SetDefault("GUIDANCE_LIMIT", 2)
 	viper.SetDefault("GUIDANCE_MIN_SCORE", 0.020)
 	viper.SetDefault("GUIDANCE_MAX_CHARS", 5000)

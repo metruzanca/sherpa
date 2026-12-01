@@ -188,6 +188,8 @@ func TestDetectQueryIntent(t *testing.T) {
 		{"What is The Steel Path?", true, false, "steel path"},
 		{"What is a Kuva Lich?", true, false, "kuva lich"},
 		{"What is Platinum used for?", true, false, "platinum"},
+		{"What does Serration do?", true, false, "serration"},
+		{"How does trading work?", true, false, "trading"},
 		{"Where do you get Mirage Prime?", false, true, ""},
 		{"How do I farm Forma?", false, true, ""},
 		{"How should I mod a rifle?", false, false, ""},
@@ -197,6 +199,57 @@ func TestDetectQueryIntent(t *testing.T) {
 		if got.definition != tc.definition || got.acquisition != tc.acquisition || got.subject != tc.subject {
 			t.Errorf("detectQueryIntent(%q) = %+v, want definition=%t acquisition=%t subject=%q",
 				tc.query, got, tc.definition, tc.acquisition, tc.subject)
+		}
+	}
+}
+
+func TestPointedQuestionSkipsRelatedGuidance(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "clan", Name: "Clan", Kind: "curated_markdown", Role: "guidance"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "serration", Title: "Serration",
+		ContentHash: "wiki-serration", FactType: "items", Role: "facts",
+	}, []kb.ChunkInput{{Heading: "Serration > Stats", Text: "Serration adds base damage to rifles."}})
+	insertDoc(t, store, kb.Document{
+		SourceID: "clan", ExternalID: "modding-weapons", Title: "Modding Weapons",
+		ContentHash: "guide-serration", FactType: "builds", Role: "guidance", Priority: 10,
+	}, []kb.ChunkInput{{Heading: "Modding Weapons > Start", Text: "Serration is your base damage mod. Do not add Heavy Caliber."}})
+
+	engine := New(store, fakeEmbedder{}, Config{})
+	result, err := engine.Retrieve(ctx, Options{Query: "What does Serration do?", FactType: "items"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Guidance) != 0 {
+		t.Fatalf("pointed question should skip guidance, got %#v", result.Guidance)
+	}
+	if len(result.Facts) == 0 || result.Facts[0].Title != "Serration" {
+		t.Fatalf("expected Serration fact, got %#v", result.Facts)
+	}
+}
+
+func TestIsAdviceQuery(t *testing.T) {
+	cases := []struct {
+		query    string
+		factType string
+		want     bool
+	}{
+		{"What does Serration do?", "items", false},
+		{"What is a Warframe?", "mechanics", false},
+		{"Where do you get Mirage Prime?", "items", false},
+		{"How should I mod a rifle?", "builds", true},
+		{"Why is Serration plus Heavy Caliber a bad idea?", "mechanics", true},
+		{"Is Heavy Caliber worth it on this gun?", "mechanics", true},
+	}
+	for _, tc := range cases {
+		if got := isAdviceQuery(tc.query, tc.factType); got != tc.want {
+			t.Errorf("isAdviceQuery(%q, %q) = %t, want %t", tc.query, tc.factType, got, tc.want)
 		}
 	}
 }

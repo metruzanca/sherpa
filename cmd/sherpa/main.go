@@ -394,15 +394,18 @@ func newAgent(profile *config.Profile) *agent.Agent {
 	}
 	ai := &agent.Agent{
 		Client: &llm.ChatClient{
-			APIKey:    key,
-			AppName:   config.BotName(),
-			AppURL:    config.AppURL(),
-			Model:     config.String("OPENROUTER_MODEL"),
-			BaseURL:   config.String("OPENROUTER_BASE_URL"),
-			MaxTokens: config.Int("CHAT_MAX_TOKENS"),
+			APIKey:          key,
+			AppName:         config.BotName(),
+			AppURL:          config.AppURL(),
+			Model:           config.String("OPENROUTER_MODEL"),
+			BaseURL:         config.String("OPENROUTER_BASE_URL"),
+			MaxTokens:       config.Int("CHAT_MAX_TOKENS"),
+			ReasoningEffort: config.String("OPENROUTER_REASONING_EFFORT"),
 		},
-		Profile:  profile,
-		MaxChars: config.Int("CHAT_MAX_CONTEXT_CHARS"),
+		Profile:        profile,
+		MaxChars:       config.Int("CHAT_MAX_CONTEXT_CHARS"),
+		MaxTokens:      config.Int("CHAT_MAX_TOKENS"),
+		BuildMaxTokens: config.Int("CHAT_BUILD_MAX_TOKENS"),
 	}
 	if config.Bool("PRICE_ENABLED") {
 		baseURL := "https://api.warframe.market"
@@ -434,6 +437,7 @@ func newRetriever(store *kb.Store) *retrieve.Engine {
 	return retrieve.New(store, newEmbedder(), retrieve.Config{
 		GuidanceLimit:    config.Int("GUIDANCE_LIMIT"),
 		FactLimit:        config.Int("FACT_LIMIT"),
+		PointedFactLimit: config.Int("POINTED_FACT_LIMIT"),
 		Candidates:       config.Int("RETRIEVAL_CANDIDATES"),
 		PerDocument:      config.Int("RETRIEVAL_PER_DOCUMENT"),
 		GuidanceMinScore: config.Float64("GUIDANCE_MIN_SCORE"),
