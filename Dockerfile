@@ -25,8 +25,6 @@ COPY --from=builder /app/config /app/config
 COPY --from=builder /app/curated /app/curated
 COPY --from=builder /app/eval /app/eval
 
-VOLUME ["/data"]
-
 EXPOSE 8080
 
 CMD ["/sherpa"]
