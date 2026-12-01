@@ -144,7 +144,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("cannot read schema version: %w", err)
 	}
 
-	migrations := []string{schemaSQL(s.dims), schemaRoleSQL}
+	migrations := []string{schemaSQL(s.dims), schemaRoleSQL, schemaItemsSQL}
 	for version := current; version < len(migrations); version++ {
 		tx, err := s.db.Begin()
 		if err != nil {
@@ -261,6 +261,41 @@ ALTER TABLE documents ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE documents ADD COLUMN related_pages TEXT NOT NULL DEFAULT '[]';
 CREATE INDEX IF NOT EXISTS idx_documents_title ON documents(title);
 CREATE INDEX IF NOT EXISTS idx_documents_role ON documents(role);
+`
+
+const schemaItemsSQL = `
+CREATE TABLE items (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL,
+	category TEXT NOT NULL DEFAULT '',
+	item_type TEXT NOT NULL DEFAULT '',
+	mastery_rank INTEGER,
+	rarity TEXT NOT NULL DEFAULT '',
+	tradable INTEGER NOT NULL DEFAULT 0,
+	wiki_url TEXT NOT NULL DEFAULT '',
+	effects_json TEXT NOT NULL DEFAULT '[]',
+	fetched_at TEXT NOT NULL
+);
+
+CREATE TABLE item_stats (
+	item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+	form TEXT NOT NULL DEFAULT '',
+	stat_key TEXT NOT NULL,
+	stat_value REAL NOT NULL,
+	raw_value TEXT NOT NULL,
+	unit TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (item_id, form, stat_key)
+);
+
+CREATE TABLE item_sync_state (
+	id TEXT PRIMARY KEY,
+	source_version TEXT NOT NULL,
+	fetched_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_items_category ON items(category);
+CREATE INDEX idx_items_name ON items(name);
+CREATE INDEX idx_item_stats_key_value ON item_stats(stat_key, stat_value);
 `
 
 // Ping checks the database connection.

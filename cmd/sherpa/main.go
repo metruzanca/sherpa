@@ -18,6 +18,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/discord"
 	"github.com/metruzanca/sherpa/internal/eval"
 	"github.com/metruzanca/sherpa/internal/ingest"
+	"github.com/metruzanca/sherpa/internal/items"
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
 	"github.com/metruzanca/sherpa/internal/price"
@@ -43,6 +44,8 @@ func main() {
 		runEval(os.Args[2:])
 	case "ask":
 		runAsk(os.Args[2:])
+	case "sync-items":
+		runSyncItems(os.Args[2:])
 	case "backup":
 		runBackup(os.Args[2:])
 	case "help", "-h", "--help":
@@ -72,6 +75,7 @@ func runBot() {
 	startBackups(backupCtx, store)
 
 	ai := newAgent(profile)
+	ai.Items = store
 	if market, ok := ai.Prices.(*price.WarframeMarket); ok {
 		go market.Warm(context.Background())
 	}
@@ -162,6 +166,44 @@ func runIngest(args []string) {
 	}
 }
 
+func runSyncItems(args []string) {
+	fs := flag.NewFlagSet("sync-items", flag.ExitOnError)
+	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	version := fs.String("version", "", "WFCD item data version (default: latest)")
+	force := fs.Bool("force", false, "refresh even when the version is unchanged")
+	timeout := fs.Duration("timeout", time.Duration(config.Int("ITEMS_SYNC_TIMEOUT_SECONDS"))*time.Second, "sync timeout")
+	_ = fs.Parse(args)
+
+	profile := mustProfile(*profilePath)
+	store := openStore(profile, *dbPath)
+	defer store.Close()
+
+	syncer := &items.Syncer{
+		Store:       store,
+		RegistryURL: config.String("ITEMS_REGISTRY_URL"),
+		BaseURL:     config.String("ITEMS_BASE_URL"),
+		Version:     *version,
+		Force:       *force,
+		Timeout:     *timeout,
+	}
+	stats, err := syncer.Sync(context.Background())
+	if err != nil {
+		log.Fatal("item sync failed", "err", err)
+	}
+	if stats.Skipped {
+		log.Info("item data is current", "version", stats.Version)
+		return
+	}
+	log.Info("item sync complete",
+		"version", stats.Version,
+		"files", stats.Files,
+		"items", stats.Items,
+		"stats", stats.Stats,
+		"duration", stats.Duration,
+	)
+}
+
 func runEval(args []string) {
 	fs := flag.NewFlagSet("eval", flag.ExitOnError)
 	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
@@ -184,6 +226,7 @@ func runEval(args []string) {
 	var ai *agent.Agent
 	if *answers {
 		ai = newAgent(profile)
+		ai.Items = store
 	}
 	summary, err := eval.Run(context.Background(), newRetriever(store), profile, set, *limit, ai)
 	if err != nil {
@@ -235,7 +278,9 @@ func runAsk(args []string) {
 	retrievalDone := time.Now()
 
 	agentStart := time.Now()
-	answer, err := newAgent(profile).Ask(ctx, agent.Request{
+	ai := newAgent(profile)
+	ai.Items = store
+	answer, err := ai.Ask(ctx, agent.Request{
 		Prompt:     *question,
 		Author:     "cli",
 		Guidance:   retrieval.Guidance,
@@ -453,10 +498,11 @@ func usage() {
 
 Usage:
   sherpa                 run the Discord bot
-  sherpa ingest [flags]  ingest sources into the knowledge base
-  sherpa eval [flags]    run the golden question set
-  sherpa ask [flags]     ask one question from the CLI
-  sherpa backup [flags]  copy the SQLite database
+  sherpa ingest [flags]      ingest sources into the knowledge base
+  sherpa sync-items [flags]  sync structured item stats from WFCD
+  sherpa eval [flags]        run the golden question set
+  sherpa ask [flags]         ask one question from the CLI
+  sherpa backup [flags]      copy the SQLite database
 
 Common flags:
   -profile path          game profile (default GAME_PROFILE)
@@ -465,6 +511,11 @@ Common flags:
 Ingest flags:
   -source id             ingest only one source
   -limit n               maximum documents per source
+
+Sync items flags:
+  -version v             WFCD item data version (default: latest)
+  -force                 refresh even when the version is unchanged
+  -timeout duration      sync timeout (default ITEMS_SYNC_TIMEOUT_SECONDS)
 
 Eval flags:
   -golden path           golden set (default ./eval/warframe.yaml)

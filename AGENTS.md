@@ -10,6 +10,7 @@ go test ./...
 go vet ./...
 go run ./cmd/sherpa help
 go run ./cmd/sherpa ingest -limit 10
+go run ./cmd/sherpa sync-items
 go run ./cmd/sherpa eval
 ```
 
@@ -20,6 +21,7 @@ go run ./cmd/sherpa eval
 - `internal/kb`: SQLite store, migrations, FTS5, sqlite-vec, hybrid search.
 - `internal/retrieve`: two-lane retrieval, guidance expansion, fact query expansion.
 - `internal/ingest`: chunking and the ingestion pipeline.
+- `internal/items`: WFCD item stats sync and parsing.
 - `internal/source`: the adapter interface.
 - `internal/sources/mediawiki`: generic MediaWiki adapter.
 - `internal/sources/curated`: Markdown guidance adapter.
@@ -36,6 +38,8 @@ go run ./cmd/sherpa eval
 - A matched guide drives structure, emphasis, and recommendation. Facts fill in current details.
 - Game facts must come from retrieved chunks or a live tool. If the corpus does not cover a game fact, refuse. Do not use model knowledge.
 - Live prices come only from the `get_price` tool. Never guess, cache in the prompt, or use model memory for a price. Price from buy orders only; sell orders are ignored.
+- Item stats come only from the WFCD `warframe-items` data and the `query_item_stats` tool. Never guess stats from model memory.
+- Item data syncs from WFCD on container start and is version-checked. Do not vendor a snapshot.
 - Validate every emitted link against retrieved fact URLs, or public guide URLs.
 - Link only `https://wiki.warframe.com`. The Fandom wiki is retired and banned, and video links are banned because the bot cannot cite them. `TestGuidesLinkToLiveWikiOnly` fails the build if either appears under `curated/`.
 - Chat triggers only on mentions and replies to the bot.

@@ -1,0 +1,153 @@
+package items
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/metruzanca/sherpa/internal/kb"
+)
+
+func decodeItem(t *testing.T, raw string) map[string]any {
+	t.Helper()
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.UseNumber()
+	var item map[string]any
+	if err := decoder.Decode(&item); err != nil {
+		t.Fatal(err)
+	}
+	return item
+}
+
+func statValue(record kb.ItemRecord, form, key string) (float64, bool) {
+	for _, stat := range record.Stats {
+		if stat.Form == form && stat.Key == key {
+			return stat.Value, true
+		}
+	}
+	return 0, false
+}
+
+func TestParseWeaponForms(t *testing.T) {
+	record, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Weapons/Tenno/Rifle/SomaPrime",
+		"name": "Soma Prime",
+		"category": "Primary",
+		"type": "Rifle",
+		"masteryReq": 7,
+		"criticalChance": 0.30000001,
+		"criticalMultiplier": 3,
+		"procChance": 0.10000002,
+		"fireRate": 15.000001,
+		"magazineSize": 200,
+		"reloadTime": 3,
+		"totalDamage": 12,
+		"multishot": 1,
+		"accuracy": 9.090909,
+		"wikiaUrl": "https://wiki.warframe.com/w/Soma/Prime",
+		"attacks": [
+			{"name":"Fully Spooled","speed":15,"crit_chance":30,"crit_mult":3,"status_chance":10,"damage":{"impact":1.2,"slash":6,"puncture":4.8}},
+			{"name":"Incarnon Form","speed":7,"crit_chance":10,"crit_mult":3.4,"status_chance":3,"damage":{"impact":1.08,"slash":11.88,"puncture":5.04}}
+		]
+	}`))
+	if !ok {
+		t.Fatal("expected the item to parse")
+	}
+	if record.Category != "Primary" || record.ItemType != "Rifle" {
+		t.Fatalf("unexpected identity: %+v", record)
+	}
+	if record.MasteryRank == nil || *record.MasteryRank != 7 {
+		t.Fatalf("unexpected mastery rank: %v", record.MasteryRank)
+	}
+	if value, ok := statValue(record, "", "crit_chance"); !ok || value != 30 {
+		t.Fatalf("unexpected base crit chance: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "", "crit_multiplier"); !ok || value != 3 {
+		t.Fatalf("unexpected base crit multiplier: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "Incarnon Form", "crit_multiplier"); !ok || value != 3.4 {
+		t.Fatalf("unexpected Incarnon crit multiplier: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "Fully Spooled", "damage_slash"); !ok || value != 6 {
+		t.Fatalf("unexpected slash damage: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "Fully Spooled", "total_damage"); !ok || value != 12 {
+		t.Fatalf("unexpected form total damage: %v %v", value, ok)
+	}
+	if record.WikiURL != "https://wiki.warframe.com/w/Soma/Prime" {
+		t.Fatalf("unexpected wiki URL %q", record.WikiURL)
+	}
+}
+
+func TestParseWarframe(t *testing.T) {
+	record, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Powersuits/Rhino/RhinoPrime",
+		"name": "Rhino Prime",
+		"category": "Warframes",
+		"type": "Warframe",
+		"masteryReq": 0,
+		"health": 270,
+		"shield": 455,
+		"armor": 290,
+		"power": 100,
+		"sprint": 1,
+		"wikiaUrl": "https://wiki.warframe.com/w/Rhino%2FPrime"
+	}`))
+	if !ok {
+		t.Fatal("expected the warframe to parse")
+	}
+	for key, want := range map[string]float64{
+		"health": 270, "shield": 455, "armor": 290, "energy": 100, "sprint_speed": 1,
+	} {
+		value, ok := statValue(record, "", key)
+		if !ok || value != want {
+			t.Errorf("stat %s = %v, want %v", key, value, want)
+		}
+	}
+}
+
+func TestParseModMaxRank(t *testing.T) {
+	record, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Upgrades/Mods/Shotgun/WeaponCritChanceMod",
+		"name": "Critical Deceleration",
+		"category": "Mods",
+		"type": "Shotgun Mod",
+		"rarity": "Rare",
+		"polarity": "madurai",
+		"baseDrain": 4,
+		"fusionLimit": 5,
+		"tradable": true,
+		"levelStats": [
+			{"stats":["+33.3% Critical Chance","-3.3% Fire Rate"]},
+			{"stats":["+200% Critical Chance","-20% Fire Rate"]}
+		],
+		"wikiaUrl": "https://wiki.warframe.com/w/Critical_Deceleration"
+	}`))
+	if !ok {
+		t.Fatal("expected the mod to parse")
+	}
+	if len(record.Effects) != 2 || record.Effects[0] != "+200% Critical Chance" || record.Effects[1] != "-20% Fire Rate" {
+		t.Fatalf("unexpected max-rank effects: %#v", record.Effects)
+	}
+	if value, ok := statValue(record, "", "max_rank"); !ok || value != 5 {
+		t.Fatalf("unexpected max rank: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "", "base_drain"); !ok || value != 4 {
+		t.Fatalf("unexpected base drain: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "", "mod_crit_chance"); !ok || value != 200 {
+		t.Fatalf("unexpected mod crit chance: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "", "mod_fire_rate"); !ok || value != -20 {
+		t.Fatalf("unexpected mod fire rate: %v %v", value, ok)
+	}
+}
+
+func TestWikiURLRejectsFandom(t *testing.T) {
+	if got := wikiURL(map[string]any{"wikiaUrl": "https://warframe.fandom.com/wiki/Serration"}); got != "https://wiki.warframe.com/w/Serration" {
+		t.Fatalf("unexpected normalized URL %q", got)
+	}
+	if got := wikiURL(map[string]any{"wikiaUrl": "https://example.com/Serration"}); got != "" {
+		t.Fatalf("expected an empty URL for a non-wiki host, got %q", got)
+	}
+}

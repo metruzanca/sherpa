@@ -143,7 +143,7 @@ func TestPriceRulesGated(t *testing.T) {
 
 func TestRunPriceTool(t *testing.T) {
 	a := &Agent{Prices: fakePriceClient{}}
-	content, url := a.runTool(context.Background(), llm.ToolCall{
+	content, urls := a.runTool(context.Background(), llm.ToolCall{
 		Function: llm.ToolCallFunction{
 			Name:      "get_price",
 			Arguments: `{"item":"Mirage Prime","platform":"pc"}`,
@@ -152,11 +152,54 @@ func TestRunPriceTool(t *testing.T) {
 	if !strings.Contains(content, `"highest_buy":50`) {
 		t.Fatalf("unexpected tool result %q", content)
 	}
-	if url != "https://warframe.market/items/mirage_prime_set" {
-		t.Fatalf("unexpected allowed URL %q", url)
+	if len(urls) != 1 || urls[0] != "https://warframe.market/items/mirage_prime_set" {
+		t.Fatalf("unexpected allowed URLs %q", urls)
 	}
 	if priceTool().Function == nil || priceTool().Function.Name != "get_price" {
 		t.Fatal("price tool schema is missing")
+	}
+}
+
+type fakeItems struct{}
+
+func (fakeItems) QueryItems(_ context.Context, _ kb.ItemQuery) ([]kb.Item, error) {
+	return []kb.Item{{
+		Name:     "Soma Prime",
+		Category: "Primary",
+		ItemType: "Rifle",
+		WikiURL:  "https://wiki.warframe.com/w/Soma/Prime",
+		Stats:    map[string]float64{"crit_multiplier": 3},
+		Units:    map[string]string{"crit_multiplier": "x"},
+	}}, nil
+}
+
+func TestRunItemTool(t *testing.T) {
+	a := &Agent{Items: fakeItems{}}
+	content, urls := a.runTool(context.Background(), llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "query_item_stats",
+			Arguments: `{"category":"Primary","filters":[{"stat":"crit_multiplier","op":">=","value":3}]}`,
+		},
+	})
+	if !strings.Contains(content, "Soma Prime") {
+		t.Fatalf("unexpected item result %q", content)
+	}
+	if !strings.Contains(content, `"crit_multiplier":3`) {
+		t.Fatalf("unexpected item stats %q", content)
+	}
+	if len(urls) != 1 || urls[0] != "https://wiki.warframe.com/w/Soma/Prime" {
+		t.Fatalf("unexpected allowed URLs %q", urls)
+	}
+	if itemTool().Function == nil || itemTool().Function.Name != "query_item_stats" {
+		t.Fatal("item tool schema is missing")
+	}
+}
+
+func TestItemRulesPresent(t *testing.T) {
+	a := &Agent{MaxChars: 2000, Items: fakeItems{}}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	if !strings.Contains(prompt, "Item stats rules:") {
+		t.Fatalf("prompt is missing the item stats rules: %q", prompt)
 	}
 }
 

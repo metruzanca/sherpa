@@ -30,6 +30,8 @@ type Question struct {
 	ExpectSources  []string `yaml:"expect_sources"`
 	ExpectGuidance []string `yaml:"expect_guidance"`
 	ExpectTerms    []string `yaml:"expect_terms"`
+	ExpectItems    []string `yaml:"expect_items"`
+	ExpectTool     bool     `yaml:"expect_tool"`
 	MaxChars       int      `yaml:"max_chars"`
 	ForbidTerms    []string `yaml:"forbid_terms"`
 }
@@ -46,6 +48,10 @@ type Result struct {
 	AnswerHit        bool     `json:"answer_hit"`
 	AnswerTooLong    bool     `json:"answer_too_long,omitempty"`
 	ForbiddenTerms   []string `json:"forbidden_terms,omitempty"`
+	ItemHits         int      `json:"item_hits,omitempty"`
+	ItemTotal        int      `json:"item_total,omitempty"`
+	ToolExpected     bool     `json:"tool_expected,omitempty"`
+	ToolHit          bool     `json:"tool_hit,omitempty"`
 	InvalidLinks     int      `json:"invalid_links"`
 	Answer           string   `json:"answer"`
 	TopTitles        []string `json:"top_titles"`
@@ -65,6 +71,10 @@ type Summary struct {
 	LengthChecks      int      `json:"length_checks"`
 	LengthHits        int      `json:"length_hits"`
 	ForbiddenHits     int      `json:"forbidden_hits"`
+	ItemExpected      int      `json:"item_expected"`
+	ItemHits          int      `json:"item_hits"`
+	ToolChecks        int      `json:"tool_checks"`
+	ToolHits          int      `json:"tool_hits"`
 	InvalidLinks      int      `json:"invalid_links"`
 	Results           []Result `json:"results"`
 }
@@ -110,8 +120,11 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 		result := Result{
 			ID:               question.ID,
 			Question:         question.Question,
+			SourceHit:        len(question.ExpectSources) == 0,
 			GuidanceExpected: len(question.ExpectGuidance) > 0,
 			TermsTotal:       len(question.ExpectTerms),
+			ItemTotal:        len(question.ExpectItems),
+			ToolExpected:     question.ExpectTool,
 		}
 		for _, want := range question.ExpectSources {
 			if kb.HasDocument(retrieved.Facts, want) {
@@ -190,6 +203,20 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 			if len(result.ForbiddenTerms) > 0 {
 				summary.ForbiddenHits++
 			}
+			for _, name := range question.ExpectItems {
+				summary.ItemExpected++
+				if strings.Contains(answerText, strings.ToLower(name)) {
+					result.ItemHits++
+					summary.ItemHits++
+				}
+			}
+			if question.ExpectTool {
+				summary.ToolChecks++
+				if response.ToolCalls > 0 {
+					result.ToolHit = true
+					summary.ToolHits++
+				}
+			}
 		}
 
 		summary.Questions++
@@ -213,12 +240,20 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 func (s Summary) Print() {
 	for _, result := range s.Results {
 		status := "PASS"
-		if !result.SourceHit || (result.GuidanceExpected && !result.GuidanceHit) || result.AnswerTooLong || len(result.ForbiddenTerms) > 0 {
+		if !result.SourceHit || (result.GuidanceExpected && !result.GuidanceHit) || result.AnswerTooLong ||
+			len(result.ForbiddenTerms) > 0 || (result.ItemTotal > 0 && result.ItemHits < result.ItemTotal) ||
+			(result.ToolExpected && !result.ToolHit) {
 			status = "FAIL"
 		}
 		fmt.Printf("[%s] %s: source=%t terms=%d/%d", status, result.ID, result.SourceHit, result.TermsHit, result.TermsTotal)
 		if result.GuidanceExpected {
 			fmt.Printf(" guidance=%t", result.GuidanceHit)
+		}
+		if result.ItemTotal > 0 {
+			fmt.Printf(" items=%d/%d", result.ItemHits, result.ItemTotal)
+		}
+		if result.ToolExpected {
+			fmt.Printf(" tool=%t", result.ToolHit)
 		}
 		if result.AnswerTooLong {
 			fmt.Printf(" too_long=true")
@@ -248,6 +283,12 @@ func (s Summary) Print() {
 		}
 		if s.ForbiddenHits > 0 {
 			fmt.Printf(", forbidden %d", s.ForbiddenHits)
+		}
+		if s.ItemExpected > 0 {
+			fmt.Printf(", items %d/%d", s.ItemHits, s.ItemExpected)
+		}
+		if s.ToolChecks > 0 {
+			fmt.Printf(", tools %d/%d", s.ToolHits, s.ToolChecks)
 		}
 		fmt.Printf(", invalid links %d", s.InvalidLinks)
 	}

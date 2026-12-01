@@ -15,6 +15,8 @@ RUN apk add --no-cache ca-certificates
 WORKDIR /app
 
 COPY --from=builder /sherpa /sherpa
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
 
 ENV DB_PATH=/data/sherpa.db
 ENV GAME_PROFILE=/app/config/warframe.yaml
@@ -27,4 +29,5 @@ COPY --from=builder /app/eval /app/eval
 
 EXPOSE 8080
 
+ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["/sherpa"]

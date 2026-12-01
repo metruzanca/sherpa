@@ -14,6 +14,11 @@ import (
 	"github.com/metruzanca/sherpa/internal/price"
 )
 
+// ItemQuerier looks up structured item stats.
+type ItemQuerier interface {
+	QueryItems(ctx context.Context, query kb.ItemQuery) ([]kb.Item, error)
+}
+
 // Agent answers questions from retrieved chunks.
 type Agent struct {
 	Client         *llm.ChatClient
@@ -23,6 +28,7 @@ type Agent struct {
 	MaxTokens      int
 	BuildMaxTokens int
 	Prices         price.Client
+	Items          ItemQuerier
 }
 
 // Turn is one message in the conversation.
@@ -99,6 +105,9 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	if a.Prices != nil && req.AllowPrice {
 		tools = append(tools, priceTool())
 	}
+	if a.Items != nil {
+		tools = append(tools, itemTool())
+	}
 
 	maxTokens := a.MaxTokens
 	if len(req.Guidance) > 0 && a.BuildMaxTokens > 0 {
@@ -110,15 +119,13 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		return Response{Usage: usage}, err
 	}
 
-	allowedExtra := make([]string, 0, 1)
+	allowedExtra := make([]string, 0, 8)
 	toolCalls := 0
 	for round := 0; round < 2 && len(message.ToolCalls) > 0; round++ {
 		messages = append(messages, message)
 		for _, call := range message.ToolCalls {
-			content, allowedURL := a.runTool(ctx, call)
-			if allowedURL != "" {
-				allowedExtra = append(allowedExtra, allowedURL)
-			}
+			content, allowedURLs := a.runTool(ctx, call)
+			allowedExtra = append(allowedExtra, allowedURLs...)
 			messages = append(messages, llm.Message{
 				Role:       "tool",
 				Content:    content,
@@ -168,29 +175,211 @@ type priceArgs struct {
 	Platform string `json:"platform"`
 }
 
-func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, string) {
-	if call.Function.Name != "get_price" {
-		return toolError("unknown tool"), ""
+func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, []string) {
+	switch call.Function.Name {
+	case "get_price":
+		var args priceArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid price arguments"), nil
+		}
+		if strings.TrimSpace(args.Item) == "" {
+			return toolError("item is required"), nil
+		}
+		if a.Prices == nil {
+			return toolError("price lookup is not available"), nil
+		}
+		result, err := a.Prices.Price(ctx, args.Item, args.Platform)
+		if err != nil {
+			return toolError(err.Error()), nil
+		}
+		data, err := json.Marshal(result)
+		if err != nil {
+			return toolError("cannot encode price result"), nil
+		}
+		return string(data), []string{result.URL}
+	case "query_item_stats":
+		var args itemArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid item stats arguments"), nil
+		}
+		return a.runItemTool(ctx, args)
+	default:
+		return toolError("unknown tool"), nil
 	}
-	var args priceArgs
-	if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
-		return toolError("invalid price arguments"), ""
+}
+
+type itemArgs struct {
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Type     string `json:"type"`
+	Form     string `json:"form"`
+	Filters  []struct {
+		Stat  string  `json:"stat"`
+		Op    string  `json:"op"`
+		Value float64 `json:"value"`
+	} `json:"filters"`
+	SortBy string `json:"sort_by"`
+	Order  string `json:"order"`
+	Limit  int    `json:"limit"`
+}
+
+func (a *Agent) runItemTool(ctx context.Context, args itemArgs) (string, []string) {
+	if a.Items == nil {
+		return toolError("item stats are not available"), nil
 	}
-	if strings.TrimSpace(args.Item) == "" {
-		return toolError("item is required"), ""
+	query := kb.ItemQuery{
+		Name:     args.Name,
+		Category: args.Category,
+		ItemType: args.Type,
+		Form:     args.Form,
+		SortBy:   args.SortBy,
+		Order:    args.Order,
+		Limit:    args.Limit,
 	}
-	if a.Prices == nil {
-		return toolError("price lookup is not available"), ""
+	for _, filter := range args.Filters {
+		query.Filters = append(query.Filters, kb.ItemFilter{
+			Stat:  filter.Stat,
+			Op:    filter.Op,
+			Value: filter.Value,
+		})
 	}
-	result, err := a.Prices.Price(ctx, args.Item, args.Platform)
+	items, err := a.Items.QueryItems(ctx, query)
 	if err != nil {
-		return toolError(err.Error()), ""
+		return toolError(err.Error()), nil
 	}
-	data, err := json.Marshal(result)
+	urls := make([]string, 0, len(items))
+	for _, item := range items {
+		if item.WikiURL != "" {
+			urls = append(urls, item.WikiURL)
+		}
+	}
+	data, err := json.Marshal(map[string]any{
+		"count": len(items),
+		"items": formatItems(items, query),
+	})
 	if err != nil {
-		return toolError("cannot encode price result"), ""
+		return toolError("cannot encode item result"), nil
 	}
-	return string(data), result.URL
+	return string(data), urls
+}
+
+func itemTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "query_item_stats",
+			Description: "Query structured Warframe item stats. Use this for questions that filter, rank, or compare stats, for example which primaries have at least 3x crit damage, or the crit multiplier of a named weapon. Stats come from the WFCD item data, not model memory.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "Optional item name, exact or partial, for example Soma Prime or Critical Deceleration."
+					},
+					"category": {
+						"type": "string",
+						"description": "Optional category: Primary, Secondary, Melee, Warframes, Mods, Arch-Gun, or Arch-Melee."
+					},
+					"type": {
+						"type": "string",
+						"description": "Optional item type, for example Rifle, Shotgun, Pistol, or Melee."
+					},
+					"form": {
+						"type": "string",
+						"description": "Optional attack form, for example Incarnon Form. Leave empty for the base form."
+					},
+					"filters": {
+						"type": "array",
+						"description": "Stat comparisons. All filters must match.",
+						"items": {
+							"type": "object",
+							"properties": {
+								"stat": {
+									"type": "string",
+									"description": "Stat key: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed, max_rank, or base_drain."
+								},
+								"op": {
+									"type": "string",
+									"enum": [">=", ">", "<=", "<", "="]
+								},
+								"value": {
+									"type": "number"
+								}
+							},
+							"required": ["stat", "op", "value"]
+						}
+					},
+					"sort_by": {
+						"type": "string",
+						"description": "Optional stat key to sort by."
+					},
+					"order": {
+						"type": "string",
+						"enum": ["asc", "desc"]
+					},
+					"limit": {
+						"type": "integer",
+						"description": "Maximum results, default 20, capped at 100."
+					}
+				}
+			}`),
+		},
+	}
+}
+
+func formatItems(items []kb.Item, query kb.ItemQuery) []map[string]any {
+	display := []string{
+		"crit_chance", "crit_multiplier", "status_chance", "fire_rate",
+		"magazine_size", "reload_time", "total_damage", "multishot",
+		"mastery_rank", "health", "shield", "armor", "energy", "sprint_speed",
+		"max_rank", "base_drain",
+	}
+	keys := make(map[string]bool, len(display)+len(query.Filters)+1)
+	for _, key := range display {
+		keys[key] = true
+	}
+	for _, filter := range query.Filters {
+		keys[filter.Stat] = true
+	}
+	if query.SortBy != "" {
+		keys[query.SortBy] = true
+	}
+
+	out := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		entry := map[string]any{
+			"name":     item.Name,
+			"category": item.Category,
+			"type":     item.ItemType,
+		}
+		if item.MasteryRank != nil {
+			entry["mastery_rank"] = *item.MasteryRank
+		}
+		if item.WikiURL != "" {
+			entry["url"] = item.WikiURL
+		}
+		stats := make(map[string]any)
+		units := make(map[string]string)
+		for key := range keys {
+			if value, ok := item.Stats[key]; ok {
+				stats[key] = value
+				if unit := item.Units[key]; unit != "" {
+					units[key] = unit
+				}
+			}
+		}
+		if len(stats) > 0 {
+			entry["stats"] = stats
+		}
+		if len(units) > 0 {
+			entry["units"] = units
+		}
+		if len(item.Effects) > 0 {
+			entry["effects"] = item.Effects
+		}
+		out = append(out, entry)
+	}
+	return out
 }
 
 func toolError(message string) string {
@@ -284,6 +473,18 @@ Price rules:
 `
 	}
 
+	itemRules := ""
+	if a.Items != nil {
+		itemRules = `
+Item stats rules:
+- Use query_item_stats for questions that filter, rank, or compare item stats, for example "which primaries have 3x crit damage" or "highest status chance shotguns".
+- Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed.
+- Do not guess stats. If the tool returns no items, say so.
+- Cite the returned wiki URLs inline. Link only https://wiki.warframe.com.
+- Summarize the top results with the stat that matters. Do not dump the full JSON.
+`
+	}
+
 	guidanceRules := ""
 	if len(req.Guidance) > 0 {
 		guidanceRules = `
@@ -325,7 +526,7 @@ Grounding rules:
 - If GUIDANCE and FACTS do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if needed. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
 - If the facts mention the subject only in passing, say you do not have a sourced answer and stop. Do not pivot to a related weapon, mod, or build.
 - If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
-%s%s
+%s%s%s
 Citation rules:
 - Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer. Do not add a closing "See [X](url)", "more detail", or "read more" sentence.
 - Use only URLs that appear in FACTS. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
@@ -339,7 +540,7 @@ Fact-check rules:
 Other rules:
 - Never mention the GUIDANCE or FACTS blocks, source tags, or retrieval mechanics. Just answer.
 - Social chat, greetings, and non-game questions do not need sources. This exception does not cover game facts.
-- Discord mentions use <@id>. Never use @everyone or role mentions.`, game, now, guidanceRules, priceRules)
+- Discord mentions use <@id>. Never use @everyone or role mentions.`, game, now, guidanceRules, priceRules, itemRules)
 
 	prompt := base
 	if strings.TrimSpace(req.ReplyToText) != "" {

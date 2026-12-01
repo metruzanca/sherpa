@@ -56,6 +56,11 @@ func setDefaults() {
 	viper.SetDefault("PRICE_PROXY_URL", "")
 	viper.SetDefault("PRICE_FORCE_IPV6", false)
 
+	viper.SetDefault("ITEMS_SYNC_ENABLED", true)
+	viper.SetDefault("ITEMS_SYNC_TIMEOUT_SECONDS", 20)
+	viper.SetDefault("ITEMS_REGISTRY_URL", "https://registry.npmjs.org/@wfcd/items/latest")
+	viper.SetDefault("ITEMS_BASE_URL", "https://cdn.jsdelivr.net/npm/@wfcd/items")
+
 	viper.SetDefault("INGEST_LIMIT", 0)
 	viper.SetDefault("INGEST_MAX_CHARS", 2200)
 

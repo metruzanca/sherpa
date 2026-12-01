@@ -16,6 +16,7 @@ Warframe is bad at teaching modding. New players stack additive damage mods, use
 - If the corpus does not cover a game fact, Sherpa says it does not have a sourced answer. It does not guess from model memory.
 - Citations are natural inline Markdown links, validated against retrieved facts.
 - Prices are live warframe.market lookups through a `get_price` tool. The bot does not store or guess prices. Prices come from online and in-game buy orders only; sell orders are ignored.
+- Item stats come from the WFCD `warframe-items` JSON, which is generated from Warframe's own data. A `query_item_stats` tool filters and ranks them by category, type, and stat. Item stats are never guessed from model memory.
 
 ## Writing a guide
 
@@ -73,6 +74,12 @@ Enable **Message Content Intent** in the Discord Developer Portal. Sherpa only a
 # Ingest ten documents from one source
 ./sherpa ingest -source warframe-wiki -limit 10
 
+# Sync structured item stats from WFCD
+./sherpa sync-items
+
+# Force a refresh even when the WFCD version is unchanged
+./sherpa sync-items -force
+
 # Run retrieval evaluation
 ./sherpa eval
 
@@ -98,6 +105,11 @@ The report is written to `eval/results.json` by default and is gitignored. It in
 - Set `TOKEN`, `OPENROUTER_API_KEY`, and `GAME_PROFILE=/app/config/warframe.yaml`.
 - The health endpoint is `/healthz` on `HEALTH_ADDR`.
 - Run `sherpa ingest` inside the service after the first deploy.
+- The container syncs item stats on start, before the bot. The sync is version-checked, so restarts are cheap.
+
+## Item stats data
+
+Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-items), MIT licensed, generated from Warframe's own data. The sync checks the current package version and only downloads when it changes.
 
 ## Design docs
 

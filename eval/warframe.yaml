@@ -22,6 +22,34 @@ questions:
     max_chars: 400
     forbid_terms: [tigris]
 
+  - id: primary-crit-damage
+    question: Which primaries have at least 3x crit damage?
+    fact_type: items
+    expect_items: [Vinquibus]
+    expect_tool: true
+    max_chars: 600
+
+  - id: soma-crit-multiplier
+    question: What is the crit multiplier of Soma Prime?
+    fact_type: items
+    expect_sources: [Soma/Prime]
+    expect_terms: [3]
+    max_chars: 400
+
+  - id: warframe-armor
+    question: Which warframes have at least 300 armor?
+    fact_type: mechanics
+    expect_items: [Valkyr Prime]
+    expect_tool: true
+    max_chars: 600
+
+  - id: critical-deceleration-max
+    question: What does Critical Deceleration do at max rank?
+    fact_type: items
+    expect_sources: [Critical Deceleration]
+    expect_terms: [critical chance]
+    max_chars: 500
+
   - id: mirage-prime-drop
     question: Where do you get Mirage Prime?
     fact_type: items
