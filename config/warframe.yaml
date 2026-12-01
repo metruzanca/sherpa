@@ -1,0 +1,72 @@
+game:
+  name: warframe
+  display_name: Warframe
+  default_platform: pc
+  crossplay: true
+
+sources:
+  - id: warframe-wiki
+    name: WARFRAME Wiki
+    kind: mediawiki
+    role: facts
+    base_url: https://wiki.warframe.com
+    user_agent: SherpaBot/0.1 (Discord game guide; contact the server owner)
+    seed_pages:
+      - Mirage_Prime
+      - Serration
+      - Heavy_Caliber
+      - Damage
+      - Mod
+      - Warframes
+      - Mastery_Rank
+      - Platinum
+      - Trading
+      - Forma
+    default_fact_type: mechanics
+    fact_types:
+      Mirage_Prime: items
+      Serration: items
+      Heavy_Caliber: items
+      Damage: mechanics
+      Mod: items
+      Warframes: mechanics
+      Mastery_Rank: mechanics
+      Platinum: items
+      Trading: mechanics
+      Forma: items
+    authority:
+      items:
+        rank: 1
+        cite: true
+      mechanics:
+        rank: 1
+        cite: true
+      builds:
+        rank: 3
+        cite: true
+
+  - id: clan-curated
+    name: Clan Curated Guidance
+    kind: curated_markdown
+    role: guidance
+    path: ./curated/warframe
+    default_fact_type: builds
+    authority:
+      builds:
+        rank: 1
+        cite: false
+      meta:
+        rank: 1
+        cite: false
+
+  - id: warframe-market
+    name: warframe.market
+    kind: warframe_market
+    role: facts
+    base_url: https://api.warframe.market
+    live: true
+    user_agent: SherpaBot/0.1 (Discord game guide)
+    authority:
+      prices:
+        rank: 1
+        cite: false

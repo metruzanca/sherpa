@@ -1,0 +1,3 @@
+# Curated guidance drives teaching, facts drive accuracy
+
+Game facts change with every patch, but how a veteran teaches a topic changes slowly. Sherpa splits sources into two roles. Facts come from the wiki and live prices. Guidance comes from curated clan guides. Retrieval runs a guidance lane and a fact lane, and a matched guide expands the fact query so the wiki supplies the pages the guide talks about. Guidance wins on structure, emphasis, recommendation, and traps. Facts win on current numbers, drop locations, and patch changes. The cost is a more complex retrieval path and a review burden on guides when patches change, traded for answers that teach the way the clan wants without going stale on details.

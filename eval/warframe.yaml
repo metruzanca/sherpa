@@ -1,0 +1,75 @@
+questions:
+  - id: serration-what
+    question: What does Serration do?
+    fact_type: items
+    expect_sources: [Serration]
+    expect_terms: [base damage, rifle]
+
+  - id: heavy-caliber-drawback
+    question: What is the drawback of Heavy Caliber?
+    fact_type: items
+    expect_sources: [Heavy Caliber]
+    expect_terms: [accuracy]
+
+  - id: mirage-prime-drop
+    question: Where do you get Mirage Prime?
+    fact_type: items
+    expect_sources: [Mirage/Prime]
+    expect_terms: [relic]
+
+  - id: additive-base-damage
+    question: Why is Serration plus Heavy Caliber usually a bad idea?
+    fact_type: builds
+    expect_guidance: [Warframe Build Principles, Modding Weapons]
+    expect_sources: [Serration, Heavy Caliber]
+    expect_terms: [base damage, additive]
+
+  - id: modding-rifle
+    question: How should I mod a rifle?
+    fact_type: builds
+    expect_guidance: [Modding Weapons]
+    expect_sources: [Serration, Mod, Damage]
+    expect_terms: [base damage, elemental]
+
+  - id: modding-forma-order
+    question: Should I add Forma before fixing my mods?
+    fact_type: builds
+    expect_guidance: [Modding Weapons]
+    expect_sources: [Forma]
+    expect_terms: [polarity]
+
+  - id: forma-use
+    question: What is Forma used for?
+    fact_type: items
+    expect_sources: [Forma]
+    expect_terms: [polarity]
+
+  - id: mastery-rank
+    question: How do you increase Mastery Rank?
+    fact_type: mechanics
+    expect_sources: [Mastery Rank]
+    expect_terms: [affinity]
+
+  - id: platinum-use
+    question: What is Platinum used for?
+    fact_type: items
+    expect_sources: [Platinum]
+    expect_terms: [currency, trade]
+
+  - id: trading
+    question: How does trading work?
+    fact_type: mechanics
+    expect_sources: [Trading]
+    expect_terms: [trade, platinum]
+
+  - id: warframes
+    question: What is a Warframe?
+    fact_type: mechanics
+    expect_sources: [Warframes]
+    expect_terms: [warframe]
+
+  - id: mods
+    question: What are mods?
+    fact_type: items
+    expect_sources: [Mod]
+    expect_terms: [mod]

@@ -1,0 +1,387 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/charmbracelet/log"
+	"github.com/metruzanca/sherpa/internal/agent"
+	"github.com/metruzanca/sherpa/internal/config"
+	"github.com/metruzanca/sherpa/internal/discord"
+	"github.com/metruzanca/sherpa/internal/eval"
+	"github.com/metruzanca/sherpa/internal/ingest"
+	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/llm"
+	"github.com/metruzanca/sherpa/internal/retrieve"
+	"github.com/metruzanca/sherpa/internal/source"
+	"github.com/metruzanca/sherpa/internal/sources/curated"
+	"github.com/metruzanca/sherpa/internal/sources/mediawiki"
+)
+
+func main() {
+	config.Load()
+	config.ConfigureLogging()
+
+	if len(os.Args) < 2 {
+		runBot()
+		return
+	}
+
+	switch os.Args[1] {
+	case "ingest":
+		runIngest(os.Args[2:])
+	case "eval":
+		runEval(os.Args[2:])
+	case "backup":
+		runBackup(os.Args[2:])
+	case "help", "-h", "--help":
+		usage()
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", os.Args[1])
+		usage()
+		os.Exit(2)
+	}
+}
+
+func runBot() {
+	token := config.String("TOKEN")
+	if token == "" {
+		log.Fatal("TOKEN is required")
+	}
+	if config.String("OPENROUTER_API_KEY") == "" {
+		log.Fatal("OPENROUTER_API_KEY is required")
+	}
+
+	profile := mustProfile(config.String("GAME_PROFILE"))
+	store := openStore(profile, config.String("DB_PATH"))
+	defer store.Close()
+
+	backupCtx, stopBackups := context.WithCancel(context.Background())
+	defer stopBackups()
+	startBackups(backupCtx, store)
+
+	bot, err := discord.New(token, store, newRetriever(store), newAgent(profile), profile, discord.Config{
+		ContextMessages: config.Int("CHAT_CONTEXT_MESSAGES"),
+		MaxConcurrent:   config.Int("CHAT_MAX_CONCURRENT"),
+		RateLimit:       time.Duration(config.Int("CHAT_RATE_LIMIT_SECONDS")) * time.Second,
+		Timeout:         time.Duration(config.Int("CHAT_TIMEOUT_SECONDS")) * time.Second,
+		HealthAddr:      config.String("HEALTH_ADDR"),
+		StartupMessage:  config.Bool("STARTUP_MESSAGE"),
+	})
+	if err != nil {
+		log.Fatal("cannot create bot", "err", err)
+	}
+
+	log.Info("starting Sherpa",
+		"game", profile.Game.Name,
+		"model", config.String("OPENROUTER_MODEL"),
+		"embedding_model", config.String("EMBEDDING_MODEL"),
+	)
+	if err := bot.Start(); err != nil {
+		log.Fatal("cannot start bot", "err", err)
+	}
+
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, os.Interrupt)
+	<-signals
+	log.Info("shutting down")
+	bot.Stop()
+}
+
+func runIngest(args []string) {
+	fs := flag.NewFlagSet("ingest", flag.ExitOnError)
+	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	sourceID := fs.String("source", "", "only ingest this source id")
+	limit := fs.Int("limit", config.Int("INGEST_LIMIT"), "maximum documents per source (0 for all)")
+	_ = fs.Parse(args)
+
+	profile := mustProfile(*profilePath)
+	store := openStore(profile, *dbPath)
+	defer store.Close()
+	embedder := newEmbedder()
+	ctx := context.Background()
+
+	ran := 0
+	for _, src := range profile.Sources {
+		if *sourceID != "" && src.ID != *sourceID {
+			continue
+		}
+		if src.Live {
+			log.Info("skipping live source", "source", src.ID, "kind", src.Kind)
+			continue
+		}
+		adapter, err := adapterFor(src)
+		if err != nil {
+			log.Warn("skipping source", "source", src.ID, "err", err)
+			continue
+		}
+		ran++
+		log.Info("ingesting source", "source", src.ID, "kind", src.Kind, "limit", *limit)
+		ingester := &ingest.Ingester{
+			Store:    store,
+			Embedder: embedder,
+			Adapter:  adapter,
+			SourceID: src.ID,
+			Source:   src,
+			MaxChars: config.Int("INGEST_MAX_CHARS"),
+			Limit:    *limit,
+			FactType: "mechanics",
+		}
+		stats, err := ingester.Run(ctx)
+		if err != nil {
+			log.Error("ingestion failed", "source", src.ID, "err", err)
+			continue
+		}
+		log.Info("ingestion finished",
+			"source", src.ID,
+			"seen", stats.Seen,
+			"changed", stats.Changed,
+			"chunks", stats.Chunks,
+			"errors", stats.Errors,
+		)
+	}
+	if ran == 0 {
+		log.Fatal("no ingestable sources found")
+	}
+}
+
+func runEval(args []string) {
+	fs := flag.NewFlagSet("eval", flag.ExitOnError)
+	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	goldenPath := fs.String("golden", "./eval/warframe.yaml", "golden question set")
+	answers := fs.Bool("answers", false, "also generate answers and check them")
+	strict := fs.Bool("strict", false, "exit non-zero when a source expectation fails")
+	limit := fs.Int("limit", 0, "maximum questions")
+	output := fs.String("output", "./eval/results.json", "write a JSON report to this path (empty to skip)")
+	_ = fs.Parse(args)
+
+	profile := mustProfile(*profilePath)
+	store := openStore(profile, *dbPath)
+	defer store.Close()
+
+	set, err := eval.Load(*goldenPath)
+	if err != nil {
+		log.Fatal("cannot load eval set", "err", err)
+	}
+	var ai *agent.Agent
+	if *answers {
+		ai = newAgent(profile)
+	}
+	summary, err := eval.Run(context.Background(), newRetriever(store), profile, set, *limit, ai)
+	if err != nil {
+		log.Fatal("eval failed", "err", err)
+	}
+	summary.Print()
+	if *output != "" {
+		if err := eval.WriteReport(*output, summary); err != nil {
+			log.Fatal("cannot write eval report", "err", err)
+		}
+		reportPath := *output
+		if abs, err := filepath.Abs(*output); err == nil {
+			reportPath = abs
+		}
+		fmt.Printf("report: %s\n", reportPath)
+	}
+	if *strict {
+		failures := summary.Questions - summary.SourceHits
+		failures += summary.GuidanceQuestions - summary.GuidanceHits
+		if failures > 0 {
+			os.Exit(1)
+		}
+	}
+}
+
+func runBackup(args []string) {
+	fs := flag.NewFlagSet("backup", flag.ExitOnError)
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	dir := fs.String("dir", config.String("BACKUP_DIR"), "backup directory")
+	_ = fs.Parse(args)
+
+	store, err := kb.Open(*dbPath, config.Int("EMBEDDING_DIMENSIONS"), nil)
+	if err != nil {
+		log.Fatal("cannot open database", "err", err)
+	}
+	defer store.Close()
+
+	path := filepath.Join(*dir, "sherpa-"+time.Now().UTC().Format("20060102-150405")+".db")
+	if err := store.Backup(context.Background(), path); err != nil {
+		log.Fatal("backup failed", "err", err)
+	}
+	log.Info("backup written", "path", path)
+	pruneBackups(*dir, config.Int("BACKUP_KEEP"))
+}
+
+func startBackups(ctx context.Context, store *kb.Store) {
+	dir := config.String("BACKUP_DIR")
+	if dir == "" {
+		return
+	}
+	keep := config.Int("BACKUP_KEEP")
+	go func() {
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				path := filepath.Join(dir, "sherpa-"+time.Now().UTC().Format("20060102-150405")+".db")
+				if err := store.Backup(ctx, path); err != nil {
+					log.Error("scheduled backup failed", "err", err)
+					continue
+				}
+				log.Info("scheduled backup written", "path", path)
+				pruneBackups(dir, keep)
+			}
+		}
+	}()
+}
+
+func pruneBackups(dir string, keep int) {
+	if keep <= 0 {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		log.Warn("cannot list backups", "err", err)
+		return
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, "sherpa-") && strings.HasSuffix(name, ".db") {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for len(names) > keep {
+		path := filepath.Join(dir, names[0])
+		if err := os.Remove(path); err != nil {
+			log.Warn("cannot remove old backup", "path", path, "err", err)
+		}
+		names = names[1:]
+	}
+}
+
+func adapterFor(src config.SourceConfig) (source.Adapter, error) {
+	switch src.Kind {
+	case "mediawiki":
+		if len(src.SeedPages) == 0 {
+			return nil, fmt.Errorf("mediawiki source has no seed_pages")
+		}
+		client := mediawiki.New(src.BaseURL, src.UserAgent, src.SeedPages)
+		client.FactTypes = src.FactTypes
+		client.DefaultFactType = src.DefaultFactType
+		return client, nil
+	case "curated_markdown":
+		client := curated.New(src.Path)
+		if src.DefaultFactType != "" {
+			client.FactType = src.DefaultFactType
+		}
+		return client, nil
+	default:
+		return nil, fmt.Errorf("unsupported source kind %q", src.Kind)
+	}
+}
+
+func mustProfile(path string) *config.Profile {
+	profile, err := config.LoadProfile(path)
+	if err != nil {
+		log.Fatal("cannot load game profile", "path", path, "err", err)
+	}
+	return profile
+}
+
+func openStore(profile *config.Profile, path string) *kb.Store {
+	store, err := kb.Open(path, config.Int("EMBEDDING_DIMENSIONS"), profile)
+	if err != nil {
+		log.Fatal("cannot open knowledge base", "path", path, "err", err)
+	}
+	return store
+}
+
+func newEmbedder() llm.Embedder {
+	key := config.String("OPENROUTER_API_KEY")
+	if key == "" {
+		log.Fatal("OPENROUTER_API_KEY is required")
+	}
+	return &llm.EmbeddingClient{
+		APIKey:    key,
+		AppName:   config.BotName(),
+		AppURL:    config.AppURL(),
+		ModelName: config.String("EMBEDDING_MODEL"),
+		BaseURL:   config.String("OPENROUTER_BASE_URL"),
+		Dimension: config.Int("EMBEDDING_DIMENSIONS"),
+	}
+}
+
+func newAgent(profile *config.Profile) *agent.Agent {
+	key := config.String("OPENROUTER_API_KEY")
+	if key == "" {
+		log.Fatal("OPENROUTER_API_KEY is required")
+	}
+	return &agent.Agent{
+		Client: &llm.ChatClient{
+			APIKey:    key,
+			AppName:   config.BotName(),
+			AppURL:    config.AppURL(),
+			Model:     config.String("OPENROUTER_MODEL"),
+			BaseURL:   config.String("OPENROUTER_BASE_URL"),
+			MaxTokens: config.Int("CHAT_MAX_TOKENS"),
+		},
+		Profile:  profile,
+		MaxChars: config.Int("CHAT_MAX_CONTEXT_CHARS"),
+	}
+}
+
+func newRetriever(store *kb.Store) *retrieve.Engine {
+	return retrieve.New(store, newEmbedder(), retrieve.Config{
+		GuidanceLimit:    config.Int("GUIDANCE_LIMIT"),
+		FactLimit:        config.Int("FACT_LIMIT"),
+		Candidates:       config.Int("RETRIEVAL_CANDIDATES"),
+		PerDocument:      config.Int("RETRIEVAL_PER_DOCUMENT"),
+		GuidanceMinScore: config.Float64("GUIDANCE_MIN_SCORE"),
+		GuidanceMaxChars: config.Int("GUIDANCE_MAX_CHARS"),
+		WeakScore:        config.Float64("RETRIEVAL_WEAK_SCORE"),
+	})
+}
+
+func usage() {
+	fmt.Println(`Sherpa
+
+Usage:
+  sherpa                 run the Discord bot
+  sherpa ingest [flags]  ingest sources into the knowledge base
+  sherpa eval [flags]    run the golden question set
+  sherpa backup [flags]  copy the SQLite database
+
+Common flags:
+  -profile path          game profile (default GAME_PROFILE)
+  -db path               database path (default DB_PATH)
+
+Ingest flags:
+  -source id             ingest only one source
+  -limit n               maximum documents per source
+
+Eval flags:
+  -golden path           golden set (default ./eval/warframe.yaml)
+  -answers               generate answers too
+  -output path           JSON report (default ./eval/results.json, empty to skip)
+  -strict                fail when a source or guidance expectation fails
+
+Backup flags:
+  -dir path              backup directory`)
+}

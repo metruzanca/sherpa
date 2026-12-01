@@ -1,0 +1,404 @@
+// Package discord wires the bot to Discord mentions and replies.
+package discord
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/bwmarrin/discordgo"
+	"github.com/charmbracelet/log"
+	"github.com/metruzanca/sherpa/internal/agent"
+	"github.com/metruzanca/sherpa/internal/config"
+	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/retrieve"
+)
+
+// Config controls Discord behavior.
+type Config struct {
+	ContextMessages int
+	MaxConcurrent   int
+	RateLimit       time.Duration
+	Timeout         time.Duration
+	HealthAddr      string
+	StartupMessage  bool
+}
+
+// Bot owns the Discord session and the answer path.
+type Bot struct {
+	Session   *discordgo.Session
+	Store     *kb.Store
+	Retriever *retrieve.Engine
+	Agent     *agent.Agent
+	Profile   *config.Profile
+	Config    Config
+
+	limiter *rateLimiter
+	sem     chan struct{}
+	health  *http.Server
+}
+
+// New creates a bot.
+func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Agent, profile *config.Profile, cfg Config) (*Bot, error) {
+	session, err := discordgo.New("Bot " + token)
+	if err != nil {
+		return nil, fmt.Errorf("cannot create Discord session: %w", err)
+	}
+	session.Identify.Intents = discordgo.IntentsGuilds |
+		discordgo.IntentsGuildMessages |
+		discordgo.IntentMessageContent
+
+	if cfg.ContextMessages <= 0 {
+		cfg.ContextMessages = 10
+	}
+	if cfg.MaxConcurrent <= 0 {
+		cfg.MaxConcurrent = 4
+	}
+	if cfg.RateLimit <= 0 {
+		cfg.RateLimit = 10 * time.Second
+	}
+	if cfg.Timeout <= 0 {
+		cfg.Timeout = 60 * time.Second
+	}
+
+	return &Bot{
+		Session:   session,
+		Store:     store,
+		Retriever: retriever,
+		Agent:     ai,
+		Profile:   profile,
+		Config:    cfg,
+		limiter:   newRateLimiter(cfg.RateLimit),
+		sem:       make(chan struct{}, cfg.MaxConcurrent),
+	}, nil
+}
+
+// Start opens the session and registers handlers.
+func (b *Bot) Start() error {
+	b.Session.AddHandler(b.onReady)
+	b.Session.AddHandler(b.onMessage)
+	if err := b.Session.Open(); err != nil {
+		return fmt.Errorf("cannot open Discord session: %w", err)
+	}
+	b.startHealth()
+	return nil
+}
+
+// Stop closes the session and health server.
+func (b *Bot) Stop() {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if b.health != nil {
+		_ = b.health.Shutdown(ctx)
+	}
+	if err := b.Session.Close(); err != nil {
+		log.Error("cannot close Discord session", "err", err)
+	}
+}
+
+func (b *Bot) onReady(s *discordgo.Session, _ *discordgo.Ready) {
+	log.Info("logged in", "username", s.State.User.Username, "bot_id", s.State.User.ID)
+	if b.Config.StartupMessage {
+		fmt.Println("Invite Sherpa: ", inviteLink(s.State.User.ID))
+	}
+}
+
+func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
+	start := time.Now()
+	if m.Author == nil || m.Author.Bot || m.GuildID == "" || m.Message == nil {
+		return
+	}
+	botID := s.State.User.ID
+	if botID == "" {
+		return
+	}
+
+	referenced := fetchReferenced(s, m)
+	mentioned := mentionsBot(m.Content, botID)
+	replyToBot := referenced != nil && referenced.Author != nil && referenced.Author.ID == botID
+	if !mentioned && !replyToBot {
+		return
+	}
+
+	prompt := cleanPrompt(m.Content, botID)
+	if strings.TrimSpace(prompt) == "" {
+		return
+	}
+	if !b.limiter.Allow(m.Author.ID) {
+		log.Debug("rate limited", "user", m.Author.ID, "channel", m.ChannelID)
+		return
+	}
+
+	select {
+	case b.sem <- struct{}{}:
+		defer func() { <-b.sem }()
+	case <-time.After(5 * time.Second):
+		log.Warn("answer queue full", "user", m.Author.ID, "channel", m.ChannelID)
+		return
+	}
+
+	_ = s.ChannelTyping(m.ChannelID)
+
+	history := b.history(s, m, referenced, botID)
+	query := retrievalQuery(prompt, referenced, history)
+	factType := "mechanics"
+	if b.Profile != nil {
+		factType = b.Profile.DetectFactType(query)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), b.Config.Timeout)
+	defer cancel()
+
+	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
+	if err != nil {
+		log.Error("retrieval failed", "err", err, "user", m.Author.ID, "channel", m.ChannelID)
+		b.reply(s, m, "I hit a problem looking that up. Try again in a moment.")
+		return
+	}
+	for _, warning := range result.Warnings {
+		log.Warn("retrieval warning", "warning", warning, "channel", m.ChannelID)
+	}
+
+	response, err := b.Agent.Ask(ctx, agent.Request{
+		Prompt:        prompt,
+		Author:        m.Author.Username,
+		History:       history,
+		Guidance:      result.Guidance,
+		Facts:         result.Facts,
+		Weak:          result.Weak,
+		FactType:      factType,
+		ReplyToAuthor: replyAuthor(referenced),
+		ReplyToText:   replyText(referenced),
+		Now:           time.Now(),
+	})
+	if err != nil {
+		log.Error("answer failed", "err", err, "user", m.Author.ID, "channel", m.ChannelID)
+		b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
+		return
+	}
+
+	if strings.TrimSpace(response.Text) == "" {
+		b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
+		return
+	}
+	b.reply(s, m, response.Text)
+
+	log.Info("answered",
+		"guild", m.GuildID,
+		"channel", m.ChannelID,
+		"user", m.Author.ID,
+		"fact_type", factType,
+		"guidance_docs", response.GuidanceDocs,
+		"facts", response.Facts,
+		"weak", result.Weak,
+		"links", response.Links,
+		"invalid_links", response.InvalidLinks,
+		"prompt_tokens", response.Usage.PromptTokens,
+		"completion_tokens", response.Usage.CompletionTokens,
+		"latency", time.Since(start),
+	)
+}
+
+func (b *Bot) history(s *discordgo.Session, current *discordgo.MessageCreate, referenced *discordgo.Message, botID string) []agent.Turn {
+	limit := b.Config.ContextMessages
+	messages, err := s.ChannelMessages(current.ChannelID, limit, current.ID, "", "")
+	if err != nil {
+		log.Warn("cannot fetch channel history", "err", err, "channel", current.ChannelID)
+		messages = nil
+	}
+
+	seen := make(map[string]bool)
+	collected := make([]*discordgo.Message, 0, len(messages))
+	if referenced != nil && referenced.ID != current.ID {
+		// The referenced message is sent separately as the reply target.
+		seen[referenced.ID] = true
+	}
+	for _, message := range messages {
+		if message.ID == current.ID || seen[message.ID] {
+			continue
+		}
+		seen[message.ID] = true
+		collected = append(collected, message)
+	}
+	sort.Slice(collected, func(i, j int) bool {
+		return collected[i].Timestamp.Before(collected[j].Timestamp)
+	})
+
+	turns := make([]agent.Turn, 0, len(collected))
+	for _, message := range collected {
+		if message.Author == nil || strings.TrimSpace(message.Content) == "" {
+			continue
+		}
+		role := "user"
+		if message.Author.ID == botID {
+			role = "assistant"
+		}
+		turns = append(turns, agent.Turn{
+			Role:    role,
+			Author:  message.Author.Username,
+			Content: message.Content,
+		})
+	}
+	return turns
+}
+
+func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text string) {
+	chunks := chunkText(text, 1990)
+	for index, chunk := range chunks {
+		data := &discordgo.MessageSend{
+			Content: chunk,
+			AllowedMentions: &discordgo.MessageAllowedMentions{
+				Parse:       []discordgo.AllowedMentionType{discordgo.AllowedMentionTypeUsers},
+				RepliedUser: false,
+			},
+		}
+		if index == 0 {
+			data.Reference = &discordgo.MessageReference{
+				MessageID: m.ID,
+				ChannelID: m.ChannelID,
+				GuildID:   m.GuildID,
+			}
+		}
+		if _, err := s.ChannelMessageSendComplex(m.ChannelID, data); err != nil {
+			log.Error("cannot send reply", "err", err, "channel", m.ChannelID)
+			return
+		}
+	}
+}
+
+func (b *Bot) startHealth() {
+	if strings.TrimSpace(b.Config.HealthAddr) == "" {
+		return
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := b.Store.Ping(ctx); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("database unavailable"))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	b.health = &http.Server{Addr: b.Config.HealthAddr, Handler: mux}
+	go func() {
+		if err := b.health.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Error("health server failed", "err", err)
+		}
+	}()
+	log.Info("health server listening", "addr", b.Config.HealthAddr)
+}
+
+func fetchReferenced(s *discordgo.Session, m *discordgo.MessageCreate) *discordgo.Message {
+	if m.ReferencedMessage != nil {
+		return m.ReferencedMessage
+	}
+	if m.MessageReference == nil || m.MessageReference.MessageID == "" || m.MessageReference.MessageID == m.ID {
+		return nil
+	}
+	message, err := s.ChannelMessage(m.ChannelID, m.MessageReference.MessageID)
+	if err != nil {
+		return nil
+	}
+	return message
+}
+
+func mentionsBot(content, botID string) bool {
+	return strings.Contains(content, "<@"+botID+">") || strings.Contains(content, "<@!"+botID+">")
+}
+
+func cleanPrompt(content, botID string) string {
+	content = strings.ReplaceAll(content, "<@"+botID+">", "")
+	content = strings.ReplaceAll(content, "<@!"+botID+">", "")
+	return strings.TrimSpace(content)
+}
+
+func retrievalQuery(prompt string, referenced *discordgo.Message, history []agent.Turn) string {
+	parts := make([]string, 0, 3)
+	if referenced != nil && strings.TrimSpace(referenced.Content) != "" {
+		parts = append(parts, referenced.Content)
+	}
+	parts = append(parts, prompt)
+	for i := len(history) - 1; i >= 0 && len(parts) < 4; i-- {
+		if history[i].Role == "user" && strings.TrimSpace(history[i].Content) != "" {
+			parts = append(parts, history[i].Content)
+		}
+	}
+	query := strings.Join(parts, "\n")
+	const maxQuery = 2000
+	if len([]rune(query)) > maxQuery {
+		runes := []rune(query)
+		query = string(runes[:maxQuery])
+	}
+	return query
+}
+
+func replyAuthor(message *discordgo.Message) string {
+	if message == nil || message.Author == nil {
+		return ""
+	}
+	return message.Author.Username
+}
+
+func replyText(message *discordgo.Message) string {
+	if message == nil {
+		return ""
+	}
+	return message.Content
+}
+
+func chunkText(text string, max int) []string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return []string{" "}
+	}
+	var out []string
+	for len([]rune(text)) > max {
+		runes := []rune(text)
+		cut := max
+		for i := max; i > max/2; i-- {
+			if runes[i-1] == '\n' {
+				cut = i
+				break
+			}
+		}
+		out = append(out, strings.TrimSpace(string(runes[:cut])))
+		text = strings.TrimSpace(string(runes[cut:]))
+	}
+	if text != "" {
+		out = append(out, text)
+	}
+	return out
+}
+
+func inviteLink(botID string) string {
+	return "https://discord.com/oauth2/authorize?client_id=" + botID +
+		"&scope=bot&permissions=274877991936"
+}
+
+type rateLimiter struct {
+	mu       sync.Mutex
+	last     map[string]time.Time
+	interval time.Duration
+}
+
+func newRateLimiter(interval time.Duration) *rateLimiter {
+	return &rateLimiter{last: make(map[string]time.Time), interval: interval}
+}
+
+func (r *rateLimiter) Allow(userID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now()
+	if last, ok := r.last[userID]; ok && now.Sub(last) < r.interval {
+		return false
+	}
+	r.last[userID] = now
+	return true
+}

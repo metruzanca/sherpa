@@ -1,0 +1,579 @@
+// Package kb stores documents, chunks, and vectors in SQLite.
+package kb
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/metruzanca/sherpa/internal/config"
+	_ "modernc.org/sqlite"
+	_ "modernc.org/sqlite/vec"
+)
+
+// Store owns the SQLite database.
+type Store struct {
+	db      *sql.DB
+	profile *config.Profile
+	dims    int
+}
+
+// SourceRecord is the persisted form of a source.
+type SourceRecord struct {
+	ID        string
+	Name      string
+	Kind      string
+	Role      string
+	BaseURL   string
+	Authority map[string]config.Authority
+}
+
+// Document is one ingested source document.
+type Document struct {
+	ID           string
+	SourceID     string
+	ExternalID   string
+	URL          string
+	Title        string
+	Revision     string
+	ContentHash  string
+	FactType     string
+	Role         string
+	Audience     string
+	Priority     int
+	RelatedPages []string
+	Patch        string
+	PublishedAt  string
+	FetchedAt    string
+	Status       string
+}
+
+// ChunkInput is a chunk before it is stored.
+type ChunkInput struct {
+	Heading     string
+	Text        string
+	TokenCount  int
+	StartSec    *int
+	EndSec      *int
+	ContentHash string
+}
+
+// Chunk is a retrieved chunk with its document metadata.
+type Chunk struct {
+	ID          int64
+	DocumentID  string
+	Ordinal     int
+	Heading     string
+	Text        string
+	Title       string
+	URL         string
+	SourceID    string
+	FactType    string
+	Patch       string
+	Revision    string
+	PublishedAt string
+	Role        string
+	Audience    string
+	Priority    int
+	Relevance   float64
+	Score       float64
+}
+
+// Guidance is a curated teaching document assembled for the prompt.
+type Guidance struct {
+	DocumentID string
+	Title      string
+	SourceID   string
+	URL        string
+	Patch      string
+	Audience   string
+	Priority   int
+	ReviewedAt string
+	Text       string
+	Truncated  bool
+}
+
+// Open opens and migrates a SQLite database.
+func Open(path string, dims int, profile *config.Profile) (*Store, error) {
+	if dims <= 0 {
+		dims = 1536
+	}
+	if path != ":memory:" {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return nil, fmt.Errorf("cannot create database directory: %w", err)
+		}
+	}
+
+	dsn := path
+	if path != ":memory:" {
+		dsn = path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	}
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("cannot open database: %w", err)
+	}
+	// One writer connection keeps SQLite honest. Reads are fast enough for a
+	// Discord bot, and ingestion is a separate process.
+	db.SetMaxOpenConns(1)
+
+	store := &Store{db: db, profile: profile, dims: dims}
+	if err := store.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return store, nil
+}
+
+func (s *Store) migrate() error {
+	if _, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+		version INTEGER PRIMARY KEY,
+		applied_at TEXT NOT NULL
+	)`); err != nil {
+		return fmt.Errorf("cannot create schema_migrations: %w", err)
+	}
+
+	var current int
+	if err := s.db.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&current); err != nil {
+		return fmt.Errorf("cannot read schema version: %w", err)
+	}
+
+	migrations := []string{schemaSQL(s.dims), schemaRoleSQL}
+	for version := current; version < len(migrations); version++ {
+		tx, err := s.db.Begin()
+		if err != nil {
+			return fmt.Errorf("cannot begin migration: %w", err)
+		}
+		if _, err := tx.Exec(migrations[version]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d failed: %w", version+1, err)
+		}
+		if _, err := tx.Exec(`INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)`,
+			version+1, time.Now().UTC().Format(time.RFC3339)); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("cannot record migration %d: %w", version+1, err)
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("cannot commit migration %d: %w", version+1, err)
+		}
+	}
+	return nil
+}
+
+func schemaSQL(dims int) string {
+	return fmt.Sprintf(`
+CREATE TABLE sources (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	base_url TEXT NOT NULL DEFAULT '',
+	authority_json TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE documents (
+	id TEXT PRIMARY KEY,
+	source_id TEXT NOT NULL REFERENCES sources(id),
+	external_id TEXT NOT NULL,
+	url TEXT NOT NULL DEFAULT '',
+	title TEXT NOT NULL,
+	revision TEXT NOT NULL DEFAULT '',
+	content_hash TEXT NOT NULL,
+	fact_type TEXT NOT NULL DEFAULT 'mechanics',
+	patch TEXT NOT NULL DEFAULT '',
+	published_at TEXT NOT NULL DEFAULT '',
+	fetched_at TEXT NOT NULL,
+	status TEXT NOT NULL DEFAULT 'active',
+	UNIQUE(source_id, external_id)
+);
+
+CREATE TABLE chunks (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+	ordinal INTEGER NOT NULL,
+	heading TEXT NOT NULL DEFAULT '',
+	text TEXT NOT NULL,
+	token_count INTEGER NOT NULL DEFAULT 0,
+	start_seconds INTEGER,
+	end_seconds INTEGER,
+	content_hash TEXT NOT NULL,
+	UNIQUE(document_id, ordinal)
+);
+
+CREATE VIRTUAL TABLE chunks_fts USING fts5(
+	heading,
+	text,
+	content='chunks',
+	content_rowid='id'
+);
+
+CREATE TRIGGER chunks_ai AFTER INSERT ON chunks BEGIN
+	INSERT INTO chunks_fts(rowid, heading, text) VALUES (new.id, new.heading, new.text);
+END;
+
+CREATE TRIGGER chunks_ad AFTER DELETE ON chunks BEGIN
+	INSERT INTO chunks_fts(chunks_fts, rowid, heading, text) VALUES ('delete', old.id, old.heading, old.text);
+END;
+
+CREATE TRIGGER chunks_au AFTER UPDATE ON chunks BEGIN
+	INSERT INTO chunks_fts(chunks_fts, rowid, heading, text) VALUES ('delete', old.id, old.heading, old.text);
+	INSERT INTO chunks_fts(rowid, heading, text) VALUES (new.id, new.heading, new.text);
+END;
+
+CREATE VIRTUAL TABLE vec_chunks USING vec0(
+	chunk_id INTEGER PRIMARY KEY,
+	embedding float[%d]
+);
+
+CREATE TABLE item_aliases (
+	canonical TEXT NOT NULL,
+	alias TEXT NOT NULL,
+	market_slug TEXT NOT NULL DEFAULT '',
+	wiki_page TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (canonical, alias)
+);
+
+CREATE TABLE ingestion_runs (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	source_id TEXT NOT NULL,
+	started_at TEXT NOT NULL,
+	finished_at TEXT NOT NULL DEFAULT '',
+	status TEXT NOT NULL DEFAULT 'running',
+	documents_seen INTEGER NOT NULL DEFAULT 0,
+	documents_changed INTEGER NOT NULL DEFAULT 0,
+	chunks_written INTEGER NOT NULL DEFAULT 0,
+	errors INTEGER NOT NULL DEFAULT 0,
+	note TEXT NOT NULL DEFAULT ''
+);
+`, dims)
+}
+
+const schemaRoleSQL = `
+ALTER TABLE sources ADD COLUMN role TEXT NOT NULL DEFAULT 'facts';
+ALTER TABLE documents ADD COLUMN role TEXT NOT NULL DEFAULT 'facts';
+ALTER TABLE documents ADD COLUMN audience TEXT NOT NULL DEFAULT '';
+ALTER TABLE documents ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE documents ADD COLUMN related_pages TEXT NOT NULL DEFAULT '[]';
+CREATE INDEX IF NOT EXISTS idx_documents_title ON documents(title);
+CREATE INDEX IF NOT EXISTS idx_documents_role ON documents(role);
+`
+
+// Ping checks the database connection.
+func (s *Store) Ping(ctx context.Context) error {
+	return s.db.PingContext(ctx)
+}
+
+// Close closes the database.
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+// Dimensions returns the configured vector size.
+func (s *Store) Dimensions() int {
+	return s.dims
+}
+
+// UpsertSource stores source metadata.
+func (s *Store) UpsertSource(ctx context.Context, source SourceRecord) error {
+	authority, err := json.Marshal(source.Authority)
+	if err != nil {
+		return fmt.Errorf("cannot encode authority: %w", err)
+	}
+	_, err = s.db.ExecContext(ctx, `
+		INSERT INTO sources(id, name, kind, role, base_url, authority_json)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET
+			name = excluded.name,
+			kind = excluded.kind,
+			role = excluded.role,
+			base_url = excluded.base_url,
+			authority_json = excluded.authority_json
+	`, source.ID, source.Name, source.Kind, defaultRole(source.Role), source.BaseURL, string(authority))
+	if err != nil {
+		return fmt.Errorf("cannot upsert source: %w", err)
+	}
+	return nil
+}
+
+// DocumentState returns the stored content hash and status for a source
+// document.
+func (s *Store) DocumentState(ctx context.Context, sourceID, externalID string) (string, string, bool, error) {
+	var hash, status string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT content_hash, status FROM documents WHERE source_id = ? AND external_id = ?`,
+		sourceID, externalID,
+	).Scan(&hash, &status)
+	if err == sql.ErrNoRows {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, fmt.Errorf("cannot read document state: %w", err)
+	}
+	return hash, status, true, nil
+}
+
+// ReactivateDocument marks a previously stale document active again.
+func (s *Store) ReactivateDocument(ctx context.Context, sourceID, externalID string) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE documents SET status = 'active', fetched_at = ?
+		WHERE source_id = ? AND external_id = ?
+	`, time.Now().UTC().Format(time.RFC3339), sourceID, externalID)
+	if err != nil {
+		return fmt.Errorf("cannot reactivate document: %w", err)
+	}
+	return nil
+}
+
+// UpsertDocument replaces a document and its chunks when the content hash
+// changed. It returns true when the document was written.
+func (s *Store) UpsertDocument(ctx context.Context, doc Document, chunks []ChunkInput, vectors [][]float32) (bool, error) {
+	if len(chunks) != len(vectors) {
+		return false, fmt.Errorf("chunk and vector counts differ: %d vs %d", len(chunks), len(vectors))
+	}
+	if len(chunks) == 0 {
+		return false, nil
+	}
+	if doc.ID == "" {
+		doc.ID = DocumentID(doc.SourceID, doc.ExternalID)
+	}
+	if doc.FetchedAt == "" {
+		doc.FetchedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+	if doc.Status == "" {
+		doc.Status = "active"
+	}
+	if doc.FactType == "" {
+		doc.FactType = "mechanics"
+	}
+	doc.Role = defaultRole(doc.Role)
+	relatedPages := []byte("[]")
+	if len(doc.RelatedPages) > 0 {
+		data, err := json.Marshal(doc.RelatedPages)
+		if err != nil {
+			return false, fmt.Errorf("cannot encode related pages: %w", err)
+		}
+		relatedPages = data
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, fmt.Errorf("cannot begin document write: %w", err)
+	}
+	defer tx.Rollback()
+
+	var existingID, existingHash string
+	err = tx.QueryRowContext(ctx,
+		`SELECT id, content_hash FROM documents WHERE source_id = ? AND external_id = ?`,
+		doc.SourceID, doc.ExternalID,
+	).Scan(&existingID, &existingHash)
+	if err != nil && err != sql.ErrNoRows {
+		return false, fmt.Errorf("cannot read existing document: %w", err)
+	}
+	if err == nil {
+		if existingHash == doc.ContentHash {
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE documents SET status = 'active', fetched_at = ? WHERE id = ?`,
+				doc.FetchedAt, existingID,
+			); err != nil {
+				return false, fmt.Errorf("cannot reactivate document: %w", err)
+			}
+			if err := tx.Commit(); err != nil {
+				return false, fmt.Errorf("cannot commit reactivated document: %w", err)
+			}
+			return false, nil
+		}
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM vec_chunks WHERE chunk_id IN (SELECT id FROM chunks WHERE document_id = ?)`,
+			existingID,
+		); err != nil {
+			return false, fmt.Errorf("cannot delete old vectors: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM documents WHERE id = ?`, existingID); err != nil {
+			return false, fmt.Errorf("cannot delete old document: %w", err)
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO documents(id, source_id, external_id, url, title, revision, content_hash,
+			fact_type, role, audience, priority, related_pages, patch, published_at, fetched_at, status)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, doc.ID, doc.SourceID, doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ContentHash,
+		doc.FactType, doc.Role, doc.Audience, doc.Priority, string(relatedPages),
+		doc.Patch, doc.PublishedAt, doc.FetchedAt, doc.Status); err != nil {
+		return false, fmt.Errorf("cannot insert document: %w", err)
+	}
+
+	ids := make([]int64, len(chunks))
+	for i, chunk := range chunks {
+		result, err := tx.ExecContext(ctx, `
+			INSERT INTO chunks(document_id, ordinal, heading, text, token_count, start_seconds, end_seconds, content_hash)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		`, doc.ID, i, chunk.Heading, chunk.Text, chunk.TokenCount, chunk.StartSec, chunk.EndSec, chunk.ContentHash)
+		if err != nil {
+			return false, fmt.Errorf("cannot insert chunk %d: %w", i, err)
+		}
+		id, err := result.LastInsertId()
+		if err != nil {
+			return false, fmt.Errorf("cannot read chunk id: %w", err)
+		}
+		ids[i] = id
+	}
+
+	for i, vector := range vectors {
+		if len(vector) != s.dims {
+			return false, fmt.Errorf("vector %d has %d dimensions, expected %d", i, len(vector), s.dims)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO vec_chunks(chunk_id, embedding) VALUES (?, vec_f32(?))`,
+			ids[i], vectorJSON(vector),
+		); err != nil {
+			return false, fmt.Errorf("cannot insert vector %d: %w", i, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("cannot commit document: %w", err)
+	}
+	return true, nil
+}
+
+// MarkStale marks documents from a source that were not part of a full sweep.
+func (s *Store) MarkStale(ctx context.Context, sourceID string, activeIDs []string) (int64, error) {
+	if len(activeIDs) == 0 {
+		result, err := s.db.ExecContext(ctx,
+			`UPDATE documents SET status = 'stale' WHERE source_id = ? AND status = 'active'`,
+			sourceID,
+		)
+		if err != nil {
+			return 0, fmt.Errorf("cannot mark documents stale: %w", err)
+		}
+		return result.RowsAffected()
+	}
+
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(activeIDs)), ",")
+	args := make([]any, 0, len(activeIDs)+1)
+	args = append(args, sourceID)
+	for _, id := range activeIDs {
+		args = append(args, id)
+	}
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE documents SET status = 'stale'
+		WHERE source_id = ? AND status = 'active' AND external_id NOT IN (`+placeholders+`)
+	`, args...)
+	if err != nil {
+		return 0, fmt.Errorf("cannot mark documents stale: %w", err)
+	}
+	return result.RowsAffected()
+}
+
+// BeginRun records the start of an ingestion run.
+func (s *Store) BeginRun(ctx context.Context, sourceID string) (int64, error) {
+	result, err := s.db.ExecContext(ctx, `
+		INSERT INTO ingestion_runs(source_id, started_at) VALUES (?, ?)
+	`, sourceID, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		return 0, fmt.Errorf("cannot begin ingestion run: %w", err)
+	}
+	return result.LastInsertId()
+}
+
+// FinishRun records the end of an ingestion run.
+func (s *Store) FinishRun(ctx context.Context, id int64, status string, seen, changed, chunks, errors int, note string) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE ingestion_runs
+		SET finished_at = ?, status = ?, documents_seen = ?, documents_changed = ?,
+			chunks_written = ?, errors = ?, note = ?
+		WHERE id = ?
+	`, time.Now().UTC().Format(time.RFC3339), status, seen, changed, chunks, errors, note, id)
+	if err != nil {
+		return fmt.Errorf("cannot finish ingestion run: %w", err)
+	}
+	return nil
+}
+
+// Counts returns active document and chunk totals.
+func (s *Store) Counts(ctx context.Context) (documents, chunks int, err error) {
+	if err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM documents WHERE status = 'active'`).Scan(&documents); err != nil {
+		return 0, 0, err
+	}
+	if err = s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM chunks c JOIN documents d ON d.id = c.document_id WHERE d.status = 'active'
+	`).Scan(&chunks); err != nil {
+		return 0, 0, err
+	}
+	return documents, chunks, nil
+}
+
+// DocumentChunks returns all active chunks for one document in order.
+func (s *Store) DocumentChunks(ctx context.Context, documentID string) ([]Chunk, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT c.id, c.document_id, c.ordinal, c.heading, c.text,
+			d.title, d.url, d.source_id, d.fact_type, d.patch, d.revision, d.published_at,
+			d.role, d.audience, d.priority
+		FROM chunks c
+		JOIN documents d ON d.id = c.document_id
+		WHERE c.document_id = ? AND d.status = 'active'
+		ORDER BY c.ordinal
+	`, documentID)
+	if err != nil {
+		return nil, fmt.Errorf("cannot load document chunks: %w", err)
+	}
+	defer rows.Close()
+
+	var chunks []Chunk
+	for rows.Next() {
+		var chunk Chunk
+		if err := rows.Scan(&chunk.ID, &chunk.DocumentID, &chunk.Ordinal, &chunk.Heading, &chunk.Text,
+			&chunk.Title, &chunk.URL, &chunk.SourceID, &chunk.FactType, &chunk.Patch, &chunk.Revision,
+			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &chunk.Priority); err != nil {
+			return nil, fmt.Errorf("cannot scan document chunk: %w", err)
+		}
+		chunks = append(chunks, chunk)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read document chunks: %w", err)
+	}
+	return chunks, nil
+}
+
+// Backup writes a consistent copy of the database.
+func (s *Store) Backup(ctx context.Context, path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("cannot create backup directory: %w", err)
+	}
+	_ = os.Remove(path)
+	quoted := strings.ReplaceAll(path, "'", "''")
+	if _, err := s.db.ExecContext(ctx, fmt.Sprintf("VACUUM INTO '%s'", quoted)); err != nil {
+		return fmt.Errorf("cannot back up database: %w", err)
+	}
+	return nil
+}
+
+// DocumentID is a stable identifier for a source document.
+func DocumentID(sourceID, externalID string) string {
+	sum := sha256.Sum256([]byte(sourceID + "\x00" + externalID))
+	return hex.EncodeToString(sum[:16])
+}
+
+func defaultRole(role string) string {
+	role = strings.ToLower(strings.TrimSpace(role))
+	if role == "" {
+		return "facts"
+	}
+	return role
+}
+
+// HashStrings hashes content for change detection.
+func HashStrings(parts ...string) string {
+	h := sha256.New()
+	for _, part := range parts {
+		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}

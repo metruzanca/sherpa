@@ -1,0 +1,97 @@
+# Sherpa
+
+A Discord bot that answers game questions from a curated knowledge base, links its sources when useful, and talks like a knowledgeable clan veteran. Warframe is the first game. The core stays game-agnostic.
+
+## Why
+
+Warframe is bad at teaching modding. New players stack additive damage mods, use IPS mods where elemental mods are better, and copy builds that do not scale. Sherpa is meant to be the clan veteran who explains the trap in one sentence and gives the better option.
+
+## How it works
+
+- Sources have two roles. Facts come from the WARFRAME Wiki and live prices. Guidance comes from curated clan guides.
+- A matched guide drives the answer: its order, emphasis, recommendations, and traps. The wiki supplies current numbers, drop locations, and patch changes.
+- When a guide matches, its text expands the fact query, so the wiki pages it references are fetched even if the question did not name them.
+- Retrieval is hybrid FTS5 plus sqlite-vec, merged with reciprocal rank fusion. Guidance and facts are retrieved in separate lanes.
+- Answers follow guidance on approach and facts on details. If the two conflict, facts win and the bot says the guide may be outdated.
+- Citations are natural inline Markdown links, validated against retrieved facts.
+- Prices are not stored. They are live warframe.market lookups (next slice).
+
+## Writing a guide
+
+Put Markdown files in `curated/warframe/`. The guide is the teaching layer, so write the order you want the bot to follow. The wiki is still the fact layer.
+
+```markdown
+---
+title: Modding Weapons
+audience: new
+patch: current
+reviewed_at: 2026-11-30
+fact_type: builds
+priority: 10
+related_pages:
+  - Mod
+  - Serration
+---
+
+# Modding Weapons
+
+## Start with one base damage mod
+
+...
+```
+
+`priority` breaks ties between guides. `reviewed_at` is passed to the model so it can judge whether a guide needs a patch check. `related_pages` is reserved for explicit fact anchors; the current slice uses the guide text to expand the fact query.
+
+## Setup
+
+```bash
+cp .env.example .env
+# fill TOKEN and OPENROUTER_API_KEY
+go build ./cmd/sherpa
+```
+
+Enable **Message Content Intent** in the Discord Developer Portal. Sherpa only answers mentions and replies to its own messages.
+
+## Commands
+
+```bash
+# Run the bot
+./sherpa
+
+# Ingest the wiki and curated guidance
+./sherpa ingest
+
+# Ingest ten documents from one source
+./sherpa ingest -source warframe-wiki -limit 10
+
+# Run retrieval evaluation
+./sherpa eval
+
+# Generate answers too (also writes eval/results.json)
+./sherpa eval -answers
+
+# Override the report path
+./sherpa eval -answers -output /tmp/results.json
+
+# Back up the database
+./sherpa backup
+```
+
+The report is written to `eval/results.json` by default and is gitignored. It includes each question, answer, source hit, guidance hit, term hit, and invalid link count.
+
+## Railway
+
+- One service, one volume mounted at `/data`.
+- Set `DB_PATH=/data/sherpa.db`.
+- Set `TOKEN`, `OPENROUTER_API_KEY`, and `GAME_PROFILE=/app/config/warframe.yaml`.
+- The health endpoint is `/healthz` on `HEALTH_ADDR`.
+- Run `sherpa ingest` inside the service after the first deploy.
+
+## Design docs
+
+- `GLOSSARY.md`
+- `docs/adr/0001-sqlite-with-sqlite-vec.md`
+- `docs/adr/0002-game-facts-are-grounded-or-labeled.md`
+- `docs/adr/0003-prices-are-live-lookups.md`
+- `docs/adr/0004-correct-build-red-flags.md`
+- `docs/adr/0005-curated-guidance-drives-teaching.md`

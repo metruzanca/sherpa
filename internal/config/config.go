@@ -1,0 +1,89 @@
+// Package config loads environment configuration and the game profile.
+package config
+
+import (
+	"strings"
+
+	"github.com/joho/godotenv"
+	"github.com/spf13/viper"
+)
+
+// Load reads .env, registers defaults, and enables environment lookups.
+func Load() {
+	setDefaults()
+	_ = godotenv.Load()
+	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_", "-", "_"))
+	viper.AutomaticEnv()
+}
+
+func setDefaults() {
+	viper.SetDefault("BOT_NAME", "Sherpa")
+	viper.SetDefault("COMMUNITY_NAME", "")
+	viper.SetDefault("LOG_FORMAT", "")
+	viper.SetDefault("STARTUP_MESSAGE", true)
+
+	viper.SetDefault("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+	viper.SetDefault("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash-1017")
+	viper.SetDefault("OPENROUTER_APP_URL", "https://github.com/metruzanca/sherpa")
+	viper.SetDefault("EMBEDDING_MODEL", "openai/text-embedding-3-small")
+	viper.SetDefault("EMBEDDING_DIMENSIONS", 1536)
+
+	viper.SetDefault("DB_PATH", "./data/sherpa.db")
+	viper.SetDefault("GAME_PROFILE", "./config/warframe.yaml")
+	viper.SetDefault("HEALTH_ADDR", ":8080")
+
+	viper.SetDefault("CHAT_CONTEXT_MESSAGES", 10)
+	viper.SetDefault("CHAT_MAX_TOKENS", 2048)
+	viper.SetDefault("CHAT_MAX_CONTEXT_CHARS", 16000)
+	viper.SetDefault("CHAT_TIMEOUT_SECONDS", 60)
+	viper.SetDefault("CHAT_MAX_CONCURRENT", 4)
+	viper.SetDefault("CHAT_RATE_LIMIT_SECONDS", 10)
+
+	viper.SetDefault("RETRIEVAL_CANDIDATES", 20)
+	viper.SetDefault("RETRIEVAL_PER_DOCUMENT", 2)
+	viper.SetDefault("RETRIEVAL_WEAK_SCORE", 0.008)
+	viper.SetDefault("FACT_LIMIT", 6)
+	viper.SetDefault("GUIDANCE_LIMIT", 2)
+	viper.SetDefault("GUIDANCE_MIN_SCORE", 0.020)
+	viper.SetDefault("GUIDANCE_MAX_CHARS", 5000)
+
+	viper.SetDefault("INGEST_LIMIT", 0)
+	viper.SetDefault("INGEST_MAX_CHARS", 2200)
+
+	viper.SetDefault("BACKUP_DIR", "./data/backups")
+	viper.SetDefault("BACKUP_KEEP", 7)
+}
+
+// String returns a trimmed environment string.
+func String(key string) string {
+	return strings.TrimSpace(viper.GetString(key))
+}
+
+// Int returns an environment integer.
+func Int(key string) int {
+	return viper.GetInt(key)
+}
+
+// Float64 returns an environment float.
+func Float64(key string) float64 {
+	return viper.GetFloat64(key)
+}
+
+// Bool returns an environment boolean.
+func Bool(key string) bool {
+	return viper.GetBool(key)
+}
+
+// BotName is the name the bot uses for itself.
+func BotName() string {
+	name := String("BOT_NAME")
+	if name == "" {
+		return "Sherpa"
+	}
+	return name
+}
+
+// AppURL is sent to OpenRouter for attribution.
+func AppURL() string {
+	return String("OPENROUTER_APP_URL")
+}

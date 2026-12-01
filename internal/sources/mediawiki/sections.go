@@ -1,0 +1,227 @@
+package mediawiki
+
+import (
+	"strings"
+
+	"github.com/metruzanca/sherpa/internal/source"
+	"golang.org/x/net/html"
+)
+
+// ExtractSections turns rendered wiki HTML into headed text sections. The
+// intro before the first heading becomes the Overview section. Infoboxes,
+// navigation boxes, edit links, and scripts are skipped.
+func ExtractSections(pageHTML string) []source.Section {
+	root, err := html.Parse(strings.NewReader(pageHTML))
+	if err != nil {
+		return nil
+	}
+	e := &extractor{}
+	e.walk(root)
+	e.flush()
+	return e.sections
+}
+
+type extractor struct {
+	sections []source.Section
+	path     []string
+	buf      strings.Builder
+	started  bool
+}
+
+func (e *extractor) walk(n *html.Node) {
+	if n.Type == html.ElementNode {
+		if shouldSkip(n) {
+			return
+		}
+		if isHeading(n.Data) {
+			e.flush()
+			e.updatePath(level(n.Data), headingText(n))
+			return
+		}
+		if isBlock(n.Data) {
+			e.newline()
+		}
+		if n.Data == "td" || n.Data == "th" {
+			e.sep(" | ")
+		}
+	}
+	if n.Type == html.TextNode {
+		e.add(n.Data)
+	}
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		e.walk(child)
+	}
+	if n.Type == html.ElementNode && isBlock(n.Data) {
+		e.newline()
+	}
+}
+
+func (e *extractor) add(text string) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return
+	}
+	e.started = true
+	if e.buf.Len() > 0 {
+		last := e.buf.String()[e.buf.Len()-1]
+		if last != ' ' && last != '\n' {
+			e.buf.WriteByte(' ')
+		}
+	}
+	e.buf.WriteString(text)
+}
+
+func (e *extractor) newline() {
+	if e.buf.Len() == 0 {
+		return
+	}
+	if e.buf.String()[e.buf.Len()-1] != '\n' {
+		e.buf.WriteByte('\n')
+	}
+}
+
+func (e *extractor) sep(separator string) {
+	if e.buf.Len() == 0 {
+		return
+	}
+	last := e.buf.String()[e.buf.Len()-1]
+	if last != '\n' && last != ' ' {
+		e.buf.WriteString(separator)
+	}
+}
+
+func (e *extractor) updatePath(headingLevel int, heading string) {
+	heading = strings.TrimSpace(heading)
+	if heading == "" {
+		return
+	}
+	keep := headingLevel - 2
+	if keep < 0 {
+		keep = 0
+	}
+	if keep < len(e.path) {
+		e.path = e.path[:keep]
+	}
+	for len(e.path) < keep {
+		e.path = append(e.path, "")
+	}
+	e.path = append(e.path, heading)
+}
+
+func (e *extractor) flush() {
+	text := normalize(e.buf.String())
+	e.buf.Reset()
+	if len([]rune(text)) < 40 {
+		return
+	}
+	heading := strings.Join(nonEmpty(e.path), " > ")
+	if heading == "" {
+		heading = "Overview"
+	}
+	e.sections = append(e.sections, source.Section{Heading: heading, Text: text})
+}
+
+func headingText(n *html.Node) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(node *html.Node) {
+		if node.Type == html.TextNode {
+			b.WriteString(node.Data)
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+	}
+	walk(n)
+	return strings.TrimSpace(b.String())
+}
+
+func shouldSkip(n *html.Node) bool {
+	switch n.Data {
+	case "script", "style", "noscript", "svg", "canvas", "nav", "footer", "iframe", "audio", "video":
+		return true
+	}
+	if hasClass(n, "mw-editsection", "navbox", "toc", "catlinks", "printfooter", "noprint",
+		"metadata", "ambox", "messagebox", "infobox", "tabber", "mw-references-wrap", "reference",
+		"noexcerpt", "warframenavbox") {
+		return true
+	}
+	return false
+}
+
+func hasClass(n *html.Node, classes ...string) bool {
+	var class string
+	for _, attr := range n.Attr {
+		if attr.Key == "class" {
+			class = attr.Val
+			break
+		}
+	}
+	if class == "" {
+		return false
+	}
+	tokens := strings.Fields(strings.ToLower(class))
+	for _, want := range classes {
+		want = strings.ToLower(want)
+		for _, token := range tokens {
+			if token == want {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isHeading(tag string) bool {
+	return len(tag) == 2 && tag[0] == 'h' && tag[1] >= '2' && tag[1] <= '6'
+}
+
+func level(tag string) int {
+	return int(tag[1] - '0')
+}
+
+func isBlock(tag string) bool {
+	switch tag {
+	case "p", "li", "tr", "div", "section", "article", "header", "blockquote", "pre", "table",
+		"ul", "ol", "dl", "dd", "dt", "br", "hr":
+		return true
+	default:
+		return false
+	}
+}
+
+func normalize(text string) string {
+	text = strings.ReplaceAll(text, "\u00a0", " ")
+	lines := strings.Split(text, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.Join(strings.Fields(line), " ")
+		if line == "" || junkLine(line) {
+			continue
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}
+
+func junkLine(line string) bool {
+	lower := strings.ToLower(line)
+	switch lower {
+	case "edit", "v", "d", "e", "navigation", "contents":
+		return true
+	}
+	if strings.HasPrefix(lower, "v • d • e") || strings.HasPrefix(lower, "v · d · e") {
+		return true
+	}
+	return false
+}
+
+func nonEmpty(values []string) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			out = append(out, value)
+		}
+	}
+	return out
+}

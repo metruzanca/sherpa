@@ -1,0 +1,3 @@
+# Sherpa corrects build red flags
+
+Warframe teaches players very little about modding, so new players commonly adopt builds that look strong but scale poorly: IPS mods over elemental mods, or two additive base-damage mods like Serration and Heavy Caliber. A neutral bot would let those habits spread. Sherpa names a Build Red Flag when a user shares a build, explains why it is a trap in one or two sentences, and offers a better option, using the worked math from Curated Guidance. It critiques only when a build or mod choice is presented, names at most two red flags, and never uses "noob" or condescending language. The cost is that unsolicited critique can feel preachy, so the tone and the two-flag cap are part of the decision.

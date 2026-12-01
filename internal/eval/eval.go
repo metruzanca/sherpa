@@ -1,0 +1,251 @@
+// Package eval runs retrieval and answer checks against a golden set.
+package eval
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/metruzanca/sherpa/internal/agent"
+	"github.com/metruzanca/sherpa/internal/config"
+	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/retrieve"
+	"gopkg.in/yaml.v3"
+)
+
+// GoldenSet is a list of evaluation questions.
+type GoldenSet struct {
+	Questions []Question `yaml:"questions"`
+}
+
+// Question is one evaluation case.
+type Question struct {
+	ID             string   `yaml:"id"`
+	Question       string   `yaml:"question"`
+	FactType       string   `yaml:"fact_type"`
+	ExpectSources  []string `yaml:"expect_sources"`
+	ExpectGuidance []string `yaml:"expect_guidance"`
+	ExpectTerms    []string `yaml:"expect_terms"`
+}
+
+// Result is one evaluated question.
+type Result struct {
+	ID               string   `json:"id"`
+	Question         string   `json:"question"`
+	SourceHit        bool     `json:"source_hit"`
+	GuidanceExpected bool     `json:"guidance_expected"`
+	GuidanceHit      bool     `json:"guidance_hit"`
+	TermsHit         int      `json:"terms_hit"`
+	TermsTotal       int      `json:"terms_total"`
+	AnswerHit        bool     `json:"answer_hit"`
+	InvalidLinks     int      `json:"invalid_links"`
+	Answer           string   `json:"answer"`
+	TopTitles        []string `json:"top_titles"`
+	GuidanceTitles   []string `json:"guidance_titles"`
+}
+
+// Summary aggregates a run.
+type Summary struct {
+	Questions         int      `json:"questions"`
+	SourceHits        int      `json:"source_hits"`
+	GuidanceQuestions int      `json:"guidance_questions"`
+	GuidanceHits      int      `json:"guidance_hits"`
+	TermsHit          int      `json:"terms_hit"`
+	TermsTotal        int      `json:"terms_total"`
+	Answers           int      `json:"answers"`
+	AnswerHits        int      `json:"answer_hits"`
+	InvalidLinks      int      `json:"invalid_links"`
+	Results           []Result `json:"results"`
+}
+
+// Load reads a golden set.
+func Load(path string) (*GoldenSet, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read eval set: %w", err)
+	}
+	var set GoldenSet
+	if err := yaml.Unmarshal(data, &set); err != nil {
+		return nil, fmt.Errorf("cannot parse eval set: %w", err)
+	}
+	if len(set.Questions) == 0 {
+		return nil, fmt.Errorf("eval set has no questions")
+	}
+	return &set, nil
+}
+
+// Run evaluates every question. When ai is non-nil it also generates answers.
+func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, set *GoldenSet, limit int, ai *agent.Agent) (Summary, error) {
+	var summary Summary
+	questions := set.Questions
+	if limit > 0 && len(questions) > limit {
+		questions = questions[:limit]
+	}
+
+	for _, question := range questions {
+		factType := question.FactType
+		if factType == "" {
+			factType = profile.DetectFactType(question.Question)
+		}
+
+		retrieved, err := retriever.Retrieve(ctx, retrieve.Options{
+			Query:    question.Question,
+			FactType: factType,
+		})
+		if err != nil {
+			return summary, fmt.Errorf("cannot retrieve %q: %w", question.ID, err)
+		}
+
+		result := Result{
+			ID:               question.ID,
+			Question:         question.Question,
+			GuidanceExpected: len(question.ExpectGuidance) > 0,
+			TermsTotal:       len(question.ExpectTerms),
+		}
+		for _, want := range question.ExpectSources {
+			if kb.HasDocument(retrieved.Facts, want) {
+				result.SourceHit = true
+				break
+			}
+		}
+		for _, want := range question.ExpectGuidance {
+			if hasGuidance(retrieved.Guidance, want) {
+				result.GuidanceHit = true
+				break
+			}
+		}
+
+		combined := make([]string, 0, len(retrieved.Facts))
+		for _, chunk := range retrieved.Facts {
+			combined = append(combined, chunk.Text)
+			if len(result.TopTitles) < 3 {
+				result.TopTitles = append(result.TopTitles, chunk.Title)
+			}
+		}
+		for _, guide := range retrieved.Guidance {
+			result.GuidanceTitles = append(result.GuidanceTitles, guide.Title)
+		}
+		corpus := strings.ToLower(strings.Join(combined, "\n"))
+		for _, term := range question.ExpectTerms {
+			if strings.Contains(corpus, strings.ToLower(term)) {
+				result.TermsHit++
+			}
+		}
+
+		if ai != nil {
+			response, err := ai.Ask(ctx, agent.Request{
+				Prompt:   question.Question,
+				Author:   "eval",
+				Guidance: retrieved.Guidance,
+				Facts:    retrieved.Facts,
+				Weak:     retrieved.Weak,
+				FactType: factType,
+			})
+			if err != nil {
+				return summary, fmt.Errorf("cannot answer %q: %w", question.ID, err)
+			}
+			result.Answer = response.Text
+			result.InvalidLinks = response.InvalidLinks
+			summary.Answers++
+			summary.InvalidLinks += response.InvalidLinks
+			answerText := strings.ToLower(response.Text)
+			result.AnswerHit = len(question.ExpectTerms) == 0
+			if len(question.ExpectTerms) > 0 {
+				hit := 0
+				for _, term := range question.ExpectTerms {
+					if strings.Contains(answerText, strings.ToLower(term)) {
+						hit++
+					}
+				}
+				result.AnswerHit = hit > 0
+			}
+			if result.AnswerHit {
+				summary.AnswerHits++
+			}
+		}
+
+		summary.Questions++
+		summary.TermsHit += result.TermsHit
+		summary.TermsTotal += result.TermsTotal
+		if result.SourceHit {
+			summary.SourceHits++
+		}
+		if result.GuidanceExpected {
+			summary.GuidanceQuestions++
+			if result.GuidanceHit {
+				summary.GuidanceHits++
+			}
+		}
+		summary.Results = append(summary.Results, result)
+	}
+	return summary, nil
+}
+
+// Print writes a readable report.
+func (s Summary) Print() {
+	for _, result := range s.Results {
+		status := "PASS"
+		if !result.SourceHit || (result.GuidanceExpected && !result.GuidanceHit) {
+			status = "FAIL"
+		}
+		fmt.Printf("[%s] %s: source=%t terms=%d/%d", status, result.ID, result.SourceHit, result.TermsHit, result.TermsTotal)
+		if result.GuidanceExpected {
+			fmt.Printf(" guidance=%t", result.GuidanceHit)
+		}
+		if result.InvalidLinks > 0 {
+			fmt.Printf(" invalid_links=%d", result.InvalidLinks)
+		}
+		fmt.Println()
+		if !result.SourceHit && len(result.TopTitles) > 0 {
+			fmt.Printf("  top results: %s\n", strings.Join(result.TopTitles, ", "))
+		}
+		if result.GuidanceExpected && !result.GuidanceHit {
+			fmt.Printf("  guidance: %s\n", strings.Join(result.GuidanceTitles, ", "))
+		}
+	}
+	fmt.Printf("\nSummary: sources %d/%d, terms %d/%d", s.SourceHits, s.Questions, s.TermsHit, s.TermsTotal)
+	if s.GuidanceQuestions > 0 {
+		fmt.Printf(", guidance %d/%d", s.GuidanceHits, s.GuidanceQuestions)
+	}
+	if s.Answers > 0 {
+		fmt.Printf(", answers %d/%d, invalid links %d", s.AnswerHits, s.Answers, s.InvalidLinks)
+	}
+	fmt.Println()
+}
+
+func hasGuidance(guidance []kb.Guidance, title string) bool {
+	for _, guide := range guidance {
+		if strings.EqualFold(guide.Title, title) {
+			return true
+		}
+	}
+	return false
+}
+
+// WriteReport writes a full run, including answers, as JSON.
+func WriteReport(path string, summary Summary) error {
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("cannot create report directory: %w", err)
+		}
+	}
+	report := struct {
+		GeneratedAt string  `json:"generated_at"`
+		Summary     Summary `json:"summary"`
+	}{
+		GeneratedAt: time.Now().UTC().Format(time.RFC3339),
+		Summary:     summary,
+	}
+	data, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		return fmt.Errorf("cannot encode report: %w", err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return fmt.Errorf("cannot write report: %w", err)
+	}
+	return nil
+}

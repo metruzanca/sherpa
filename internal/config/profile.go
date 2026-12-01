@@ -1,0 +1,201 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"unicode"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Profile is the configuration for one game deployment.
+type Profile struct {
+	Game    GameConfig     `yaml:"game"`
+	Sources []SourceConfig `yaml:"sources"`
+}
+
+// GameConfig names the game and its defaults.
+type GameConfig struct {
+	Name            string `yaml:"name"`
+	DisplayName     string `yaml:"display_name"`
+	DefaultPlatform string `yaml:"default_platform"`
+	Crossplay       bool   `yaml:"crossplay"`
+}
+
+// SourceConfig describes one upstream source and its authority.
+type SourceConfig struct {
+	ID              string               `yaml:"id"`
+	Name            string               `yaml:"name"`
+	Kind            string               `yaml:"kind"`
+	Role            string               `yaml:"role"`
+	BaseURL         string               `yaml:"base_url"`
+	UserAgent       string               `yaml:"user_agent"`
+	Path            string               `yaml:"path"`
+	SeedPages       []string             `yaml:"seed_pages"`
+	FactTypes       map[string]string    `yaml:"fact_types"`
+	DefaultFactType string               `yaml:"default_fact_type"`
+	Live            bool                 `yaml:"live"`
+	Authority       map[string]Authority `yaml:"authority"`
+}
+
+// Authority is a source's rank inside one fact type. Rank 1 is best.
+type Authority struct {
+	Rank int  `yaml:"rank"`
+	Cite bool `yaml:"cite"`
+}
+
+// LoadProfile reads and validates a game profile.
+func LoadProfile(path string) (*Profile, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read game profile: %w", err)
+	}
+	profile, err := ParseProfile(data)
+	if err != nil {
+		return nil, fmt.Errorf("cannot parse game profile %s: %w", path, err)
+	}
+	return profile, nil
+}
+
+// ParseProfile parses and validates a game profile.
+func ParseProfile(data []byte) (*Profile, error) {
+	var profile Profile
+	if err := yaml.Unmarshal(data, &profile); err != nil {
+		return nil, err
+	}
+	if err := profile.Validate(); err != nil {
+		return nil, err
+	}
+	return &profile, nil
+}
+
+// Validate checks the profile's required fields.
+func (p *Profile) Validate() error {
+	if strings.TrimSpace(p.Game.Name) == "" {
+		return fmt.Errorf("game.name is required")
+	}
+	if len(p.Sources) == 0 {
+		return fmt.Errorf("at least one source is required")
+	}
+	seen := make(map[string]bool, len(p.Sources))
+	for i := range p.Sources {
+		s := &p.Sources[i]
+		s.ID = strings.TrimSpace(s.ID)
+		s.Name = strings.TrimSpace(s.Name)
+		s.Kind = strings.TrimSpace(s.Kind)
+		if s.ID == "" {
+			return fmt.Errorf("source %d has no id", i)
+		}
+		if seen[s.ID] {
+			return fmt.Errorf("duplicate source id %q", s.ID)
+		}
+		seen[s.ID] = true
+		if s.Kind == "" {
+			return fmt.Errorf("source %q has no kind", s.ID)
+		}
+		s.Role = strings.ToLower(strings.TrimSpace(s.Role))
+		if s.Role == "" {
+			s.Role = "facts"
+		}
+		if s.Role != "facts" && s.Role != "guidance" {
+			return fmt.Errorf("source %q has unknown role %q", s.ID, s.Role)
+		}
+		for factType, authority := range s.Authority {
+			if strings.TrimSpace(factType) == "" {
+				return fmt.Errorf("source %q has an empty fact type", s.ID)
+			}
+			if authority.Rank < 1 {
+				return fmt.Errorf("source %q fact type %q has rank below 1", s.ID, factType)
+			}
+		}
+	}
+	return nil
+}
+
+// Source finds a source by ID.
+func (p *Profile) Source(id string) (SourceConfig, bool) {
+	for _, source := range p.Sources {
+		if source.ID == id {
+			return source, true
+		}
+	}
+	return SourceConfig{}, false
+}
+
+// Authority finds a source's authority inside one fact type.
+func (p *Profile) Authority(sourceID, factType string) (Authority, bool) {
+	source, ok := p.Source(sourceID)
+	if !ok {
+		return Authority{}, false
+	}
+	authority, ok := source.Authority[factType]
+	return authority, ok
+}
+
+// MaxAuthorityRank is the worst rank used for a fact type. It is used to
+// normalize authority boosts.
+func (p *Profile) MaxAuthorityRank(factType string) int {
+	maxRank := 0
+	for _, source := range p.Sources {
+		if authority, ok := source.Authority[factType]; ok && authority.Rank > maxRank {
+			maxRank = authority.Rank
+		}
+	}
+	return maxRank
+}
+
+// CitationEnabled reports whether a source's links should be shown for a fact
+// type.
+func (p *Profile) CitationEnabled(sourceID, factType string) bool {
+	authority, ok := p.Authority(sourceID, factType)
+	return ok && authority.Cite
+}
+
+// DetectFactType guesses the fact type from the question. It is deliberately
+// cheap; the profile can replace it with a model later.
+func (p *Profile) DetectFactType(text string) string {
+	lower := strings.ToLower(text)
+	if strings.Contains(lower, "worth") && !strings.Contains(lower, "worth it") {
+		return "prices"
+	}
+	priceWords := []string{"price", "prices", "platinum", "how much", "sell", "buying", "trade", "trading", "market"}
+	for _, word := range priceWords {
+		if hasTerm(lower, word) {
+			return "prices"
+		}
+	}
+	strongBuildWords := []string{"build", "builds", "dps", "modding", "mods", "elemental", "ips", "multishot", "crit", "polarity"}
+	for _, word := range strongBuildWords {
+		if hasTerm(lower, word) {
+			return "builds"
+		}
+	}
+	itemWords := []string{"where", "drop", "farm", "blueprint", "prime", "relic", "resource", "component", "parts"}
+	for _, word := range itemWords {
+		if hasTerm(lower, word) {
+			return "items"
+		}
+	}
+	weakBuildWords := []string{"mod", "damage", "status", "damage type"}
+	for _, word := range weakBuildWords {
+		if hasTerm(lower, word) {
+			return "builds"
+		}
+	}
+	return "mechanics"
+}
+
+func hasTerm(text, term string) bool {
+	if strings.Contains(term, " ") {
+		return strings.Contains(text, term)
+	}
+	for _, field := range strings.FieldsFunc(text, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		if field == term {
+			return true
+		}
+	}
+	return false
+}

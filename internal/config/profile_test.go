@@ -1,0 +1,85 @@
+package config
+
+import "testing"
+
+const testProfile = `
+game:
+  name: warframe
+  display_name: Warframe
+  default_platform: pc
+  crossplay: true
+sources:
+  - id: wiki
+    name: Wiki
+    kind: mediawiki
+    role: facts
+    base_url: https://wiki.warframe.com
+    seed_pages: [Serration]
+    authority:
+      items:
+        rank: 1
+        cite: true
+      builds:
+        rank: 3
+        cite: true
+  - id: clan
+    name: Clan
+    kind: curated_markdown
+    role: guidance
+    path: ./curated
+    authority:
+      builds:
+        rank: 1
+        cite: false
+`
+
+func TestParseProfile(t *testing.T) {
+	profile, err := ParseProfile([]byte(testProfile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if profile.Game.Name != "warframe" {
+		t.Fatalf("unexpected game name %q", profile.Game.Name)
+	}
+	if len(profile.Sources) != 2 {
+		t.Fatalf("expected 2 sources, got %d", len(profile.Sources))
+	}
+	if source, _ := profile.Source("wiki"); source.Role != "facts" {
+		t.Fatalf("unexpected wiki role %q", source.Role)
+	}
+	if source, _ := profile.Source("clan"); source.Role != "guidance" {
+		t.Fatalf("unexpected clan role %q", source.Role)
+	}
+	authority, ok := profile.Authority("clan", "builds")
+	if !ok || authority.Rank != 1 || authority.Cite {
+		t.Fatalf("unexpected authority: %+v ok=%t", authority, ok)
+	}
+	if profile.CitationEnabled("wiki", "items") != true {
+		t.Fatal("wiki items should cite")
+	}
+	if profile.CitationEnabled("clan", "builds") != false {
+		t.Fatal("clan builds should not cite")
+	}
+	if profile.MaxAuthorityRank("builds") != 3 {
+		t.Fatalf("unexpected max rank %d", profile.MaxAuthorityRank("builds"))
+	}
+}
+
+func TestDetectFactType(t *testing.T) {
+	profile, err := ParseProfile([]byte(testProfile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		"How much platinum is Mirage Prime?":     "prices",
+		"Where do I farm Forma?":                 "items",
+		"Rate my Mirage Prime build":             "builds",
+		"What does Serration do?":                "mechanics",
+		"Is Heavy Caliber worth it on this gun?": "mechanics",
+	}
+	for question, want := range cases {
+		if got := profile.DetectFactType(question); got != want {
+			t.Errorf("DetectFactType(%q) = %q, want %q", question, got, want)
+		}
+	}
+}

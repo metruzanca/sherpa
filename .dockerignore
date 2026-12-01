@@ -1,0 +1,8 @@
+.env
+.git
+data
+*.db
+*.db-shm
+*.db-wal
+sherpa
+eval/results*.json

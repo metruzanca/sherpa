@@ -1,0 +1,187 @@
+package retrieve
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/metruzanca/sherpa/internal/kb"
+)
+
+type fakeEmbedder struct{}
+
+func (fakeEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	vectors := make([][]float32, len(texts))
+	for i, text := range texts {
+		lower := strings.ToLower(text)
+		switch {
+		case strings.Contains(lower, "platinum") || strings.Contains(lower, "currency"):
+			vectors[i] = []float32{0, 0, 1}
+		case strings.Contains(lower, "mod") || strings.Contains(lower, "rifle") ||
+			strings.Contains(lower, "build") || strings.Contains(lower, "forma"):
+			vectors[i] = []float32{1, 0, 0}
+		default:
+			vectors[i] = []float32{0, 1, 0}
+		}
+	}
+	return vectors, nil
+}
+
+func (fakeEmbedder) Dimensions() int { return 3 }
+func (fakeEmbedder) Model() string   { return "fake" }
+
+func newTestStore(t *testing.T) *kb.Store {
+	t.Helper()
+	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	return store
+}
+
+func insertDoc(t *testing.T, store *kb.Store, doc kb.Document, chunks []kb.ChunkInput) {
+	t.Helper()
+	vectors := make([][]float32, len(chunks))
+	for i := range chunks {
+		vectors[i] = []float32{1, 0, 0}
+	}
+	if _, err := store.UpsertDocument(context.Background(), doc, chunks, vectors); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRetrieveGuidanceDrivesFacts(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "clan", Name: "Clan", Kind: "curated_markdown", Role: "guidance"}); err != nil {
+		t.Fatal(err)
+	}
+
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "serration", URL: "https://wiki.warframe.com/w/Serration",
+		Title: "Serration", ContentHash: "wiki-1", FactType: "items", Role: "facts",
+	}, []kb.ChunkInput{
+		{Heading: "Serration > Stats", Text: "Serration adds base damage to rifles and is additive with other base damage mods."},
+	})
+	insertDoc(t, store, kb.Document{
+		SourceID: "clan", ExternalID: "modding-weapons", Title: "Modding Weapons",
+		ContentHash: "guide-1", FactType: "builds", Role: "guidance", Priority: 10,
+	}, []kb.ChunkInput{
+		{Heading: "Modding Weapons > Start", Text: "Start with one base damage mod on a rifle, then add elemental damage."},
+		{Heading: "Modding Weapons > Forma", Text: "Add Forma after the build is fixed, not before."},
+	})
+
+	engine := New(store, fakeEmbedder{}, Config{GuidanceLimit: 2, FactLimit: 4, GuidanceMaxChars: 5000})
+	result, err := engine.Retrieve(ctx, Options{Query: "how should I mod a rifle", FactType: "builds"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(result.Guidance) != 1 {
+		t.Fatalf("expected one guide, got %d", len(result.Guidance))
+	}
+	if result.Guidance[0].Title != "Modding Weapons" {
+		t.Fatalf("unexpected guide title %q", result.Guidance[0].Title)
+	}
+	if !strings.Contains(result.Guidance[0].Text, "one base damage mod") || !strings.Contains(result.Guidance[0].Text, "Forma") {
+		t.Fatalf("expected whole guide text, got %q", result.Guidance[0].Text)
+	}
+	if len(result.Facts) == 0 {
+		t.Fatal("expected facts")
+	}
+	if result.Facts[0].Title != "Serration" {
+		t.Fatalf("unexpected top fact %q", result.Facts[0].Title)
+	}
+	for _, fact := range result.Facts {
+		if fact.Role == "guidance" {
+			t.Fatalf("guidance leaked into facts: %#v", fact)
+		}
+	}
+	if result.Weak {
+		t.Fatal("expected a confident result")
+	}
+}
+
+func TestRetrieveSkipsUnrelatedGuidance(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "clan", Name: "Clan", Kind: "curated_markdown", Role: "guidance"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "platinum", Title: "Platinum", ContentHash: "wiki-2", FactType: "items", Role: "facts",
+	}, []kb.ChunkInput{{Heading: "Platinum", Text: "Platinum is the premium currency used in trades with other players."}})
+	insertDoc(t, store, kb.Document{
+		SourceID: "clan", ExternalID: "modding", Title: "Modding Weapons", ContentHash: "guide-2", FactType: "builds", Role: "guidance",
+	}, []kb.ChunkInput{{Heading: "Modding Weapons", Text: "Start with one base damage mod and then add elemental damage to a rifle."}})
+
+	engine := New(store, fakeEmbedder{}, Config{})
+	result, err := engine.Retrieve(ctx, Options{Query: "what is platinum used for", FactType: "items"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Guidance) != 0 {
+		t.Fatalf("unexpected guidance: %#v", result.Guidance)
+	}
+	if len(result.Facts) == 0 || result.Facts[0].Title != "Platinum" {
+		t.Fatalf("expected platinum fact, got %#v", result.Facts)
+	}
+}
+
+func TestBuildGuidanceTruncatesWithOutline(t *testing.T) {
+	chunks := []kb.Chunk{
+		{DocumentID: "guide", Ordinal: 0, Heading: "Guide > One", Title: "Guide", Text: strings.Repeat("one ", 20)},
+		{DocumentID: "guide", Ordinal: 1, Heading: "Guide > Two", Title: "Guide", Text: strings.Repeat("two ", 20)},
+		{DocumentID: "guide", Ordinal: 2, Heading: "Guide > Three", Title: "Guide", Text: strings.Repeat("three ", 20)},
+	}
+	guidance := buildGuidance(chunks, chunks[1], 120)
+	if !guidance.Truncated {
+		t.Fatal("expected truncation")
+	}
+	if !strings.Contains(guidance.Text, "Outline:") {
+		t.Fatalf("expected outline, got %q", guidance.Text)
+	}
+	if !strings.Contains(guidance.Text, "Guide > Two") {
+		t.Fatalf("expected headings, got %q", guidance.Text)
+	}
+	if !strings.Contains(guidance.Text, "two") {
+		t.Fatalf("expected matched section, got %q", guidance.Text)
+	}
+	if len([]rune(guidance.Text)) > 120 {
+		t.Fatalf("guidance exceeded cap: %d", len([]rune(guidance.Text)))
+	}
+}
+
+func TestMergeFactsRespectsPerDocumentCap(t *testing.T) {
+	primary := []kb.Chunk{
+		{ID: 1, DocumentID: "a"},
+		{ID: 2, DocumentID: "a"},
+		{ID: 3, DocumentID: "a"},
+		{ID: 4, DocumentID: "b"},
+	}
+	secondary := []kb.Chunk{
+		{ID: 5, DocumentID: "b"},
+		{ID: 6, DocumentID: "c"},
+	}
+	merged := mergeFacts(primary, secondary, 5, 2)
+	if len(merged) != 5 {
+		t.Fatalf("expected 5 chunks, got %d", len(merged))
+	}
+	perDoc := make(map[string]int)
+	for _, chunk := range merged {
+		perDoc[chunk.DocumentID]++
+	}
+	for documentID, count := range perDoc {
+		if count > 2 {
+			t.Fatalf("document %s exceeded cap with %d chunks", documentID, count)
+		}
+	}
+}
