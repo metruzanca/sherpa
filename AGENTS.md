@@ -34,7 +34,7 @@ go run ./cmd/sherpa eval
 - Never put Warframe-specific logic in the core. Put it in a profile, an adapter, or `internal/sources/warframe` when one exists.
 - Sources have a role. Facts are current details. Guidance is how the clan teaches. Never let guidance override current facts on numbers, drop locations, or patch changes.
 - A matched guide drives structure, emphasis, and recommendation. Facts fill in current details.
-- Game facts must come from retrieved chunks or a live tool. Unsourced model knowledge must use the labeled fallback.
+- Game facts must come from retrieved chunks or a live tool. If the corpus does not cover a game fact, refuse. Do not use model knowledge.
 - Validate every emitted link against retrieved fact URLs, or public guide URLs.
 - Chat triggers only on mentions and replies to the bot.
 - Use `github.com/charmbracelet/log`. Never log message text, prompts, or API keys.

@@ -60,9 +60,9 @@ _Avoid_: reference, source link
 An answer whose game facts come from retrieved Chunks or a Live Fact.
 _Avoid_: RAG answer
 
-**Labeled Fallback**:
-An answer that uses model knowledge because the Knowledge Base lacks the fact, explicitly marked as possibly outdated.
-_Avoid_: guess, hallucination
+**No-Source Reply**:
+A reply that states Sherpa cannot back up a game fact from the Knowledge Base and does not guess.
+_Avoid_: fallback, guess, hallucination
 
 **Live Fact**:
 A fact whose value changes continuously and is fetched at answer time, such as a price.

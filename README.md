@@ -13,6 +13,7 @@ Warframe is bad at teaching modding. New players stack additive damage mods, use
 - When a guide matches, its text expands the fact query, so the wiki pages it references are fetched even if the question did not name them.
 - Retrieval is hybrid FTS5 plus sqlite-vec, merged with reciprocal rank fusion. Guidance and facts are retrieved in separate lanes.
 - Answers follow guidance on approach and facts on details. If the two conflict, facts win and the bot says the guide may be outdated.
+- If the corpus does not cover a game fact, Sherpa says it does not have a sourced answer. It does not guess from model memory.
 - Citations are natural inline Markdown links, validated against retrieved facts.
 - Prices are not stored. They are live warframe.market lookups (next slice).
 
@@ -97,3 +98,4 @@ The report is written to `eval/results.json` by default and is gitignored. It in
 - `docs/adr/0003-prices-are-live-lookups.md`
 - `docs/adr/0004-correct-build-red-flags.md`
 - `docs/adr/0005-curated-guidance-drives-teaching.md`
+- `docs/adr/0006-refuse-ungrounded-game-answers.md`

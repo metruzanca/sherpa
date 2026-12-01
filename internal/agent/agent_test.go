@@ -3,6 +3,7 @@ package agent
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/kb"
@@ -60,5 +61,24 @@ func TestValidateCitationsEmptyAllowlist(t *testing.T) {
 	}
 	if !strings.Contains(result.Text, "Serration") {
 		t.Fatalf("link text was lost: %q", result.Text)
+	}
+}
+
+func TestPromptRefusesUngroundedAnswers(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile: &config.Profile{
+			Game: config.GameConfig{Name: "warframe"},
+		},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	if !strings.Contains(prompt, "do not have a sourced answer") {
+		t.Fatalf("prompt is missing the no-source refusal: %q", prompt)
+	}
+	if strings.Contains(prompt, "general knowledge") {
+		t.Fatalf("prompt still allows a model-knowledge fallback: %q", prompt)
+	}
+	if strings.Contains(prompt, "Never refuse outright") {
+		t.Fatalf("prompt still forbids refusal: %q", prompt)
 	}
 }
