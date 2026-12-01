@@ -50,6 +50,13 @@ questions:
     expect_terms: [critical chance]
     max_chars: 500
 
+  - id: shotgun-crit-mods
+    question: Which shotgun mods give at least 100% critical chance?
+    fact_type: items
+    expect_items: [Critical Deceleration]
+    expect_tool: true
+    max_chars: 600
+
   - id: mirage-prime-drop
     question: Where do you get Mirage Prime?
     fact_type: items

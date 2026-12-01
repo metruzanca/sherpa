@@ -302,7 +302,7 @@ func itemTool() llm.Tool {
 							"properties": {
 								"stat": {
 									"type": "string",
-									"description": "Stat key: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed, max_rank, or base_drain."
+									"description": "Stat key: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed, max_rank, base_drain, or a mod_ key such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, or mod_damage."
 								},
 								"op": {
 									"type": "string",
@@ -484,7 +484,7 @@ Price rules:
 		itemRules = `
 Item stats rules:
 - Use query_item_stats for questions that filter, rank, or compare item stats, for example "which primaries have 3x crit damage" or "highest status chance shotguns".
-- Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed.
+- Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed. For mods, use mod_ keys such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, and mod_damage.
 - Do not guess stats. If the tool returns no items, say so.
 - Cite the returned wiki URLs inline. Link only https://wiki.warframe.com.
 - For "which items" questions, list at most 5 results, then say how many more match. Do not dump the full list.
