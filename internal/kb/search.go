@@ -43,13 +43,11 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 
 	if query := ftsQuery(opts.Query); query != "" {
 		rows, err := s.db.QueryContext(ctx, `
-			SELECT rowid FROM chunks_fts
+			SELECT f.rowid FROM chunks_fts f
+			JOIN chunks c ON c.id = f.rowid
+			JOIN documents d ON d.id = c.document_id
 			WHERE chunks_fts MATCH ?
-				AND rowid IN (
-					SELECT c.id FROM chunks c
-					JOIN documents d ON d.id = c.document_id
-					WHERE d.status = 'active' AND (? = '' OR d.role = ?)
-				)
+				AND d.status = 'active' AND (? = '' OR d.role = ?)
 			ORDER BY bm25(chunks_fts)
 			LIMIT ?
 		`, query, opts.Role, opts.Role, opts.Candidates)
