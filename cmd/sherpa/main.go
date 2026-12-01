@@ -227,10 +227,14 @@ func runAsk(args []string) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(config.Int("CHAT_TIMEOUT_SECONDS"))*time.Second)
 	defer cancel()
 
+	start := time.Now()
 	retrieval, err := newRetriever(store).Retrieve(ctx, retrieve.Options{Query: *question, FactType: factType})
 	if err != nil {
 		log.Fatal("retrieval failed", "err", err)
 	}
+	retrievalDone := time.Now()
+
+	agentStart := time.Now()
 	answer, err := newAgent(profile).Ask(ctx, agent.Request{
 		Prompt:     *question,
 		Author:     "cli",
@@ -241,9 +245,15 @@ func runAsk(args []string) {
 		AllowPrice: factType == "prices",
 		Now:        time.Now(),
 	})
+	agentDone := time.Now()
 	if err != nil {
 		log.Fatal("answer failed", "err", err)
 	}
+	fmt.Fprintf(os.Stderr, "retrieval=%s agent=%s total=%s\n",
+		retrievalDone.Sub(start).Round(time.Millisecond),
+		agentDone.Sub(agentStart).Round(time.Millisecond),
+		time.Since(start).Round(time.Millisecond),
+	)
 	fmt.Println(answer.Text)
 }
 
