@@ -11,7 +11,7 @@ questions:
     question: What is the drawback of Heavy Caliber?
     fact_type: items
     expect_sources: [Heavy Caliber]
-    expect_terms: [spread]
+    expect_terms: [accuracy]
     max_chars: 500
 
   - id: critical-deceleration

@@ -8,7 +8,7 @@ import (
 const maxDistinctLinks = 3
 
 var (
-	markdownLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^)\s]+)\)`)
+	markdownLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)`)
 	bareURL      = regexp.MustCompile(`https?://[^\s<>()]+`)
 	footerLink   = regexp.MustCompile(`(?is)\s+(?:See|More detail(?:s)?(?: on| about)?|Read more(?: about)?|Full details?(?: in| on)?)\s+\[[^\]]+\]\([^)]+\)\.?\s*$`)
 	bareFooter   = regexp.MustCompile(`(?is)(^|[.!?]\s+)\[[^\]]+\]\([^)]+\)\.?\s*$`)

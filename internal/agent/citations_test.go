@@ -23,6 +23,21 @@ func TestValidateCitations(t *testing.T) {
 	}
 }
 
+func TestValidateCitationsKeepsParenthesizedURL(t *testing.T) {
+	allowed := map[string]bool{"https://wiki.warframe.com/w/Vinquibus_(Primary)": true}
+	text := "Vinquibus leads at 3.2x ([Vinquibus](https://wiki.warframe.com/w/Vinquibus_(Primary)))."
+	result := ValidateCitations(text, allowed)
+	if result.Invalid != 0 {
+		t.Fatalf("expected no invalid links, got %d: %q", result.Invalid, result.Text)
+	}
+	if result.Links != 1 {
+		t.Fatalf("expected one link, got %d: %q", result.Links, result.Text)
+	}
+	if !strings.Contains(result.Text, "https://wiki.warframe.com/w/Vinquibus_(Primary)") {
+		t.Fatalf("parenthesized URL was lost: %q", result.Text)
+	}
+}
+
 func TestValidateCitationsStripsFooterLink(t *testing.T) {
 	allowed := map[string]bool{"https://wiki.warframe.com/w/Critical_Deceleration": true}
 	text := "Critical Deceleration is a Corrupted shotgun mod that raises critical chance but lowers fire rate. " +
