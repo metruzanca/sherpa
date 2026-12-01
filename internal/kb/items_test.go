@@ -61,6 +61,17 @@ func TestQueryItems(t *testing.T) {
 		t.Fatalf("unexpected Vinquibus crit multiplier: %#v", items[0].Stats)
 	}
 
+	count, err := store.CountItems(ctx, ItemQuery{
+		Category: "Primary",
+		Filters:  []ItemFilter{{Stat: "crit_multiplier", Op: ">=", Value: 3}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 {
+		t.Fatalf("unexpected item count %d", count)
+	}
+
 	items, err = store.QueryItems(ctx, ItemQuery{Name: "Soma Prime", Form: "Incarnon Form"})
 	if err != nil {
 		t.Fatal(err)

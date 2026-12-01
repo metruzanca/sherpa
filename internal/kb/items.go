@@ -126,30 +126,9 @@ func (s *Store) ReplaceItems(ctx context.Context, version string, records []Item
 
 // QueryItems filters and sorts the structured item stats.
 func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
-	form := q.Form
-	where := []string{"1=1"}
-	args := make([]any, 0, len(q.Filters)*3+6)
-
-	if name := strings.TrimSpace(q.Name); name != "" {
-		where = append(where, "(lower(i.name) = lower(?) OR lower(i.name) LIKE lower(?))")
-		args = append(args, name, "%"+name+"%")
-	}
-	if category := strings.TrimSpace(q.Category); category != "" {
-		where = append(where, "lower(i.category) = lower(?)")
-		args = append(args, category)
-	}
-	if itemType := strings.TrimSpace(q.ItemType); itemType != "" {
-		where = append(where, "lower(i.item_type) = lower(?)")
-		args = append(args, itemType)
-	}
-	for _, filter := range q.Filters {
-		op, ok := itemOperator(filter.Op)
-		if !ok {
-			return nil, fmt.Errorf("unsupported item operator %q", filter.Op)
-		}
-		where = append(where, fmt.Sprintf(
-			"EXISTS (SELECT 1 FROM item_stats s WHERE s.item_id = i.id AND s.form = ? AND s.stat_key = ? AND s.stat_value %s ?)", op))
-		args = append(args, form, filter.Stat, filter.Value)
+	where, args, err := itemWhere(q)
+	if err != nil {
+		return nil, err
 	}
 
 	order := "ASC"
@@ -160,14 +139,14 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	if sortBy := strings.TrimSpace(q.SortBy); sortBy != "" {
 		orderBy = fmt.Sprintf(
 			"(SELECT s.stat_value FROM item_stats s WHERE s.item_id = i.id AND s.form = ? AND s.stat_key = ?) %s NULLS LAST", order)
-		args = append(args, form, sortBy)
+		args = append(args, q.Form, sortBy)
 	}
 	limit := q.Limit
 	if limit <= 0 {
-		limit = 20
+		limit = 10
 	}
-	if limit > 100 {
-		limit = 100
+	if limit > 25 {
+		limit = 25
 	}
 
 	query := fmt.Sprintf(`
@@ -176,7 +155,7 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 		WHERE %s
 		ORDER BY %s
 		LIMIT ?
-	`, strings.Join(where, " AND "), orderBy)
+	`, where, orderBy)
 	args = append(args, limit)
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
@@ -214,7 +193,7 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	}
 
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-	statArgs := append(append([]any{}, ids...), form)
+	statArgs := append(append([]any{}, ids...), q.Form)
 	statRows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
 		SELECT item_id, stat_key, stat_value, unit
 		FROM item_stats
@@ -239,6 +218,46 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 		return nil, fmt.Errorf("cannot read item stats: %w", err)
 	}
 	return items, nil
+}
+
+// CountItems returns how many items match without applying the result limit.
+func (s *Store) CountItems(ctx context.Context, q ItemQuery) (int, error) {
+	where, args, err := itemWhere(q)
+	if err != nil {
+		return 0, err
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM items i WHERE %s`, where), args...).Scan(&count); err != nil {
+		return 0, fmt.Errorf("item count failed: %w", err)
+	}
+	return count, nil
+}
+
+func itemWhere(q ItemQuery) (string, []any, error) {
+	where := []string{"1=1"}
+	args := make([]any, 0, len(q.Filters)*3+6)
+	if name := strings.TrimSpace(q.Name); name != "" {
+		where = append(where, "(lower(i.name) = lower(?) OR lower(i.name) LIKE lower(?))")
+		args = append(args, name, "%"+name+"%")
+	}
+	if category := strings.TrimSpace(q.Category); category != "" {
+		where = append(where, "lower(i.category) = lower(?)")
+		args = append(args, category)
+	}
+	if itemType := strings.TrimSpace(q.ItemType); itemType != "" {
+		where = append(where, "lower(i.item_type) = lower(?)")
+		args = append(args, itemType)
+	}
+	for _, filter := range q.Filters {
+		op, ok := itemOperator(filter.Op)
+		if !ok {
+			return "", nil, fmt.Errorf("unsupported item operator %q", filter.Op)
+		}
+		where = append(where, fmt.Sprintf(
+			"EXISTS (SELECT 1 FROM item_stats s WHERE s.item_id = i.id AND s.form = ? AND s.stat_key = ? AND s.stat_value %s ?)", op))
+		args = append(args, q.Form, filter.Stat, filter.Value)
+	}
+	return strings.Join(where, " AND "), args, nil
 }
 
 func itemOperator(op string) (string, bool) {

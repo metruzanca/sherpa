@@ -173,6 +173,10 @@ func (fakeItems) QueryItems(_ context.Context, _ kb.ItemQuery) ([]kb.Item, error
 	}}, nil
 }
 
+func (fakeItems) CountItems(_ context.Context, _ kb.ItemQuery) (int, error) {
+	return 1, nil
+}
+
 func TestRunItemTool(t *testing.T) {
 	a := &Agent{Items: fakeItems{}}
 	content, urls := a.runTool(context.Background(), llm.ToolCall{
@@ -186,6 +190,9 @@ func TestRunItemTool(t *testing.T) {
 	}
 	if !strings.Contains(content, `"crit_multiplier":3`) {
 		t.Fatalf("unexpected item stats %q", content)
+	}
+	if !strings.Contains(content, `"total":1`) {
+		t.Fatalf("unexpected item total %q", content)
 	}
 	if len(urls) != 1 || urls[0] != "https://wiki.warframe.com/w/Soma/Prime" {
 		t.Fatalf("unexpected allowed URLs %q", urls)

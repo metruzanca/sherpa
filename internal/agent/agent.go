@@ -17,6 +17,7 @@ import (
 // ItemQuerier looks up structured item stats.
 type ItemQuerier interface {
 	QueryItems(ctx context.Context, query kb.ItemQuery) ([]kb.Item, error)
+	CountItems(ctx context.Context, query kb.ItemQuery) (int, error)
 }
 
 // Agent answers questions from retrieved chunks.
@@ -247,6 +248,10 @@ func (a *Agent) runItemTool(ctx context.Context, args itemArgs) (string, []strin
 	if err != nil {
 		return toolError(err.Error()), nil
 	}
+	total, err := a.Items.CountItems(ctx, query)
+	if err != nil {
+		return toolError(err.Error()), nil
+	}
 	urls := make([]string, 0, len(items))
 	for _, item := range items {
 		if item.WikiURL != "" {
@@ -255,6 +260,7 @@ func (a *Agent) runItemTool(ctx context.Context, args itemArgs) (string, []strin
 	}
 	data, err := json.Marshal(map[string]any{
 		"count": len(items),
+		"total": total,
 		"items": formatItems(items, query),
 	})
 	if err != nil {
@@ -481,6 +487,7 @@ Item stats rules:
 - Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed.
 - Do not guess stats. If the tool returns no items, say so.
 - Cite the returned wiki URLs inline. Link only https://wiki.warframe.com.
+- For "which items" questions, list at most 5 results, then say how many more match. Do not dump the full list.
 - Summarize the top results with the stat that matters. Do not dump the full JSON.
 `
 	}
