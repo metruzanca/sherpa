@@ -37,10 +37,12 @@ go run ./cmd/sherpa eval
 - Game facts must come from retrieved chunks or a live tool. If the corpus does not cover a game fact, refuse. Do not use model knowledge.
 - Live prices come only from the `get_price` tool. Never guess, cache in the prompt, or use model memory for a price. Price from buy orders only; sell orders are ignored.
 - Validate every emitted link against retrieved fact URLs, or public guide URLs.
+- Link only `https://wiki.warframe.com`. The Fandom wiki is retired and banned, and video links are banned because the bot cannot cite them. `TestGuidesLinkToLiveWikiOnly` fails the build if either appears under `curated/`.
 - Chat triggers only on mentions and replies to the bot.
 - Use `github.com/charmbracelet/log`. Never log message text, prompts, or API keys.
 - SQLite migrations are append-only. Add a new entry, never edit a shipped one.
 - Keep the bot small. Prefer removing features over adding them.
+- Guidance and replies stay simple. Give the minimum knowledge that makes the build work, then stop. Elaborate defensive setups are level cap tech, not the default.
 
 ## Testing
 

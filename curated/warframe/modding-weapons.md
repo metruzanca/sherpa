@@ -2,7 +2,7 @@
 title: Modding Weapons
 audience: new
 patch: current
-reviewed_at: 2026-11-30
+reviewed_at: 2026-12-01
 fact_type: builds
 priority: 10
 related_pages:
@@ -10,49 +10,75 @@ related_pages:
   - Serration
   - Heavy_Caliber
   - Damage
+  - Hunter_Munitions
+  - Galvanized_Mods
 ---
 
 # Modding Weapons
 
-## Start with one base damage mod
+## The standard build works on almost everything
 
-Pick the base damage mod for the weapon family: Serration for rifles, Hornet Strike for pistols, Point Blank for shotguns, Pressure Point for melee. Rank it as high as you can. Do not add a second base damage mod in the same build.
+Base damage, multishot, crit chance, crit damage, and Viral. That is Cold plus Toxin. On almost any weapon this pattern clears the base game without thinking about it.
 
-Why: base damage mods add together. The second one gives a smaller relative gain than the first and costs a slot.
+Multishot is a separate multiplier, so add it before anything fancy. It fires more projectiles, which multiplies everything else in the build.
 
-## Add elemental damage
+If you have no Orokin Catalyst and are short on capacity, put Viral plus Heat first, then multishot and base damage. Cheaper mods at a lower rank beat one expensive mod at max.
 
-Use two elemental mods that combine into an element that fits the weapon and the enemy. Viral plus Heat is a common general-purpose pair. Corrosive is good against armored targets. Do not add a third element unless you know it will combine the way you want.
+## Pick one base damage mod and never two
 
-Why: elemental mods scale from total base damage and add a status effect. They are usually a better slot than an IPS mod.
+Pick the base damage mod for the family: Serration for rifles, Hornet Strike for pistols, Point Blank for shotguns, Pressure Point for melee. Rank it as high as you can afford, then stop.
 
-## Add multishot and crit only when the weapon supports it
+Base damage mods add together. A second one gives a much smaller relative gain than the first and costs a slot. The same is true of anything that says "+x% Damage", including arcanes and Condition Overload style effects.
 
-Multishot is almost always worth a slot. Crit mods are worth it only when the weapon has decent base crit chance and crit damage. Check the weapon page before copying a crit build.
+So 100 base damage with Serration is 265, and adding a second base damage mod only takes it to 430. That is a 62% gain over 265, not another 165%. An elemental mod would have done more.
 
-Why: a crit mod on a low-crit weapon spends a slot for very little.
+## Let the weapon choose crit or status for you
 
-## Do not stack additive multipliers
+Read the weapon's base crit chance, crit damage and status chance on the wiki before copying any build. A build that works on one rifle can be wrong on another.
 
-Serration and Heavy Caliber are both base damage. Adding Heavy Caliber to a Serration build gives less than it looks and hurts accuracy. IPS mods are usually worse than elemental mods because they only boost one physical component.
+If base crit chance is high, crit mods multiply and are worth it. If base crit chance is low, a crit mod spends a slot for almost nothing, and you should build status or elemental damage instead.
 
-Example: 100 base damage with Serration is 265. Adding Heavy Caliber is 430, only a 62% gain over 265. A 90% elemental mod would take 265 to 503.5.
+Once the weapon clears that bar, crit damage is worth more than crit chance. A crit damage mod earns a slot before a second crit chance mod does, and a riven that adds crit damage is usually the better buy.
 
-## Check the weapon before you copy a build
+If status chance is high, build status with the 60/60 mods, which give elemental damage and status chance together. On shotguns, look at per-pellet status, not the single number on the card.
 
-Weapon-specific stats matter. A build that works on one rifle can be wrong on another because of base crit, status, fire rate, reload, and disposition. Use the wiki page for the weapon, then apply the same principles.
+## Viral plus Heat is the fallback that always works
 
-## Fix the build before you add Forma
+When a weapon has no obvious identity, or you do not want a separate loadout per faction, build elemental and go Viral plus Heat with standard mods. Viral is the best element in the vast majority of cases, and Heat is worth a slot on almost anything because its status strips armor.
 
-Forma changes a polarity so mods cost less capacity. It does not fix a build that stacks the wrong multipliers. Decide the mods first, then add Forma to fit them.
+Reach for Corrosive instead when enemies resist status, and it still pairs with Heat. If a weapon already has 60% or more of its damage as Slash, build Viral Slash and let the Slash procs do the work.
+
+## Elemental mods combine by placement, not by type
+
+Elemental combinations follow the order mods sit in the layout, starting top left and working to the bottom right. The first two primary elements combine into a secondary element.
+
+So to get Viral plus Heat, put Cold and Toxin in the earliest slots and Heat after them. Put Heat in the first slot instead and you get Blast plus Toxin, which is not what you wanted. You cannot have more than two elemental types from primary mods, so plan the pair, not the pile.
+
+Innate weapon elements are considered last, unless you equip a mod of the same element, which pulls the innate element earlier in the order.
+
+## Hunter Munitions and Condition Overload fill the gaps
+
+Hunter Munitions gives a 30% chance at max rank to force a Slash status on a critical hit. It is ideal on high crit, low status primaries, because it gives them a status layer they would otherwise not have.
+
+Condition Overload adds damage based on how many unique status effects are on the target, up to +80% at max rank, and it stacks additively with Pressure Point. The gun versions are Galvanized Aptitude, Galvanized Shot and Galvanized Savvy.
+
+## What to look for in a weapon
+
+Read the wiki page for base damage and its type, crit chance, crit damage, status chance, fire rate, reload, magazine size, area of effect, and any innate elemental damage. Then ask one question: does this weapon want to crit, stack status, or just deal raw elemental damage? The answer decides every other slot.
+
+## Add Forma last
+
+Forma changes a polarity so mods cost less capacity. It does not fix a build that stacks the wrong multipliers or leaves out a core mod.
+
+Decide the mods first. Add Forma only to fit the build you have already settled on.
 
 ## Quick checklist
 
 - One base damage mod.
-- Two elemental mods that combine on purpose.
 - Multishot if the weapon can use it.
-- Crit only if the weapon supports it.
+- Crit if the weapon's base crit supports it, status if not.
+- Two elemental mods that combine into the element you meant.
 - No second base damage mod.
-- No IPS mod unless the build specifically wants Slash weighting.
+- Hunter Munitions or a Galvanized mod for the last real slot.
 - Check the weapon page for current stats.
 - Add Forma last.

@@ -159,3 +159,21 @@ func TestRunPriceTool(t *testing.T) {
 		t.Fatal("price tool schema is missing")
 	}
 }
+
+func TestPromptKeepsAdviceSimple(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"Simplicity rules:",
+		"If they're dead, they can't kill you",
+		"level cap tech",
+		"Give the minimum knowledge",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}

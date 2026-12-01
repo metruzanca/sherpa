@@ -43,6 +43,12 @@ related_pages:
 
 `priority` breaks ties between guides. `reviewed_at` is passed to the model so it can judge whether a guide needs a patch check. `related_pages` is reserved for explicit fact anchors; the current slice uses the guide text to expand the fact query.
 
+Links in a guide go to `https://wiki.warframe.com` and nowhere else. The Fandom wiki is retired and banned, and video links are banned because the bot cannot watch or cite them. `TestGuidesLinkToLiveWikiOnly` walks `curated/warframe` and fails the build on either.
+
+Keep a guide under about 5,000 characters. Guidance over the `GUIDANCE_MAX_CHARS` budget is trimmed to an outline plus the matched section, so a guide that fits whole is retrieved whole. One idea per `##` heading, and phrase the heading as the answer.
+
+Raw source material lives in `docs/source/`. It is never ingested; the curated adapter only walks `curated/warframe`.
+
 Wiki coverage is controlled in `config/warframe.yaml` with `categories`, `max_pages`, and `exclude_patterns`. Start with `max_pages` low, run the eval, then raise it.
 
 ## Setup
