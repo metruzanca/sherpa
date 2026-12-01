@@ -23,6 +23,19 @@ func TestValidateCitations(t *testing.T) {
 	}
 }
 
+func TestValidateCitationsStripsFooterLink(t *testing.T) {
+	allowed := map[string]bool{"https://wiki.warframe.com/w/Critical_Deceleration": true}
+	text := "Critical Deceleration is a Corrupted shotgun mod that raises critical chance but lowers fire rate. " +
+		"See [Critical Deceleration](https://wiki.warframe.com/w/Critical_Deceleration)."
+	result := ValidateCitations(text, allowed)
+	if strings.Contains(result.Text, "See [") {
+		t.Fatalf("footer link was not stripped: %q", result.Text)
+	}
+	if !strings.HasSuffix(result.Text, "fire rate.") {
+		t.Fatalf("unexpected text: %q", result.Text)
+	}
+}
+
 func TestValidateCitationsStripsInvalid(t *testing.T) {
 	allowed := map[string]bool{"https://wiki.warframe.com/w/Serration": true}
 	text := "Serration adds [base damage](https://wiki.warframe.com/w/Serration) and [a made up page](https://example.com/fake)."

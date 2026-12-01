@@ -10,6 +10,7 @@ const maxDistinctLinks = 3
 var (
 	markdownLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^)\s]+)\)`)
 	bareURL      = regexp.MustCompile(`https?://[^\s<>()]+`)
+	footerLink   = regexp.MustCompile(`(?is)\s+(?:See|More detail(?:s)?(?: on| about)?|Read more(?: about)?|Full details?(?: in| on)?)\s+\[[^\]]+\]\([^)]+\)\.?\s*$`)
 )
 
 // CitationResult is the cleaned text and its citation counts.
@@ -51,6 +52,7 @@ func ValidateCitations(text string, allowed map[string]bool) CitationResult {
 	})
 
 	text = stripBareURLs(text)
+	text = footerLink.ReplaceAllString(text, "")
 	text = strings.TrimSpace(text)
 	return CitationResult{Text: text, Links: links, Invalid: invalid}
 }
