@@ -48,7 +48,7 @@ questions:
     question: How do you increase Mastery Rank?
     fact_type: mechanics
     expect_sources: [Mastery Rank]
-    expect_terms: [affinity]
+    expect_terms: [mastery]
 
   - id: platinum-use
     question: What is Platinum used for?

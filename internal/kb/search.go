@@ -13,13 +13,15 @@ const rrfK = 60
 
 // SearchOptions controls hybrid retrieval.
 type SearchOptions struct {
-	Query       string
-	Vector      []float32
-	FactType    string
-	Role        string
-	Limit       int
-	Candidates  int
-	PerDocument int
+	Query            string
+	Vector           []float32
+	FactType         string
+	Role             string
+	Limit            int
+	Candidates       int
+	PerDocument      int
+	BoostOverview    bool
+	BoostAcquisition bool
 }
 
 // Search runs FTS5 and vector search, merges them with reciprocal rank fusion,
@@ -142,6 +144,13 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 		chunk.Relevance = scores[chunk.ID]
 		if opts.Role == "guidance" {
 			chunk.Score = chunk.Relevance + 0.005*float64(chunk.Priority)
+		} else {
+			if opts.BoostOverview && isOverviewHeading(chunk.Heading) {
+				chunk.Score += 0.012
+			}
+			if opts.BoostAcquisition && isAcquisitionHeading(chunk.Heading) {
+				chunk.Score += 0.010
+			}
 		}
 		chunks = append(chunks, chunk)
 	}
@@ -258,6 +267,21 @@ func TopRelevance(chunks []Chunk) float64 {
 func HasDocument(chunks []Chunk, title string) bool {
 	for _, chunk := range chunks {
 		if strings.EqualFold(chunk.Title, title) {
+			return true
+		}
+	}
+	return false
+}
+
+func isOverviewHeading(heading string) bool {
+	heading = strings.ToLower(strings.TrimSpace(heading))
+	return heading == "overview" || strings.HasSuffix(heading, "> overview")
+}
+
+func isAcquisitionHeading(heading string) bool {
+	heading = strings.ToLower(heading)
+	for _, term := range []string{"acquisition", "drop", "obtained", "reward", "where to get"} {
+		if strings.Contains(heading, term) {
 			return true
 		}
 	}

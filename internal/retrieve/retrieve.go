@@ -79,6 +79,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	if strings.TrimSpace(opts.Query) == "" {
 		return result, fmt.Errorf("empty retrieval query")
 	}
+	intent := detectQueryIntent(opts.Query)
 
 	queryVector := e.embed(ctx, opts.Query, &result)
 
@@ -136,13 +137,15 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{
-		Query:       factsQuery,
-		Vector:      factsVector,
-		FactType:    opts.FactType,
-		Role:        "facts",
-		Limit:       e.Config.FactLimit,
-		Candidates:  e.Config.Candidates,
-		PerDocument: e.Config.PerDocument,
+		Query:            factsQuery,
+		Vector:           factsVector,
+		FactType:         opts.FactType,
+		Role:             "facts",
+		Limit:            e.Config.FactLimit,
+		Candidates:       e.Config.Candidates,
+		PerDocument:      e.Config.PerDocument,
+		BoostOverview:    intent.definition,
+		BoostAcquisition: intent.acquisition,
 	})
 	if err != nil {
 		return result, err
@@ -150,13 +153,15 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 
 	if len(result.Guidance) > 0 && factsQuery != opts.Query {
 		original, err := e.Store.Search(ctx, kb.SearchOptions{
-			Query:       opts.Query,
-			Vector:      queryVector,
-			FactType:    opts.FactType,
-			Role:        "facts",
-			Limit:       e.Config.FactLimit,
-			Candidates:  e.Config.Candidates,
-			PerDocument: e.Config.PerDocument,
+			Query:            opts.Query,
+			Vector:           queryVector,
+			FactType:         opts.FactType,
+			Role:             "facts",
+			Limit:            e.Config.FactLimit,
+			Candidates:       e.Config.Candidates,
+			PerDocument:      e.Config.PerDocument,
+			BoostOverview:    intent.definition,
+			BoostAcquisition: intent.acquisition,
 		})
 		if err == nil {
 			facts = mergeFacts(original, facts, e.Config.FactLimit, e.Config.PerDocument)
@@ -329,4 +334,30 @@ func truncateRunes(text string, max int) string {
 		return text
 	}
 	return string(runes[:max])
+}
+
+type queryIntent struct {
+	definition  bool
+	acquisition bool
+}
+
+func detectQueryIntent(query string) queryIntent {
+	query = strings.ToLower(strings.TrimSpace(query))
+	intent := queryIntent{
+		definition: strings.HasPrefix(query, "what is") ||
+			strings.HasPrefix(query, "what are") ||
+			strings.HasPrefix(query, "what's") ||
+			strings.HasPrefix(query, "who is") ||
+			strings.HasPrefix(query, "who are") ||
+			strings.HasPrefix(query, "define") ||
+			strings.HasPrefix(query, "explain"),
+		acquisition: strings.Contains(query, "where") ||
+			strings.Contains(query, "how do i get") ||
+			strings.Contains(query, "how to get") ||
+			strings.Contains(query, "drop") ||
+			strings.Contains(query, "farm") ||
+			strings.Contains(query, "obtain") ||
+			strings.Contains(query, "acquire"),
+	}
+	return intent
 }

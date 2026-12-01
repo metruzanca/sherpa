@@ -185,3 +185,23 @@ func TestMergeFactsRespectsPerDocumentCap(t *testing.T) {
 		}
 	}
 }
+
+func TestDetectQueryIntent(t *testing.T) {
+	cases := []struct {
+		query       string
+		definition  bool
+		acquisition bool
+	}{
+		{"What are mods?", true, false},
+		{"What is a Warframe?", true, false},
+		{"Where do you get Mirage Prime?", false, true},
+		{"How do I farm Forma?", false, true},
+		{"How should I mod a rifle?", false, false},
+	}
+	for _, tc := range cases {
+		got := detectQueryIntent(tc.query)
+		if got.definition != tc.definition || got.acquisition != tc.acquisition {
+			t.Errorf("detectQueryIntent(%q) = %+v, want definition=%t acquisition=%t", tc.query, got, tc.definition, tc.acquisition)
+		}
+	}
+}
