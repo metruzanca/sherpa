@@ -8,22 +8,29 @@ import (
 )
 
 // ExtractSections turns rendered wiki HTML into headed text sections. The
-// intro before the first heading becomes the Overview section. The infobox
-// becomes a Stats section so exact numbers are searchable. Navigation boxes,
-// edit links, and scripts are skipped.
+// intro before the first heading becomes the Overview section, with infobox
+// stats appended so exact numbers are always retrieved with the intro.
+// Navigation boxes, edit links, and scripts are skipped.
 func ExtractSections(pageHTML string) []source.Section {
 	root, err := html.Parse(strings.NewReader(pageHTML))
 	if err != nil {
 		return nil
 	}
-	sections := make([]source.Section, 0, 8)
-	if stats := extractInfobox(root); stats.Text != "" {
-		sections = append(sections, stats)
-	}
+	stats := extractInfobox(root)
 	e := &extractor{}
 	e.walk(root)
 	e.flush()
-	return append(sections, e.sections...)
+	sections := e.sections
+	if stats.Text == "" {
+		return sections
+	}
+	for i := range sections {
+		if sections[i].Heading == "Overview" {
+			sections[i].Text = strings.TrimSpace(sections[i].Text + "\n\nKey stats:\n" + stats.Text)
+			return sections
+		}
+	}
+	return append([]source.Section{stats}, sections...)
 }
 
 // extractInfobox turns the first infobox into key/value stat lines.

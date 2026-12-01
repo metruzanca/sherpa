@@ -80,8 +80,10 @@ func TestExtractInfoboxStats(t *testing.T) {
 	for _, section := range sections {
 		byHeading[section.Heading] = section.Text
 	}
-	stats := byHeading["Stats"]
+	overview := byHeading["Overview"]
 	for _, want := range []string{
+		"Critical Deceleration is a shotgun mod",
+		"Key stats:",
 		"Max Rank Description:",
 		"+200% Critical Chance -20% Fire Rate",
 		"Type: Shotgun",
@@ -89,12 +91,12 @@ func TestExtractInfoboxStats(t *testing.T) {
 		"Incompatible Mods: Blunderbuss",
 		"Max Rank: 5",
 	} {
-		if !strings.Contains(stats, want) {
-			t.Errorf("Stats missing %q: %q", want, stats)
+		if !strings.Contains(overview, want) {
+			t.Errorf("Overview missing %q: %q", want, overview)
 		}
 	}
-	if strings.Contains(byHeading["Overview"], "Type: Shotgun") {
-		t.Errorf("infobox leaked into Overview: %q", byHeading["Overview"])
+	if _, ok := byHeading["Stats"]; ok {
+		t.Errorf("infobox should merge into Overview, not a separate Stats section")
 	}
 }
 
