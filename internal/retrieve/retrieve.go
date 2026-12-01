@@ -22,6 +22,7 @@ type Config struct {
 	GuidanceMaxChars int
 	WeakScore        float64
 	EmbeddingTimeout time.Duration
+	DisableVector    bool
 }
 
 // Engine retrieves curated guidance and current facts.
@@ -86,8 +87,10 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 	intent := detectQueryIntent(opts.Query)
 
-	queryVector := e.embed(ctx, opts.Query, &result)
-
+	var queryVector []float32
+	if !e.Config.DisableVector {
+		queryVector = e.embed(ctx, opts.Query, &result)
+	}
 	guidanceLimit := e.Config.GuidanceLimit * 2
 	if guidanceLimit < 4 {
 		guidanceLimit = 4

@@ -33,6 +33,7 @@ func Railway(ctx railway.Context) railway.Project {
 			"OPENROUTER_MODEL":     railway.Preserve(),
 			"PORT":                 railway.Preserve(),
 			"PRICE_FORCE_IPV6":     "true",
+			"RETRIEVAL_VECTOR":     "false",
 			"TOKEN":                railway.Preserve(),
 		},
 	})

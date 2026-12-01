@@ -43,6 +43,7 @@ func setDefaults() {
 	viper.SetDefault("RETRIEVAL_CANDIDATES", 20)
 	viper.SetDefault("RETRIEVAL_PER_DOCUMENT", 2)
 	viper.SetDefault("RETRIEVAL_WEAK_SCORE", 0.008)
+	viper.SetDefault("RETRIEVAL_VECTOR", true)
 	viper.SetDefault("FACT_LIMIT", 6)
 	viper.SetDefault("GUIDANCE_LIMIT", 2)
 	viper.SetDefault("GUIDANCE_MIN_SCORE", 0.020)
