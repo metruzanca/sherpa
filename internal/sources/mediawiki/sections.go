@@ -8,17 +8,158 @@ import (
 )
 
 // ExtractSections turns rendered wiki HTML into headed text sections. The
-// intro before the first heading becomes the Overview section. Infoboxes,
-// navigation boxes, edit links, and scripts are skipped.
+// intro before the first heading becomes the Overview section. The infobox
+// becomes a Stats section so exact numbers are searchable. Navigation boxes,
+// edit links, and scripts are skipped.
 func ExtractSections(pageHTML string) []source.Section {
 	root, err := html.Parse(strings.NewReader(pageHTML))
 	if err != nil {
 		return nil
 	}
+	sections := make([]source.Section, 0, 8)
+	if stats := extractInfobox(root); stats.Text != "" {
+		sections = append(sections, stats)
+	}
 	e := &extractor{}
 	e.walk(root)
 	e.flush()
-	return e.sections
+	return append(sections, e.sections...)
+}
+
+// extractInfobox turns the first infobox into key/value stat lines.
+func extractInfobox(root *html.Node) source.Section {
+	box := findClass(root, "infobox")
+	if box == nil {
+		return source.Section{}
+	}
+	lines := make([]string, 0, 16)
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type != html.ElementNode || shouldSkipInfobox(n) {
+			return
+		}
+		switch {
+		case hasClass(n, "title"):
+			return
+		case hasClass(n, "header"):
+			if text := cleanNodeText(n); text != "" {
+				lines = append(lines, text+":")
+			}
+			return
+		case hasClass(n, "row"):
+			label := childClassText(n, "label")
+			value := childClassText(n, "value")
+			switch {
+			case label != "" && value != "":
+				lines = append(lines, label+": "+value)
+			case value != "":
+				lines = append(lines, value)
+			}
+			return
+		}
+		for child := n.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+	}
+	walk(box)
+
+	cleaned := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.Join(strings.Fields(stripURLs(line)), " ")
+		if line == "" || strings.Contains(line, "Update Infobox Data") {
+			continue
+		}
+		cleaned = append(cleaned, line)
+	}
+	text := strings.Join(cleaned, "\n")
+	if len([]rune(text)) < 20 {
+		return source.Section{}
+	}
+	return source.Section{Heading: "Stats", Text: text}
+}
+
+func findClass(n *html.Node, class string) *html.Node {
+	if n.Type == html.ElementNode && hasClass(n, class) {
+		return n
+	}
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		if found := findClass(child, class); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func childClassText(n *html.Node, class string) string {
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		if child.Type == html.ElementNode && hasClass(child, class) {
+			return cleanNodeText(child)
+		}
+	}
+	return ""
+}
+
+func cleanNodeText(n *html.Node) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(node *html.Node) {
+		if node.Type == html.TextNode {
+			b.WriteString(node.Data)
+			b.WriteByte(' ')
+			return
+		}
+		if node.Type != html.ElementNode {
+			return
+		}
+		if hasClass(node, "tooltip") {
+			if name := nodeAttr(node, "data-param-name"); name != "" {
+				b.WriteString(name)
+				b.WriteByte(' ')
+			}
+			return
+		}
+		if shouldSkipInfobox(node) {
+			return
+		}
+		if node.Data == "br" {
+			b.WriteByte(' ')
+			return
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+	}
+	walk(n)
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+func shouldSkipInfobox(n *html.Node) bool {
+	switch n.Data {
+	case "script", "style", "noscript", "svg", "canvas", "img", "button":
+		return true
+	}
+	return hasClass(n, "main-image", "button-c-pre", "tabber", "icon", "noSelect", "mw-customtoggle", "mw-collapsible-toggle")
+}
+
+func nodeAttr(n *html.Node, key string) string {
+	for _, attr := range n.Attr {
+		if attr.Key == key {
+			return attr.Val
+		}
+	}
+	return ""
+}
+
+func stripURLs(text string) string {
+	fields := strings.Fields(text)
+	out := fields[:0]
+	for _, field := range fields {
+		if strings.HasPrefix(field, "http://") || strings.HasPrefix(field, "https://") {
+			continue
+		}
+		out = append(out, field)
+	}
+	return strings.Join(out, " ")
 }
 
 type extractor struct {

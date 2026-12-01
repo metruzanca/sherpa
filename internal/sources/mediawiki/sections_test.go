@@ -56,6 +56,48 @@ func TestExtractSections(t *testing.T) {
 	}
 }
 
+func TestExtractInfoboxStats(t *testing.T) {
+	page := `<div class="mw-parser-output">
+		<div class="infobox tabber-borderless">
+			<div class="title">Critical Deceleration</div>
+			<div class="group">
+				<div class="header">Max Rank Description</div>
+				<div class="row"><div class="value caption">+200% Critical Chance<br />-20% Fire Rate</div></div>
+			</div>
+			<div class="group">
+				<div class="header">General Information</div>
+				<div class="row"><div class="label left">Type</div><div class="value right">Shotgun</div></div>
+				<div class="row"><div class="label left">Rarity</div><div class="value right">Rare</div></div>
+				<div class="row"><div class="label left">Incompatible Mods</div><div class="value right"><span class="tooltip" data-param-name="Blunderbuss"></span></div></div>
+				<div class="row"><div class="label left">Max Rank</div><div class="value right">5</div></div>
+			</div>
+		</div>
+		<p>Critical Deceleration is a shotgun mod that increases critical chance but reduces fire rate.</p>
+	</div>`
+
+	sections := ExtractSections(page)
+	byHeading := make(map[string]string)
+	for _, section := range sections {
+		byHeading[section.Heading] = section.Text
+	}
+	stats := byHeading["Stats"]
+	for _, want := range []string{
+		"Max Rank Description:",
+		"+200% Critical Chance -20% Fire Rate",
+		"Type: Shotgun",
+		"Rarity: Rare",
+		"Incompatible Mods: Blunderbuss",
+		"Max Rank: 5",
+	} {
+		if !strings.Contains(stats, want) {
+			t.Errorf("Stats missing %q: %q", want, stats)
+		}
+	}
+	if strings.Contains(byHeading["Overview"], "Type: Shotgun") {
+		t.Errorf("infobox leaked into Overview: %q", byHeading["Overview"])
+	}
+}
+
 func TestExtractSectionsDropsEmptySections(t *testing.T) {
 	page := `<h2>Empty</h2><h2>Short</h2><p>too short</p><h2>Useful</h2><p>` +
 		strings.Repeat("This section has enough text to be kept by the extractor. ", 2) + `</p>`
