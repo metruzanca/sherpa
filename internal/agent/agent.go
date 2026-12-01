@@ -319,7 +319,7 @@ Grounding rules:
 - If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
 %s%s
 Citation rules:
-- Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer. Do not end with a "See [X](url)" line or a bare link.
+- Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer. Do not add a closing "See [X](url)", "more detail", or "read more" sentence.
 - Use only URLs that appear in FACTS. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
 - Link 1 or 2 sources per answer. Link each source once.
 - Guidance has no public link by default. Name the guide in prose when the advice is distinctive. If a guide tag has cite="true" and a url, link it like a fact.
