@@ -146,6 +146,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		PerDocument:      e.Config.PerDocument,
 		BoostOverview:    intent.definition,
 		BoostAcquisition: intent.acquisition,
+		ExactTitle:       intent.subject,
 	})
 	if err != nil {
 		return result, err
@@ -162,9 +163,18 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 			PerDocument:      e.Config.PerDocument,
 			BoostOverview:    intent.definition,
 			BoostAcquisition: intent.acquisition,
+			ExactTitle:       intent.subject,
 		})
 		if err == nil {
 			facts = mergeFacts(original, facts, e.Config.FactLimit, e.Config.PerDocument)
+		}
+	}
+
+	if len(result.Guidance) > 0 {
+		related, warnings := e.relatedFacts(ctx, result.Guidance, 2)
+		result.Warnings = append(result.Warnings, warnings...)
+		if len(related) > 0 {
+			facts = mergeFacts(related, facts, e.Config.FactLimit, e.Config.PerDocument)
 		}
 	}
 	result.Facts = facts
@@ -210,6 +220,33 @@ func (e *Engine) expandGuidance(ctx context.Context, hits []kb.Chunk) ([]kb.Guid
 		}
 	}
 	return out, nil
+}
+
+func (e *Engine) relatedFacts(ctx context.Context, guidance []kb.Guidance, perPage int) ([]kb.Chunk, []string) {
+	var out []kb.Chunk
+	var warnings []string
+	seen := make(map[string]bool)
+	for _, guide := range guidance {
+		pages, err := e.Store.DocumentRelatedPages(ctx, guide.DocumentID)
+		if err != nil {
+			warnings = append(warnings, "related pages for "+guide.Title+" failed: "+err.Error())
+			continue
+		}
+		for _, page := range pages {
+			key := strings.ToLower(strings.ReplaceAll(page, "_", " "))
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			chunks, err := e.Store.TopChunksByTitle(ctx, page, perPage)
+			if err != nil {
+				warnings = append(warnings, "related page "+page+" failed: "+err.Error())
+				continue
+			}
+			out = append(out, chunks...)
+		}
+	}
+	return out, warnings
 }
 
 func buildGuidance(chunks []kb.Chunk, matched kb.Chunk, maxChars int) kb.Guidance {
@@ -339,6 +376,7 @@ func truncateRunes(text string, max int) string {
 type queryIntent struct {
 	definition  bool
 	acquisition bool
+	subject     string
 }
 
 func detectQueryIntent(query string) queryIntent {
@@ -358,6 +396,21 @@ func detectQueryIntent(query string) queryIntent {
 			strings.Contains(query, "farm") ||
 			strings.Contains(query, "obtain") ||
 			strings.Contains(query, "acquire"),
+	}
+	if intent.definition {
+		subject := query
+		for _, prefix := range []string{"what is ", "what are ", "what's ", "who is ", "who are ", "define ", "explain "} {
+			if strings.HasPrefix(subject, prefix) {
+				subject = strings.TrimSpace(subject[len(prefix):])
+				break
+			}
+		}
+		subject = strings.Trim(subject, "?.! ")
+		subject = strings.TrimPrefix(subject, "a ")
+		subject = strings.TrimPrefix(subject, "an ")
+		subject = strings.TrimPrefix(subject, "the ")
+		subject = strings.TrimSuffix(subject, " used for")
+		intent.subject = strings.TrimSpace(subject)
 	}
 	return intent
 }

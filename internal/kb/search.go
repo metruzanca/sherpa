@@ -22,6 +22,7 @@ type SearchOptions struct {
 	PerDocument      int
 	BoostOverview    bool
 	BoostAcquisition bool
+	ExactTitle       string
 }
 
 // Search runs FTS5 and vector search, merges them with reciprocal rank fusion,
@@ -150,6 +151,9 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 			}
 			if opts.BoostAcquisition && isAcquisitionHeading(chunk.Heading) {
 				chunk.Score += 0.010
+			}
+			if opts.ExactTitle != "" && sameTitle(chunk.Title, opts.ExactTitle) {
+				chunk.Score += 0.030
 			}
 		}
 		chunks = append(chunks, chunk)
@@ -286,4 +290,15 @@ func isAcquisitionHeading(heading string) bool {
 		}
 	}
 	return false
+}
+
+func sameTitle(title, want string) bool {
+	return normalizeTitle(title) == normalizeTitle(want)
+}
+
+func normalizeTitle(title string) string {
+	title = strings.ToLower(strings.TrimSpace(title))
+	title = strings.ReplaceAll(title, "_", " ")
+	title = strings.TrimPrefix(title, "the ")
+	return strings.Join(strings.Fields(title), " ")
 }

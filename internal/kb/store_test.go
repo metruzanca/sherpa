@@ -149,6 +149,49 @@ func TestSearchRoleFilter(t *testing.T) {
 	}
 }
 
+func TestDocumentRelatedPagesAndTopChunksByTitle(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "related.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+
+	if err := store.UpsertSource(ctx, SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	doc := Document{
+		SourceID: "wiki", ExternalID: "heavy-caliber", Title: "Heavy Caliber",
+		ContentHash: "hc", FactType: "items", Role: "facts",
+		RelatedPages: []string{"Serration", "Damage"},
+	}
+	if _, err := store.UpsertDocument(ctx, doc, []ChunkInput{
+		{Heading: "Heavy Caliber > Overview", Text: "Heavy Caliber adds base damage to primaries."},
+		{Heading: "Heavy Caliber > Stats", Text: "Rank stats and capacity."},
+	}, [][]float32{{1, 0, 0}, {0, 1, 0}}); err != nil {
+		t.Fatal(err)
+	}
+
+	pages, err := store.DocumentRelatedPages(ctx, DocumentID("wiki", "heavy-caliber"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 2 || pages[0] != "Serration" || pages[1] != "Damage" {
+		t.Fatalf("unexpected related pages: %#v", pages)
+	}
+
+	chunks, err := store.TopChunksByTitle(ctx, "Heavy_Caliber", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chunks) != 1 {
+		t.Fatalf("expected one chunk, got %d", len(chunks))
+	}
+	if chunks[0].Heading != "Heavy Caliber > Overview" {
+		t.Fatalf("unexpected chunk %#v", chunks[0])
+	}
+}
+
 func TestDocumentChunks(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "chunks.db"), 3, nil)
 	if err != nil {

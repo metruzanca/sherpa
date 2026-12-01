@@ -23,3 +23,22 @@ func TestHeadingBoosts(t *testing.T) {
 		t.Fatal("notes should not be an acquisition heading")
 	}
 }
+
+func TestNormalizeTitle(t *testing.T) {
+	cases := map[string]string{
+		"The Steel Path": "steel path",
+		"Heavy_Caliber":  "heavy caliber",
+		"  Star Chart ":  "star chart",
+	}
+	for input, want := range cases {
+		if got := normalizeTitle(input); got != want {
+			t.Errorf("normalizeTitle(%q) = %q, want %q", input, got, want)
+		}
+	}
+	if !sameTitle("The Steel Path", "steel path") {
+		t.Fatal("expected titles to match")
+	}
+	if sameTitle("Incarnon", "Bo Incarnon Genesis") {
+		t.Fatal("unexpected title match")
+	}
+}

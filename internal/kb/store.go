@@ -541,6 +541,65 @@ func (s *Store) DocumentChunks(ctx context.Context, documentID string) ([]Chunk,
 	return chunks, nil
 }
 
+// DocumentRelatedPages returns the curated guide's explicit fact anchors.
+func (s *Store) DocumentRelatedPages(ctx context.Context, documentID string) ([]string, error) {
+	var raw string
+	err := s.db.QueryRowContext(ctx, `SELECT related_pages FROM documents WHERE id = ?`, documentID).Scan(&raw)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cannot read related pages: %w", err)
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "null" {
+		return nil, nil
+	}
+	var pages []string
+	if err := json.Unmarshal([]byte(raw), &pages); err != nil {
+		return nil, fmt.Errorf("cannot decode related pages: %w", err)
+	}
+	return pages, nil
+}
+
+// TopChunksByTitle returns the first active fact chunks for a document title.
+// It is used by curated guides to anchor the pages they depend on.
+func (s *Store) TopChunksByTitle(ctx context.Context, title string, limit int) ([]Chunk, error) {
+	if limit <= 0 {
+		limit = 1
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT c.id, c.document_id, c.ordinal, c.heading, c.text,
+			d.title, d.url, d.source_id, d.fact_type, d.patch, d.revision, d.published_at,
+			d.role, d.audience, d.priority
+		FROM chunks c
+		JOIN documents d ON d.id = c.document_id
+		WHERE d.status = 'active' AND d.role = 'facts'
+			AND lower(replace(d.title, '_', ' ')) = lower(replace(?, '_', ' '))
+		ORDER BY c.ordinal
+		LIMIT ?
+	`, title, limit)
+	if err != nil {
+		return nil, fmt.Errorf("cannot load related document chunks: %w", err)
+	}
+	defer rows.Close()
+
+	var chunks []Chunk
+	for rows.Next() {
+		var chunk Chunk
+		if err := rows.Scan(&chunk.ID, &chunk.DocumentID, &chunk.Ordinal, &chunk.Heading, &chunk.Text,
+			&chunk.Title, &chunk.URL, &chunk.SourceID, &chunk.FactType, &chunk.Patch, &chunk.Revision,
+			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &chunk.Priority); err != nil {
+			return nil, fmt.Errorf("cannot scan related document chunk: %w", err)
+		}
+		chunks = append(chunks, chunk)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read related document chunks: %w", err)
+	}
+	return chunks, nil
+}
+
 // Backup writes a consistent copy of the database.
 func (s *Store) Backup(ctx context.Context, path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
