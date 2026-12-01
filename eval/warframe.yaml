@@ -120,7 +120,7 @@ questions:
     question: Who is Captain Vor?
     fact_type: mechanics
     expect_sources: [Captain Vor]
-    expect_terms: [grineer]
+    expect_terms: [boss]
     max_chars: 500
 
   - id: steel-path
