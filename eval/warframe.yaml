@@ -159,7 +159,7 @@ questions:
     expect_terms: [lich]
 
   - id: update-36
-    question: What changed in Update 36: Jade Shadows?
+    question: "What changed in Update 36: Jade Shadows?"
     fact_type: mechanics
-    expect_sources: [Update 36: Jade Shadows]
+    expect_sources: ["Update 36: Jade Shadows"]
     expect_terms: [jade]
