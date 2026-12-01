@@ -73,3 +73,27 @@ questions:
     fact_type: items
     expect_sources: [Mod]
     expect_terms: [mod]
+
+  - id: arcane-energize
+    question: What does Arcane Energize do?
+    fact_type: items
+    expect_sources: [Arcane Energize]
+    expect_terms: [energy]
+
+  - id: smeeta-kavat
+    question: What is a Smeeta Kavat?
+    fact_type: items
+    expect_sources: [Smeeta Kavat]
+    expect_terms: [kavat]
+
+  - id: the-war-within
+    question: What is The War Within?
+    fact_type: mechanics
+    expect_sources: [The War Within]
+    expect_terms: [quest]
+
+  - id: captain-vor
+    question: Who is Captain Vor?
+    fact_type: mechanics
+    expect_sources: [Captain Vor]
+    expect_terms: [grineer]
