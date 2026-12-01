@@ -143,7 +143,7 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	}
 	limit := q.Limit
 	if limit <= 0 {
-		limit = 10
+		limit = 25
 	}
 	if limit > 25 {
 		limit = 25

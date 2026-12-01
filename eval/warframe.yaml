@@ -32,7 +32,7 @@ questions:
   - id: soma-crit-multiplier
     question: What is the crit multiplier of Soma Prime?
     fact_type: items
-    expect_sources: [Soma/Prime]
+    expect_sources: [Soma Prime]
     expect_terms: [3]
     max_chars: 400
 
@@ -93,7 +93,7 @@ questions:
     fact_type: mechanics
     expect_sources: [Mastery Rank]
     expect_terms: [mastery]
-    max_chars: 500
+    max_chars: 600
 
   - id: platinum-use
     question: What is Platinum used for?

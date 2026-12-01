@@ -325,7 +325,7 @@ func itemTool() llm.Tool {
 					},
 					"limit": {
 						"type": "integer",
-						"description": "Maximum results, default 20, capped at 100."
+						"description": "Maximum results, default 25, capped at 25."
 					}
 				}
 			}`),
