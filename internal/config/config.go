@@ -49,7 +49,7 @@ func setDefaults() {
 	viper.SetDefault("PRICE_ENABLED", true)
 	viper.SetDefault("PRICE_CACHE_SECONDS", 60)
 	viper.SetDefault("PRICE_PROXY_URL", "")
-	viper.SetDefault("PRICE_JINA_FALLBACK", false)
+	viper.SetDefault("PRICE_FORCE_IPV6", false)
 
 	viper.SetDefault("INGEST_LIMIT", 0)
 	viper.SetDefault("INGEST_MAX_CHARS", 2200)

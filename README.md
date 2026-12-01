@@ -15,7 +15,7 @@ Warframe is bad at teaching modding. New players stack additive damage mods, use
 - Answers follow guidance on approach and facts on details. If the two conflict, facts win and the bot says the guide may be outdated.
 - If the corpus does not cover a game fact, Sherpa says it does not have a sourced answer. It does not guess from model memory.
 - Citations are natural inline Markdown links, validated against retrieved facts.
-- Prices are live warframe.market lookups through a `get_price` tool. The bot does not store or guess prices.
+- Prices are live warframe.market lookups through a `get_price` tool. The bot does not store or guess prices. Prices come from online and in-game buy orders only; sell orders are ignored.
 
 ## Writing a guide
 

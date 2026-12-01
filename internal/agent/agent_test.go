@@ -89,13 +89,17 @@ func TestPromptRefusesUngroundedAnswers(t *testing.T) {
 type fakePriceClient struct{}
 
 func (fakePriceClient) Price(_ context.Context, item, platform string) (price.Result, error) {
-	value := 50
+	highest := 50
+	average := 49.5
 	return price.Result{
 		Item:       item,
 		Slug:       "mirage_prime_set",
 		URL:        "https://warframe.market/items/mirage_prime_set",
 		Platform:   platform,
-		LowestSell: &value,
+		HighestBuy: &highest,
+		AverageBuy: &average,
+		BuyPrices:  []int{50, 49},
+		BuyCount:   2,
 		FetchedAt:  "now",
 	}, nil
 }
@@ -108,7 +112,7 @@ func TestRunPriceTool(t *testing.T) {
 			Arguments: `{"item":"Mirage Prime","platform":"pc"}`,
 		},
 	})
-	if !strings.Contains(content, `"lowest_sell":50`) {
+	if !strings.Contains(content, `"highest_buy":50`) {
 		t.Fatalf("unexpected tool result %q", content)
 	}
 	if url != "https://warframe.market/items/mirage_prime_set" {

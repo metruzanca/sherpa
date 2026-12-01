@@ -14,6 +14,7 @@ func Railway(ctx railway.Context) railway.Project {
 		"build":                   map[string]any{"buildEnvironment": "V3", "builder": "DOCKERFILE", "dockerfilePath": "Dockerfile"},
 		"healthcheck":             "/healthz",
 		"healthcheckTimeout":      30,
+		"ipv6EgressEnabled":       true,
 		"restartPolicyType":       "ON_FAILURE",
 		"restartPolicyMaxRetries": 5,
 		"replicas":                map[string]any{"us-east4-eqdc4a": 1},

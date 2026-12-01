@@ -35,7 +35,7 @@ go run ./cmd/sherpa eval
 - Sources have a role. Facts are current details. Guidance is how the clan teaches. Never let guidance override current facts on numbers, drop locations, or patch changes.
 - A matched guide drives structure, emphasis, and recommendation. Facts fill in current details.
 - Game facts must come from retrieved chunks or a live tool. If the corpus does not cover a game fact, refuse. Do not use model knowledge.
-- Live prices come only from the `get_price` tool. Never guess, cache in the prompt, or use model memory for a price.
+- Live prices come only from the `get_price` tool. Never guess, cache in the prompt, or use model memory for a price. Price from buy orders only; sell orders are ignored.
 - Validate every emitted link against retrieved fact URLs, or public guide URLs.
 - Chat triggers only on mentions and replies to the bot.
 - Use `github.com/charmbracelet/log`. Never log message text, prompts, or API keys.

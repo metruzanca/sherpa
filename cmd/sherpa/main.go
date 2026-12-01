@@ -408,7 +408,7 @@ func newAgent(profile *config.Profile) *agent.Agent {
 		)
 		if market, ok := ai.Prices.(*price.WarframeMarket); ok {
 			market.ProxyURL = config.String("PRICE_PROXY_URL")
-			market.JinaFallback = config.Bool("PRICE_JINA_FALLBACK")
+			market.ForceIPv6 = config.Bool("PRICE_FORCE_IPV6")
 		}
 	}
 	return ai

@@ -195,7 +195,7 @@ func priceTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "get_price",
-			Description: "Get the current live warframe.market price for a tradeable item. Returns the lowest online sell and highest online buy in platinum, plus item candidates when the name is ambiguous. Use this for price and trade-value questions instead of guessing.",
+			Description: "Get the current live warframe.market buy-side price for a tradeable item. Returns the highest online or in-game buy order and the average of the top 5 buy orders. Use this for price and trade-value questions instead of guessing. Sell orders are deliberately ignored.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -261,6 +261,9 @@ func (a *Agent) systemPrompt(req Request) string {
 		priceRules = `
 Price rules:
 - For price, trade value, or platinum questions, call get_price. Do not guess a price.
+- Price from buy orders only. Ignore sell orders; they are cheap ducat parts and quick sales, not a value signal.
+- Only online and in-game buyers are reachable. Never quote an offline order.
+- The top-5 average is the typical value. The highest buy is the best price a seller can accept now.
 - Default to PC with crossplay. Use another platform only when the user names it.
 - If get_price returns candidates, ask which item they mean instead of choosing one.
 - Name warframe.market. Link its item page only when the user asks where the price came from.
