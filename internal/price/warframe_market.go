@@ -343,6 +343,9 @@ func (c *WarframeMarket) resultFromTop(response topOrdersResponse, name, slug, p
 }
 
 func (c *WarframeMarket) jinaTop(ctx context.Context, slug string) (topOrdersResponse, error) {
+	if err := c.wait(ctx); err != nil {
+		return topOrdersResponse{}, err
+	}
 	target := c.BaseURL + "/v2/orders/item/" + url.PathEscape(slug) + "/top"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.JinaURL+target, nil)
 	if err != nil {
