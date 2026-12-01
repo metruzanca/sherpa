@@ -6,5 +6,6 @@ data
 *.db-wal
 sherpa
 eval/results*.json
+worker
 
 .railway

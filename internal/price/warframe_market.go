@@ -17,6 +17,7 @@ import (
 const (
 	defaultBaseURL = "https://api.warframe.market"
 	defaultSiteURL = "https://warframe.market"
+	defaultJinaURL = "https://r.jina.ai/"
 	defaultUA      = "SherpaBot/0.1 (Discord game guide)"
 )
 
@@ -50,21 +51,44 @@ type cachedPrice struct {
 	At     time.Time
 }
 
+type marketOrder struct {
+	Platinum int  `json:"platinum"`
+	Visible  bool `json:"visible"`
+	User     struct {
+		Status string `json:"status"`
+	} `json:"user"`
+}
+
+type topOrdersResponse struct {
+	Data struct {
+		Sell []marketOrder `json:"sell"`
+		Buy  []marketOrder `json:"buy"`
+	} `json:"data"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
 // WarframeMarket calls the public warframe.market API.
 type WarframeMarket struct {
-	BaseURL    string
-	SiteURL    string
-	UserAgent  string
-	HTTP       *http.Client
-	CacheTTL   time.Duration
-	ItemsTTL   time.Duration
-	MinSpacing time.Duration
+	BaseURL      string
+	SiteURL      string
+	UserAgent    string
+	ProxyURL     string
+	JinaURL      string
+	JinaFallback bool
+	HTTP         *http.Client
+	CacheTTL     time.Duration
+	ItemsTTL     time.Duration
+	MinSpacing   time.Duration
 
-	itemsMu     sync.Mutex
-	items       map[string]item
-	itemsAt     time.Time
-	cacheMu     sync.Mutex
-	prices      map[string]cachedPrice
+	itemsMu sync.Mutex
+	items   map[string]item
+	itemsAt time.Time
+
+	cacheMu sync.Mutex
+	prices  map[string]cachedPrice
+
 	requestMu   sync.Mutex
 	lastRequest time.Time
 }
@@ -87,6 +111,7 @@ func NewWarframeMarket(baseURL, siteURL, userAgent string, cacheTTL time.Duratio
 		BaseURL:    strings.TrimRight(baseURL, "/"),
 		SiteURL:    strings.TrimRight(siteURL, "/"),
 		UserAgent:  userAgent,
+		JinaURL:    defaultJinaURL,
 		HTTP:       &http.Client{Timeout: 15 * time.Second},
 		CacheTTL:   cacheTTL,
 		ItemsTTL:   24 * time.Hour,
@@ -103,6 +128,21 @@ func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string) (
 		return Result{}, err
 	}
 
+	result, directErr := c.directPrice(ctx, itemName, platform)
+	if directErr == nil {
+		return result, nil
+	}
+	if c.JinaFallback && platform == "pc" {
+		fallback, fallbackErr := c.jinaPrice(ctx, itemName, platform)
+		if fallbackErr == nil {
+			return fallback, nil
+		}
+		return Result{}, fmt.Errorf("direct lookup failed: %v; fallback failed: %w", directErr, fallbackErr)
+	}
+	return Result{}, directErr
+}
+
+func (c *WarframeMarket) directPrice(ctx context.Context, itemName, platform string) (Result, error) {
 	found, candidates, err := c.resolveItem(ctx, itemName)
 	if err != nil {
 		return Result{}, err
@@ -133,6 +173,34 @@ func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string) (
 	c.prices[key] = cachedPrice{Result: result, At: time.Now()}
 	c.cacheMu.Unlock()
 	return result, nil
+}
+
+func (c *WarframeMarket) jinaPrice(ctx context.Context, itemName, platform string) (Result, error) {
+	var lastErr error
+	for _, slug := range marketSlugCandidates(itemName) {
+		key := "jina:" + platform + ":" + slug
+		c.cacheMu.Lock()
+		cached, ok := c.prices[key]
+		c.cacheMu.Unlock()
+		if ok && time.Since(cached.At) < c.CacheTTL {
+			return cached.Result, nil
+		}
+
+		response, err := c.jinaTop(ctx, slug)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		result := c.resultFromTop(response, displayName(slug), slug, platform)
+		c.cacheMu.Lock()
+		c.prices[key] = cachedPrice{Result: result, At: time.Now()}
+		c.cacheMu.Unlock()
+		return result, nil
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no tradeable item matches %q", itemName)
+	}
+	return Result{}, lastErr
 }
 
 func (c *WarframeMarket) resolveItem(ctx context.Context, name string) (item, []string, error) {
@@ -201,8 +269,6 @@ func (c *WarframeMarket) loadItems(ctx context.Context) (map[string]item, error)
 		} `json:"error"`
 	}
 	if err := c.getJSON(ctx, "/v2/items", &response); err != nil {
-		// The destination is replaced by getJSON only after decoding, so this
-		// branch keeps the existing cache intact.
 		return nil, err
 	}
 	if response.Error != nil {
@@ -226,25 +292,9 @@ func (c *WarframeMarket) loadItems(ctx context.Context) (map[string]item, error)
 	return items, nil
 }
 
-type marketOrder struct {
-	Platinum int  `json:"platinum"`
-	Visible  bool `json:"visible"`
-	User     struct {
-		Status string `json:"status"`
-	} `json:"user"`
-}
-
 func (c *WarframeMarket) fetchTop(ctx context.Context, found item, platform string) (Result, error) {
 	endpoint := "/v2/orders/item/" + url.PathEscape(found.Slug) + "/top"
-	var response struct {
-		Data struct {
-			Sell []marketOrder `json:"sell"`
-			Buy  []marketOrder `json:"buy"`
-		} `json:"data"`
-		Error *struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
+	var response topOrdersResponse
 	if err := c.getJSON(ctx, endpoint, &response, map[string]string{
 		"Platform":  platform,
 		"Crossplay": "true",
@@ -255,7 +305,10 @@ func (c *WarframeMarket) fetchTop(ctx context.Context, found item, platform stri
 	if response.Error != nil {
 		return Result{}, fmt.Errorf("warframe.market orders: %s", response.Error.Message)
 	}
+	return c.resultFromTop(response, found.Name, found.Slug, platform), nil
+}
 
+func (c *WarframeMarket) resultFromTop(response topOrdersResponse, name, slug, platform string) Result {
 	var sells, buys []int
 	for _, order := range response.Data.Sell {
 		if order.Visible && online(order.User.Status) {
@@ -269,9 +322,9 @@ func (c *WarframeMarket) fetchTop(ctx context.Context, found item, platform stri
 	}
 
 	result := Result{
-		Item:      found.Name,
-		Slug:      found.Slug,
-		URL:       c.SiteURL + "/items/" + found.Slug,
+		Item:      name,
+		Slug:      slug,
+		URL:       c.SiteURL + "/items/" + slug,
 		Platform:  platform,
 		Crossplay: true,
 		SellCount: len(sells),
@@ -286,7 +339,48 @@ func (c *WarframeMarket) fetchTop(ctx context.Context, found item, platform stri
 		value := maxInt(buys)
 		result.HighestBuy = &value
 	}
-	return result, nil
+	return result
+}
+
+func (c *WarframeMarket) jinaTop(ctx context.Context, slug string) (topOrdersResponse, error) {
+	target := c.BaseURL + "/v2/orders/item/" + url.PathEscape(slug) + "/top"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.JinaURL+target, nil)
+	if err != nil {
+		return topOrdersResponse{}, fmt.Errorf("cannot create fallback request: %w", err)
+	}
+	req.Header.Set("User-Agent", c.UserAgent)
+	req.Header.Set("Accept", "text/plain")
+
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return topOrdersResponse{}, fmt.Errorf("fallback request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if err != nil {
+		return topOrdersResponse{}, fmt.Errorf("cannot read fallback response: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return topOrdersResponse{}, fmt.Errorf("fallback returned status %d", resp.StatusCode)
+	}
+	const marker = "Markdown Content:"
+	index := strings.Index(string(data), marker)
+	if index < 0 {
+		return topOrdersResponse{}, fmt.Errorf("fallback response has no content")
+	}
+	payload := strings.TrimSpace(string(data)[index+len(marker):])
+	payload = strings.TrimPrefix(payload, "```json")
+	payload = strings.TrimPrefix(payload, "```")
+	payload = strings.TrimSuffix(payload, "```")
+	payload = strings.TrimSpace(payload)
+	var response topOrdersResponse
+	if err := json.Unmarshal([]byte(payload), &response); err != nil {
+		return topOrdersResponse{}, fmt.Errorf("cannot decode fallback response: %w", err)
+	}
+	if response.Error != nil {
+		return topOrdersResponse{}, fmt.Errorf("fallback market error: %s", response.Error.Message)
+	}
+	return response, nil
 }
 
 func (c *WarframeMarket) getJSON(ctx context.Context, path string, destination any, headers ...map[string]string) error {
@@ -315,7 +409,11 @@ func (c *WarframeMarket) doJSON(ctx context.Context, path string, destination an
 	if err := c.wait(ctx); err != nil {
 		return false, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+path, nil)
+	requestURL := c.BaseURL + path
+	if c.ProxyURL != "" {
+		requestURL = c.ProxyURL + "?url=" + url.QueryEscape(requestURL)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {
 		return false, fmt.Errorf("cannot create market request: %w", err)
 	}
@@ -332,7 +430,7 @@ func (c *WarframeMarket) doJSON(ctx context.Context, path string, destination an
 		return true, fmt.Errorf("market request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return true, fmt.Errorf("cannot read market response: %w", err)
 	}
@@ -393,6 +491,52 @@ func normalizeName(name string) string {
 	name = strings.ToLower(name)
 	name = nameReplacer.Replace(name)
 	return strings.Join(strings.Fields(name), " ")
+}
+
+func slugify(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	name = strings.ReplaceAll(name, "&", " and ")
+	name = nameReplacer.Replace(name)
+	return strings.Trim(strings.Join(strings.Fields(name), "_"), "_")
+}
+
+func marketSlugCandidates(name string) []string {
+	base := slugify(name)
+	if base == "" {
+		return nil
+	}
+	if strings.HasSuffix(base, "_set") {
+		return []string{base}
+	}
+	components := []string{
+		"_blueprint", "_chassis", "_systems", "_neuroptics",
+		"_barrel", "_receiver", "_stock", "_handle", "_blade", "_gauntlet",
+		"_link", "_disc", "_ornament", "_hilt", "_grip", "_string",
+		"_upper_limb", "_lower_limb", "_carapace", "_cerebrum", "_harness", "_wings",
+	}
+	for _, suffix := range components {
+		if strings.HasSuffix(base, suffix) {
+			return []string{base}
+		}
+	}
+	return []string{base + "_set", base}
+}
+
+func displayName(slug string) string {
+	setName := strings.HasSuffix(slug, "_set")
+	base := strings.TrimSuffix(slug, "_set")
+	parts := strings.Split(base, "_")
+	for i, part := range parts {
+		if part == "" || part == "and" {
+			continue
+		}
+		parts[i] = strings.ToUpper(part[:1]) + part[1:]
+	}
+	name := strings.Join(parts, " ")
+	if setName {
+		name += " Set"
+	}
+	return name
 }
 
 func online(status string) bool {

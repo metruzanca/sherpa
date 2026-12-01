@@ -406,6 +406,10 @@ func newAgent(profile *config.Profile) *agent.Agent {
 			userAgent,
 			time.Duration(config.Int("PRICE_CACHE_SECONDS"))*time.Second,
 		)
+		if market, ok := ai.Prices.(*price.WarframeMarket); ok {
+			market.ProxyURL = config.String("PRICE_PROXY_URL")
+			market.JinaFallback = config.Bool("PRICE_JINA_FALLBACK")
+		}
 	}
 	return ai
 }

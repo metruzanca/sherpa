@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -146,5 +148,61 @@ func TestPriceCachesOrders(t *testing.T) {
 	defer mu.Unlock()
 	if orderRequests != 1 {
 		t.Fatalf("expected one order request, got %d", orderRequests)
+	}
+}
+
+func TestMarketSlugCandidates(t *testing.T) {
+	cases := map[string][]string{
+		"Mirage Prime":           {"mirage_prime_set", "mirage_prime"},
+		"Mirage Prime Blueprint": {"mirage_prime_blueprint"},
+		"Cobra & Crane Prime":    {"cobra_and_crane_prime_set", "cobra_and_crane_prime"},
+		"Arcane Energize":        {"arcane_energize_set", "arcane_energize"},
+	}
+	for input, want := range cases {
+		got := marketSlugCandidates(input)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("marketSlugCandidates(%q) = %#v, want %#v", input, got, want)
+		}
+	}
+}
+
+func TestPriceJinaFallback(t *testing.T) {
+	blocked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "blocked", http.StatusForbidden)
+	}))
+	defer blocked.Close()
+
+	jina := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, "mirage_prime_set") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, `Title: 
+
+URL Source: https://api.warframe.market/v2/orders/item/mirage_prime_set/top
+
+Markdown Content:
+{"data":{"sell":[{"platinum":50,"visible":true,"user":{"status":"online"}}],"buy":[{"platinum":46,"visible":true,"user":{"status":"online"}}]}}`)
+	}))
+	defer jina.Close()
+
+	client := NewWarframeMarket(blocked.URL, "https://warframe.market", "test", time.Minute)
+	client.JinaURL = jina.URL + "/"
+	client.JinaFallback = true
+	client.MinSpacing = 0
+
+	result, err := client.Price(context.Background(), "Mirage Prime", "pc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Item != "Mirage Prime Set" || result.LowestSell == nil || *result.LowestSell != 50 {
+		t.Fatalf("unexpected fallback result: %+v", result)
+	}
+	if result.HighestBuy == nil || *result.HighestBuy != 46 {
+		t.Fatalf("unexpected fallback buy: %+v", result.HighestBuy)
+	}
+	if result.URL != "https://warframe.market/items/mirage_prime_set" {
+		t.Fatalf("unexpected URL %q", result.URL)
 	}
 }
