@@ -71,7 +71,12 @@ func runBot() {
 	defer stopBackups()
 	startBackups(backupCtx, store)
 
-	bot, err := discord.New(token, store, newRetriever(store), newAgent(profile), profile, discord.Config{
+	ai := newAgent(profile)
+	if market, ok := ai.Prices.(*price.WarframeMarket); ok {
+		go market.Warm(context.Background())
+	}
+
+	bot, err := discord.New(token, store, newRetriever(store), ai, profile, discord.Config{
 		ContextMessages: config.Int("CHAT_CONTEXT_MESSAGES"),
 		MaxConcurrent:   config.Int("CHAT_MAX_CONCURRENT"),
 		RateLimit:       time.Duration(config.Int("CHAT_RATE_LIMIT_SECONDS")) * time.Second,
@@ -227,13 +232,14 @@ func runAsk(args []string) {
 		log.Fatal("retrieval failed", "err", err)
 	}
 	answer, err := newAgent(profile).Ask(ctx, agent.Request{
-		Prompt:   *question,
-		Author:   "cli",
-		Guidance: retrieval.Guidance,
-		Facts:    retrieval.Facts,
-		Weak:     retrieval.Weak,
-		FactType: factType,
-		Now:      time.Now(),
+		Prompt:     *question,
+		Author:     "cli",
+		Guidance:   retrieval.Guidance,
+		Facts:      retrieval.Facts,
+		Weak:       retrieval.Weak,
+		FactType:   factType,
+		AllowPrice: factType == "prices",
+		Now:        time.Now(),
 	})
 	if err != nil {
 		log.Fatal("answer failed", "err", err)

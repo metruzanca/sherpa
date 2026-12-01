@@ -162,7 +162,9 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	for _, warning := range result.Warnings {
 		log.Warn("retrieval warning", "warning", warning, "channel", m.ChannelID)
 	}
+	retrievalDone := time.Now()
 
+	agentStart := time.Now()
 	response, err := b.Agent.Ask(ctx, agent.Request{
 		Prompt:        prompt,
 		Author:        m.Author.Username,
@@ -171,17 +173,32 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		Facts:         result.Facts,
 		Weak:          result.Weak,
 		FactType:      factType,
+		AllowPrice:    factType == "prices",
 		ReplyToAuthor: replyAuthor(referenced),
 		ReplyToText:   replyText(referenced),
 		Now:           time.Now(),
 	})
+	agentDone := time.Now()
 	if err != nil {
-		log.Error("answer failed", "err", err, "user", m.Author.ID, "channel", m.ChannelID)
+		log.Error("answer failed",
+			"err", err,
+			"user", m.Author.ID,
+			"channel", m.ChannelID,
+			"retrieval", retrievalDone.Sub(start),
+			"agent", agentDone.Sub(agentStart),
+		)
 		b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
 		return
 	}
 
 	if strings.TrimSpace(response.Text) == "" {
+		log.Warn("empty answer",
+			"user", m.Author.ID,
+			"channel", m.ChannelID,
+			"retrieval", retrievalDone.Sub(start),
+			"agent", agentDone.Sub(agentStart),
+			"tool_calls", response.ToolCalls,
+		)
 		b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
 		return
 	}
@@ -195,10 +212,13 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"guidance_docs", response.GuidanceDocs,
 		"facts", response.Facts,
 		"weak", result.Weak,
+		"tool_calls", response.ToolCalls,
 		"links", response.Links,
 		"invalid_links", response.InvalidLinks,
 		"prompt_tokens", response.Usage.PromptTokens,
 		"completion_tokens", response.Usage.CompletionTokens,
+		"retrieval", retrievalDone.Sub(start),
+		"agent", agentDone.Sub(agentStart),
 		"latency", time.Since(start),
 	)
 }

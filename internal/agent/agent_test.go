@@ -104,6 +104,22 @@ func (fakePriceClient) Price(_ context.Context, item, platform string) (price.Re
 	}, nil
 }
 
+func TestPriceRulesGated(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Prices:   fakePriceClient{},
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	if strings.Contains(prompt, "Price rules:") {
+		t.Fatalf("price rules should be gated off for normal questions: %q", prompt)
+	}
+	prompt = a.systemPrompt(Request{Prompt: "test", AllowPrice: true, Now: time.Now()})
+	if !strings.Contains(prompt, "Price rules:") {
+		t.Fatalf("price rules should be present for price questions: %q", prompt)
+	}
+}
+
 func TestRunPriceTool(t *testing.T) {
 	a := &Agent{Prices: fakePriceClient{}}
 	content, url := a.runTool(context.Background(), llm.ToolCall{

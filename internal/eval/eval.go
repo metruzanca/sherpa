@@ -138,12 +138,13 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 
 		if ai != nil {
 			response, err := ai.Ask(ctx, agent.Request{
-				Prompt:   question.Question,
-				Author:   "eval",
-				Guidance: retrieved.Guidance,
-				Facts:    retrieved.Facts,
-				Weak:     retrieved.Weak,
-				FactType: factType,
+				Prompt:     question.Question,
+				Author:     "eval",
+				Guidance:   retrieved.Guidance,
+				Facts:      retrieved.Facts,
+				Weak:       retrieved.Weak,
+				FactType:   factType,
+				AllowPrice: factType == "prices",
 			})
 			if err != nil {
 				return summary, fmt.Errorf("cannot answer %q: %w", question.ID, err)

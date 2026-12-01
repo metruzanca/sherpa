@@ -162,7 +162,7 @@ func (p *Profile) DetectFactType(text string) string {
 	if strings.Contains(lower, "worth") && !strings.Contains(lower, "worth it") {
 		return "prices"
 	}
-	priceWords := []string{"price", "prices", "platinum", "how much", "sell", "buying", "trade", "trading", "market"}
+	priceWords := []string{"price", "prices", "platinum", "how much", "sell", "buy", "buying", "trade", "trading", "market", "cost", "going for", "go for", "value"}
 	for _, word := range priceWords {
 		if hasTerm(lower, word) {
 			return "prices"

@@ -163,6 +163,11 @@ func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string) (
 	return result, nil
 }
 
+// Warm loads the item catalogue in the background.
+func (c *WarframeMarket) Warm(ctx context.Context) {
+	_, _ = c.loadItems(ctx)
+}
+
 func (c *WarframeMarket) resolveItem(ctx context.Context, name string) (item, []string, error) {
 	items, err := c.loadItems(ctx)
 	if err != nil {

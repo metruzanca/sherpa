@@ -136,11 +136,6 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	factsVector := queryVector
 	if len(result.Guidance) > 0 {
 		factsQuery = expandFactsQuery(opts.Query, result.Guidance)
-		if factsQuery != opts.Query {
-			if expanded := e.embed(ctx, factsQuery, &result); len(expanded) > 0 {
-				factsVector = expanded
-			}
-		}
 	}
 
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{

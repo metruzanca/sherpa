@@ -39,6 +39,7 @@ type Request struct {
 	Facts         []kb.Chunk
 	Weak          bool
 	FactType      string
+	AllowPrice    bool
 	ReplyToAuthor string
 	ReplyToText   string
 	Now           time.Time
@@ -93,7 +94,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	messages = append(messages, llm.Message{Role: "user", Content: prompt})
 
 	var tools []llm.Tool
-	if a.Prices != nil {
+	if a.Prices != nil && req.AllowPrice {
 		tools = append(tools, priceTool())
 	}
 
@@ -257,7 +258,7 @@ func (a *Agent) systemPrompt(req Request) string {
 	now := req.Now.UTC().Format("2006-01-02")
 
 	priceRules := ""
-	if a.Prices != nil {
+	if a.Prices != nil && req.AllowPrice {
 		priceRules = `
 Price rules:
 - For price, trade value, or platinum questions, call get_price. Do not guess a price.

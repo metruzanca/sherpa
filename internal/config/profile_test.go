@@ -76,6 +76,9 @@ func TestDetectFactType(t *testing.T) {
 		"Rate my Mirage Prime build":             "builds",
 		"What does Serration do?":                "mechanics",
 		"Is Heavy Caliber worth it on this gun?": "mechanics",
+		"How much does Mirage Prime cost?":       "prices",
+		"What does Mirage Prime go for?":         "prices",
+		"What is the value of Arcane Energize?":  "prices",
 	}
 	for question, want := range cases {
 		if got := profile.DetectFactType(question); got != want {
