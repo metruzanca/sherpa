@@ -22,6 +22,9 @@ type Client struct {
 	BaseURL         string
 	UserAgent       string
 	SeedPages       []string
+	Categories      []string
+	MaxPages        int
+	ExcludePatterns []string
 	FactTypes       map[string]string
 	DefaultFactType string
 	HTTP            *http.Client
@@ -43,9 +46,129 @@ func New(baseURL, userAgent string, seedPages []string) *Client {
 // ID identifies the adapter kind.
 func (c *Client) ID() string { return "mediawiki" }
 
-// List returns the configured seed pages.
-func (c *Client) List(context.Context) ([]string, error) {
-	return c.SeedPages, nil
+// List returns seed pages plus pages discovered in configured categories.
+func (c *Client) List(ctx context.Context) ([]string, error) {
+	seen := make(map[string]bool)
+	out := make([]string, 0, len(c.SeedPages))
+	add := func(title string) {
+		title = strings.TrimSpace(title)
+		if title == "" || seen[title] || c.excluded(title) {
+			return
+		}
+		seen[title] = true
+		out = append(out, title)
+	}
+
+	for _, page := range c.SeedPages {
+		add(page)
+	}
+
+	for _, category := range c.Categories {
+		members, err := c.categoryMembers(ctx, category)
+		if err != nil {
+			return nil, err
+		}
+		for _, title := range members {
+			add(title)
+			if c.MaxPages > 0 && len(out) >= c.MaxPages {
+				return out[:c.MaxPages], nil
+			}
+		}
+	}
+
+	if c.MaxPages > 0 && len(out) > c.MaxPages {
+		out = out[:c.MaxPages]
+	}
+	return out, nil
+}
+
+func (c *Client) excluded(title string) bool {
+	lower := strings.ToLower(title)
+	for _, pattern := range c.ExcludePatterns {
+		pattern = strings.ToLower(strings.TrimSpace(pattern))
+		if pattern != "" && strings.Contains(lower, pattern) {
+			return true
+		}
+	}
+	return false
+}
+
+type categoryResponse struct {
+	Continue struct {
+		CMContinue string `json:"cmcontinue"`
+	} `json:"continue"`
+	Query struct {
+		CategoryMembers []struct {
+			Title string `json:"title"`
+		} `json:"categorymembers"`
+	} `json:"query"`
+	Error *struct {
+		Code string `json:"code"`
+		Info string `json:"info"`
+	} `json:"error"`
+}
+
+func (c *Client) categoryMembers(ctx context.Context, category string) ([]string, error) {
+	category = strings.TrimSpace(category)
+	if category == "" {
+		return nil, nil
+	}
+	if !strings.HasPrefix(category, "Category:") {
+		category = "Category:" + category
+	}
+
+	var titles []string
+	continuation := ""
+	for {
+		params := url.Values{
+			"action":        {"query"},
+			"list":          {"categorymembers"},
+			"cmtitle":       {category},
+			"cmlimit":       {"500"},
+			"cmnamespace":   {"0"},
+			"format":        {"json"},
+			"formatversion": {"2"},
+		}
+		if continuation != "" {
+			params.Set("cmcontinue", continuation)
+		}
+		endpoint := c.BaseURL + "/api.php?" + params.Encode()
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		if err != nil {
+			return nil, fmt.Errorf("cannot create category request: %w", err)
+		}
+		req.Header.Set("User-Agent", c.UserAgent)
+		req.Header.Set("Accept", "application/json")
+
+		resp, err := c.httpClient().Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("category request failed: %w", err)
+		}
+		data, readErr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+		resp.Body.Close()
+		if readErr != nil {
+			return nil, fmt.Errorf("cannot read category response: %w", readErr)
+		}
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("category %q returned status %d: %s", category, resp.StatusCode, truncate(string(data), 200))
+		}
+
+		var parsed categoryResponse
+		if err := json.Unmarshal(data, &parsed); err != nil {
+			return nil, fmt.Errorf("cannot decode category response: %w", err)
+		}
+		if parsed.Error != nil {
+			return nil, fmt.Errorf("category %q error %s: %s", category, parsed.Error.Code, parsed.Error.Info)
+		}
+		for _, member := range parsed.Query.CategoryMembers {
+			titles = append(titles, member.Title)
+		}
+		if parsed.Continue.CMContinue == "" {
+			break
+		}
+		continuation = parsed.Continue.CMContinue
+	}
+	return titles, nil
 }
 
 type parseResponse struct {

@@ -283,6 +283,9 @@ func adapterFor(src config.SourceConfig) (source.Adapter, error) {
 			return nil, fmt.Errorf("mediawiki source has no seed_pages")
 		}
 		client := mediawiki.New(src.BaseURL, src.UserAgent, src.SeedPages)
+		client.Categories = src.Categories
+		client.MaxPages = src.MaxPages
+		client.ExcludePatterns = src.ExcludePatterns
 		client.FactTypes = src.FactTypes
 		client.DefaultFactType = src.DefaultFactType
 		return client, nil

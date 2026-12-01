@@ -42,6 +42,8 @@ related_pages:
 
 `priority` breaks ties between guides. `reviewed_at` is passed to the model so it can judge whether a guide needs a patch check. `related_pages` is reserved for explicit fact anchors; the current slice uses the guide text to expand the fact query.
 
+Wiki coverage is controlled in `config/warframe.yaml` with `categories`, `max_pages`, and `exclude_patterns`. Start with `max_pages` low, run the eval, then raise it.
+
 ## Setup
 
 ```bash

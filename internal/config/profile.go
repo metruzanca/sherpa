@@ -33,6 +33,9 @@ type SourceConfig struct {
 	UserAgent       string               `yaml:"user_agent"`
 	Path            string               `yaml:"path"`
 	SeedPages       []string             `yaml:"seed_pages"`
+	Categories      []string             `yaml:"categories"`
+	MaxPages        int                  `yaml:"max_pages"`
+	ExcludePatterns []string             `yaml:"exclude_patterns"`
 	FactTypes       map[string]string    `yaml:"fact_types"`
 	DefaultFactType string               `yaml:"default_fact_type"`
 	Live            bool                 `yaml:"live"`
