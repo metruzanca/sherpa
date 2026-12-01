@@ -12,14 +12,14 @@ questions:
     fact_type: items
     expect_sources: [Heavy Caliber]
     expect_terms: [accuracy]
-    max_chars: 450
+    max_chars: 400
 
   - id: mirage-prime-drop
     question: Where do you get Mirage Prime?
     fact_type: items
     expect_sources: [Mirage/Prime]
     expect_terms: [relic]
-    max_chars: 450
+    max_chars: 400
 
   - id: additive-base-damage
     question: Why is Serration plus Heavy Caliber usually a bad idea?
@@ -50,144 +50,144 @@ questions:
     fact_type: items
     expect_sources: [Forma]
     expect_terms: [polarity]
-    max_chars: 450
+    max_chars: 400
 
   - id: mastery-rank
     question: How do you increase Mastery Rank?
     fact_type: mechanics
     expect_sources: [Mastery Rank]
     expect_terms: [mastery]
-    max_chars: 450
+    max_chars: 400
 
   - id: platinum-use
     question: What is Platinum used for?
     fact_type: items
     expect_sources: [Platinum]
     expect_terms: [currency, trade]
-    max_chars: 450
+    max_chars: 400
 
   - id: trading
     question: How does trading work?
     fact_type: mechanics
     expect_sources: [Trading]
     expect_terms: [trade, platinum]
-    max_chars: 450
+    max_chars: 400
 
   - id: warframes
     question: What is a Warframe?
     fact_type: mechanics
     expect_sources: [Warframes]
     expect_terms: [warframe]
-    max_chars: 450
+    max_chars: 400
 
   - id: mods
     question: What are mods?
     fact_type: items
     expect_sources: [Mod]
     expect_terms: [mod]
-    max_chars: 450
+    max_chars: 400
 
   - id: arcane-energize
     question: What does Arcane Energize do?
     fact_type: items
     expect_sources: [Arcane Energize]
     expect_terms: [energy]
-    max_chars: 450
+    max_chars: 400
 
   - id: smeeta-kavat
     question: What is a Smeeta Kavat?
     fact_type: items
     expect_sources: [Smeeta Kavat]
     expect_terms: [kavat]
-    max_chars: 450
+    max_chars: 400
 
   - id: the-war-within
     question: What is The War Within?
     fact_type: mechanics
     expect_sources: [The War Within]
     expect_terms: [quest]
-    max_chars: 450
+    max_chars: 400
 
   - id: captain-vor
     question: Who is Captain Vor?
     fact_type: mechanics
     expect_sources: [Captain Vor]
     expect_terms: [grineer]
-    max_chars: 450
+    max_chars: 400
 
   - id: steel-path
     question: What is The Steel Path?
     fact_type: mechanics
     expect_sources: [The Steel Path]
     expect_terms: [steel]
-    max_chars: 450
+    max_chars: 400
 
   - id: star-chart
     question: What is the Star Chart?
     fact_type: mechanics
     expect_sources: [Star Chart]
     expect_terms: [planet]
-    max_chars: 450
+    max_chars: 400
 
   - id: junction
     question: What is a Junction?
     fact_type: mechanics
     expect_sources: [Junction]
     expect_terms: [junction]
-    max_chars: 450
+    max_chars: 400
 
   - id: arbitrations
     question: What are Arbitrations?
     fact_type: mechanics
     expect_sources: [Arbitrations]
     expect_terms: [arbitration]
-    max_chars: 450
+    max_chars: 400
 
   - id: archon-hunt
     question: What is an Archon Hunt?
     fact_type: mechanics
     expect_sources: [Archon Hunt]
     expect_terms: [archon]
-    max_chars: 450
+    max_chars: 400
 
   - id: focus
     question: What is Focus?
     fact_type: mechanics
     expect_sources: [Focus]
     expect_terms: [operator]
-    max_chars: 450
+    max_chars: 400
 
   - id: riven-mods
     question: What are Riven mods?
     fact_type: items
     expect_sources: [Riven Mods]
     expect_terms: [riven]
-    max_chars: 450
+    max_chars: 400
 
   - id: incarnon
     question: What is Incarnon?
     fact_type: mechanics
     expect_sources: [Incarnon]
     expect_terms: [incarnon]
-    max_chars: 450
+    max_chars: 400
 
   - id: helminth
     question: What is the Helminth?
     fact_type: mechanics
     expect_sources: [Helminth]
     expect_terms: [helminth]
-    max_chars: 450
+    max_chars: 400
 
   - id: kuva-lich
     question: What is a Kuva Lich?
     fact_type: mechanics
     expect_sources: [Kuva Lich]
     expect_terms: [lich]
-    max_chars: 450
+    max_chars: 400
 
   - id: update-36
     question: "What changed in Update 36: Jade Shadows?"
     fact_type: mechanics
     expect_sources: ["Update 36: Jade Shadows"]
     expect_terms: [jade]
-    max_chars: 450
+    max_chars: 400
