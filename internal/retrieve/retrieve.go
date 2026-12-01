@@ -341,6 +341,7 @@ func detectQueryIntent(query string) queryIntent {
 		definition: strings.HasPrefix(query, "what is") ||
 			strings.HasPrefix(query, "what are") ||
 			strings.HasPrefix(query, "what's") ||
+			strings.HasPrefix(query, "whats ") ||
 			strings.HasPrefix(query, "what does") ||
 			strings.HasPrefix(query, "what do") ||
 			strings.HasPrefix(query, "how does") ||
@@ -358,7 +359,7 @@ func detectQueryIntent(query string) queryIntent {
 	}
 	if intent.definition {
 		subject := query
-		for _, prefix := range []string{"what is ", "what are ", "what's ", "what does ", "what do ", "how does ", "who is ", "who are ", "define ", "explain "} {
+		for _, prefix := range []string{"what is ", "what are ", "what's ", "whats ", "what does ", "what do ", "how does ", "who is ", "who are ", "define ", "explain "} {
 			if strings.HasPrefix(subject, prefix) {
 				subject = strings.TrimSpace(subject[len(prefix):])
 				break

@@ -14,6 +14,14 @@ questions:
     expect_terms: [accuracy]
     max_chars: 400
 
+  - id: critical-deceleration
+    question: What is Critical Deceleration?
+    fact_type: items
+    expect_sources: [Critical Deceleration]
+    expect_terms: [critical chance, fire rate]
+    max_chars: 400
+    forbid_terms: [tigris]
+
   - id: mirage-prime-drop
     question: Where do you get Mirage Prime?
     fact_type: items

@@ -16,6 +16,7 @@ sources:
       - Serration
       - Amalgam_Serration
       - Heavy_Caliber
+      - Critical_Deceleration
       - Damage
       - Mod
       - Warframes
@@ -71,6 +72,8 @@ sources:
       - Warframes
       - Prime Weapons
       - Primed Mods
+      - Corrupted Mods
+      - Shotgun Mods
       - Quest
       - Companion
       - Boss
@@ -95,6 +98,7 @@ sources:
       Serration: items
       Amalgam_Serration: items
       Heavy_Caliber: items
+      Critical_Deceleration: items
       Damage: mechanics
       Mod: items
       Warframes: mechanics
