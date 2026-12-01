@@ -11,10 +11,12 @@ func Railway(ctx railway.Context) railway.Project {
 	ctx = railway.NewContext(ctx)
 	data := railway.Volume("sherpa-volume", map[string]any{"sizeMB": 5000, "region": "us-east4-eqdc4a"})
 	sherpa := railway.ServiceNamed("sherpa", railway.ServiceConfig{
-		"build":                   map[string]any{"buildEnvironment": "V3", "builder": "DOCKERFILE", "dockerfilePath": "Dockerfile"},
-		"healthcheck":             "/healthz",
-		"healthcheckTimeout":      30,
-		"ipv6EgressEnabled":       true,
+		"build":              map[string]any{"buildEnvironment": "V3", "builder": "DOCKERFILE", "dockerfilePath": "Dockerfile"},
+		"healthcheck":        "/healthz",
+		"healthcheckTimeout": 30,
+		"deploy": map[string]any{
+			"ipv6EgressEnabled": true,
+		},
 		"restartPolicyType":       "ON_FAILURE",
 		"restartPolicyMaxRetries": 5,
 		"replicas":                map[string]any{"us-east4-eqdc4a": 1},
@@ -30,6 +32,7 @@ func Railway(ctx railway.Context) railway.Project {
 			"OPENROUTER_API_KEY":   railway.Preserve(),
 			"OPENROUTER_MODEL":     railway.Preserve(),
 			"PORT":                 railway.Preserve(),
+			"PRICE_FORCE_IPV6":     "true",
 			"TOKEN":                railway.Preserve(),
 		},
 	})

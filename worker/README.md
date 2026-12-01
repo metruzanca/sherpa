@@ -1,15 +1,17 @@
 # Market proxy
 
-Railway's egress IP is blocked by Cloudflare for `api.warframe.market`. The bot first calls the market directly, then uses `PRICE_JINA_FALLBACK` if configured. The durable fix is a tiny raw JSON proxy.
+Railway reaches `api.warframe.market` over IPv6 with `PRICE_FORCE_IPV6=true`, so the bot uses the official API directly and this Worker is not needed there.
 
-Deploy this Worker with a free Cloudflare account:
+Keep this Worker for a host that is blocked on both IPv4 and IPv6. It calls the official API and returns the market JSON unchanged.
+
+Deploy with a free Cloudflare account:
 
 ```bash
 cd worker
 npx wrangler deploy
 ```
 
-Then set the Worker URL in Railway:
+Then set the Worker URL on the blocked host:
 
 ```bash
 railway variable set \
@@ -19,4 +21,4 @@ railway variable set \
   PRICE_PROXY_URL='https://sherpa-market-proxy.<account>.workers.dev'
 ```
 
-The Worker forwards `Platform` and `Crossplay` and returns the market JSON unchanged. Once it works, set `PRICE_JINA_FALLBACK=false`.
+The Worker forwards `Platform` and `Crossplay` and returns the market JSON unchanged. Leave `PRICE_FORCE_IPV6=false` when using the proxy.
