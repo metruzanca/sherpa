@@ -125,6 +125,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		result.Guidance = guidance
 	}
 
+	var anchors []string
+	if len(result.Guidance) > 0 {
+		var warnings []string
+		anchors, warnings = e.relatedTitles(ctx, result.Guidance)
+		result.Warnings = append(result.Warnings, warnings...)
+	}
+
 	factsQuery := opts.Query
 	factsVector := queryVector
 	if len(result.Guidance) > 0 {
@@ -147,6 +154,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		BoostOverview:    intent.definition,
 		BoostAcquisition: intent.acquisition,
 		ExactTitle:       intent.subject,
+		AnchorTitles:     anchors,
 	})
 	if err != nil {
 		return result, err
@@ -164,17 +172,10 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 			BoostOverview:    intent.definition,
 			BoostAcquisition: intent.acquisition,
 			ExactTitle:       intent.subject,
+			AnchorTitles:     anchors,
 		})
 		if err == nil {
 			facts = mergeFacts(original, facts, e.Config.FactLimit, e.Config.PerDocument)
-		}
-	}
-
-	if len(result.Guidance) > 0 {
-		related, warnings := e.relatedFacts(ctx, result.Guidance, 2)
-		result.Warnings = append(result.Warnings, warnings...)
-		if len(related) > 0 {
-			facts = mergeFacts(related, facts, e.Config.FactLimit, e.Config.PerDocument)
 		}
 	}
 	result.Facts = facts
@@ -222,8 +223,8 @@ func (e *Engine) expandGuidance(ctx context.Context, hits []kb.Chunk) ([]kb.Guid
 	return out, nil
 }
 
-func (e *Engine) relatedFacts(ctx context.Context, guidance []kb.Guidance, perPage int) ([]kb.Chunk, []string) {
-	var out []kb.Chunk
+func (e *Engine) relatedTitles(ctx context.Context, guidance []kb.Guidance) ([]string, []string) {
+	var out []string
 	var warnings []string
 	seen := make(map[string]bool)
 	for _, guide := range guidance {
@@ -238,12 +239,7 @@ func (e *Engine) relatedFacts(ctx context.Context, guidance []kb.Guidance, perPa
 				continue
 			}
 			seen[key] = true
-			chunks, err := e.Store.TopChunksByTitle(ctx, page, perPage)
-			if err != nil {
-				warnings = append(warnings, "related page "+page+" failed: "+err.Error())
-				continue
-			}
-			out = append(out, chunks...)
+			out = append(out, page)
 		}
 	}
 	return out, warnings

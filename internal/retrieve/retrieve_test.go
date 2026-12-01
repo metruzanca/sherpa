@@ -212,38 +212,27 @@ func TestDetectQueryIntent(t *testing.T) {
 	}
 }
 
-func TestRelatedFactsAnchorsGuidePages(t *testing.T) {
+func TestRelatedTitles(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
-	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
-		t.Fatal(err)
-	}
 	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "clan", Name: "Clan", Kind: "curated_markdown", Role: "guidance"}); err != nil {
 		t.Fatal(err)
 	}
-
 	insertDoc(t, store, kb.Document{
 		SourceID: "clan", ExternalID: "modding", Title: "Modding Weapons",
 		ContentHash: "guide", FactType: "builds", Role: "guidance",
-		RelatedPages: []string{"Damage"},
+		RelatedPages: []string{"Damage", "Serration"},
 	}, []kb.ChunkInput{{Heading: "Modding Weapons > Start", Text: "Start with one base damage mod."}})
-	insertDoc(t, store, kb.Document{
-		SourceID: "wiki", ExternalID: "damage", Title: "Damage",
-		ContentHash: "damage", FactType: "mechanics", Role: "facts",
-	}, []kb.ChunkInput{{Heading: "Damage > Overview", Text: "Damage is calculated from base damage and multipliers."}})
 
 	engine := New(store, fakeEmbedder{}, Config{})
-	related, warnings := engine.relatedFacts(ctx, []kb.Guidance{{
+	titles, warnings := engine.relatedTitles(ctx, []kb.Guidance{{
 		DocumentID: kb.DocumentID("clan", "modding"),
 		Title:      "Modding Weapons",
-	}}, 1)
+	}})
 	if len(warnings) != 0 {
 		t.Fatalf("unexpected warnings: %v", warnings)
 	}
-	if len(related) != 1 {
-		t.Fatalf("expected one related chunk, got %d", len(related))
-	}
-	if related[0].Title != "Damage" {
-		t.Fatalf("unexpected related chunk %#v", related[0])
+	if len(titles) != 2 || titles[0] != "Damage" || titles[1] != "Serration" {
+		t.Fatalf("unexpected related titles: %#v", titles)
 	}
 }
