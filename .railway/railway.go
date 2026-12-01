@@ -11,11 +11,13 @@ func Railway(ctx railway.Context) railway.Project {
 	ctx = railway.NewContext(ctx)
 	data := railway.Volume("sherpa-volume", map[string]any{"sizeMB": 5000, "region": "us-east4-eqdc4a"})
 	sherpa := railway.ServiceNamed("sherpa", railway.ServiceConfig{
-		"build":              map[string]any{"buildEnvironment": "V3", "builder": "DOCKERFILE", "dockerfilePath": "Dockerfile"},
-		"healthcheck":        "/healthz",
-		"healthcheckTimeout": 30,
-		"replicas":           map[string]any{"us-east4-eqdc4a": 1},
-		"volumeMounts":       map[string]any{"/data": data},
+		"build":                   map[string]any{"buildEnvironment": "V3", "builder": "DOCKERFILE", "dockerfilePath": "Dockerfile"},
+		"healthcheck":             "/healthz",
+		"healthcheckTimeout":      30,
+		"restartPolicyType":       "ON_FAILURE",
+		"restartPolicyMaxRetries": 5,
+		"replicas":                map[string]any{"us-east4-eqdc4a": 1},
+		"volumeMounts":            map[string]any{"/data": data},
 		"env": map[string]any{
 			"BACKUP_DIR":           railway.Preserve(),
 			"BOT_NAME":             railway.Preserve(),
