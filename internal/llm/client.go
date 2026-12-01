@@ -23,6 +23,27 @@ type Message struct {
 	ToolCallID string     `json:"tool_call_id,omitempty"`
 }
 
+// MarshalJSON sends null content for an assistant message that only contains
+// tool calls. Some providers reject an empty string there.
+func (m Message) MarshalJSON() ([]byte, error) {
+	type wireMessage struct {
+		Role       string     `json:"role"`
+		Content    any        `json:"content"`
+		ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+		ToolCallID string     `json:"tool_call_id,omitempty"`
+	}
+	wire := wireMessage{
+		Role:       m.Role,
+		Content:    m.Content,
+		ToolCalls:  m.ToolCalls,
+		ToolCallID: m.ToolCallID,
+	}
+	if len(m.ToolCalls) > 0 && strings.TrimSpace(m.Content) == "" {
+		wire.Content = nil
+	}
+	return json.Marshal(wire)
+}
+
 // ToolCall is a function call requested by the model.
 type ToolCall struct {
 	ID       string           `json:"id"`

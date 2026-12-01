@@ -46,6 +46,8 @@ func setDefaults() {
 	viper.SetDefault("GUIDANCE_LIMIT", 2)
 	viper.SetDefault("GUIDANCE_MIN_SCORE", 0.020)
 	viper.SetDefault("GUIDANCE_MAX_CHARS", 5000)
+	viper.SetDefault("PRICE_ENABLED", true)
+	viper.SetDefault("PRICE_CACHE_SECONDS", 60)
 
 	viper.SetDefault("INGEST_LIMIT", 0)
 	viper.SetDefault("INGEST_MAX_CHARS", 2200)

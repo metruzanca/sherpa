@@ -1,12 +1,15 @@
 package agent
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/llm"
+	"github.com/metruzanca/sherpa/internal/price"
 )
 
 func TestSourcesBlockEscapesTags(t *testing.T) {
@@ -80,5 +83,38 @@ func TestPromptRefusesUngroundedAnswers(t *testing.T) {
 	}
 	if strings.Contains(prompt, "Never refuse outright") {
 		t.Fatalf("prompt still forbids refusal: %q", prompt)
+	}
+}
+
+type fakePriceClient struct{}
+
+func (fakePriceClient) Price(_ context.Context, item, platform string) (price.Result, error) {
+	value := 50
+	return price.Result{
+		Item:       item,
+		Slug:       "mirage_prime_set",
+		URL:        "https://warframe.market/items/mirage_prime_set",
+		Platform:   platform,
+		LowestSell: &value,
+		FetchedAt:  "now",
+	}, nil
+}
+
+func TestRunPriceTool(t *testing.T) {
+	a := &Agent{Prices: fakePriceClient{}}
+	content, url := a.runTool(context.Background(), llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "get_price",
+			Arguments: `{"item":"Mirage Prime","platform":"pc"}`,
+		},
+	})
+	if !strings.Contains(content, `"lowest_sell":50`) {
+		t.Fatalf("unexpected tool result %q", content)
+	}
+	if url != "https://warframe.market/items/mirage_prime_set" {
+		t.Fatalf("unexpected allowed URL %q", url)
+	}
+	if priceTool().Function == nil || priceTool().Function.Name != "get_price" {
+		t.Fatal("price tool schema is missing")
 	}
 }

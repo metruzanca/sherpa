@@ -20,6 +20,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/ingest"
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
+	"github.com/metruzanca/sherpa/internal/price"
 	"github.com/metruzanca/sherpa/internal/retrieve"
 	"github.com/metruzanca/sherpa/internal/source"
 	"github.com/metruzanca/sherpa/internal/sources/curated"
@@ -40,6 +41,8 @@ func main() {
 		runIngest(os.Args[2:])
 	case "eval":
 		runEval(os.Args[2:])
+	case "ask":
+		runAsk(os.Args[2:])
 	case "backup":
 		runBackup(os.Args[2:])
 	case "help", "-h", "--help":
@@ -201,6 +204,43 @@ func runEval(args []string) {
 	}
 }
 
+func runAsk(args []string) {
+	fs := flag.NewFlagSet("ask", flag.ExitOnError)
+	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	question := fs.String("question", "", "question to ask")
+	_ = fs.Parse(args)
+
+	if strings.TrimSpace(*question) == "" {
+		log.Fatal("-question is required")
+	}
+	profile := mustProfile(*profilePath)
+	store := openStore(profile, *dbPath)
+	defer store.Close()
+
+	factType := profile.DetectFactType(*question)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(config.Int("CHAT_TIMEOUT_SECONDS"))*time.Second)
+	defer cancel()
+
+	retrieval, err := newRetriever(store).Retrieve(ctx, retrieve.Options{Query: *question, FactType: factType})
+	if err != nil {
+		log.Fatal("retrieval failed", "err", err)
+	}
+	answer, err := newAgent(profile).Ask(ctx, agent.Request{
+		Prompt:   *question,
+		Author:   "cli",
+		Guidance: retrieval.Guidance,
+		Facts:    retrieval.Facts,
+		Weak:     retrieval.Weak,
+		FactType: factType,
+		Now:      time.Now(),
+	})
+	if err != nil {
+		log.Fatal("answer failed", "err", err)
+	}
+	fmt.Println(answer.Text)
+}
+
 func runBackup(args []string) {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
 	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
@@ -336,7 +376,7 @@ func newAgent(profile *config.Profile) *agent.Agent {
 	if key == "" {
 		log.Fatal("OPENROUTER_API_KEY is required")
 	}
-	return &agent.Agent{
+	ai := &agent.Agent{
 		Client: &llm.ChatClient{
 			APIKey:    key,
 			AppName:   config.BotName(),
@@ -348,6 +388,26 @@ func newAgent(profile *config.Profile) *agent.Agent {
 		Profile:  profile,
 		MaxChars: config.Int("CHAT_MAX_CONTEXT_CHARS"),
 	}
+	if config.Bool("PRICE_ENABLED") {
+		baseURL := "https://api.warframe.market"
+		userAgent := ""
+		for _, src := range profile.Sources {
+			if src.Kind == "warframe_market" {
+				if src.BaseURL != "" {
+					baseURL = src.BaseURL
+				}
+				userAgent = src.UserAgent
+				break
+			}
+		}
+		ai.Prices = price.NewWarframeMarket(
+			baseURL,
+			"https://warframe.market",
+			userAgent,
+			time.Duration(config.Int("PRICE_CACHE_SECONDS"))*time.Second,
+		)
+	}
+	return ai
 }
 
 func newRetriever(store *kb.Store) *retrieve.Engine {
@@ -369,6 +429,7 @@ Usage:
   sherpa                 run the Discord bot
   sherpa ingest [flags]  ingest sources into the knowledge base
   sherpa eval [flags]    run the golden question set
+  sherpa ask [flags]     ask one question from the CLI
   sherpa backup [flags]  copy the SQLite database
 
 Common flags:
@@ -384,6 +445,9 @@ Eval flags:
   -answers               generate answers too
   -output path           JSON report (default ./eval/results.json, empty to skip)
   -strict                fail when a source or guidance expectation fails
+
+Ask flags:
+  -question text         question to ask through the same retrieval and agent path
 
 Backup flags:
   -dir path              backup directory`)

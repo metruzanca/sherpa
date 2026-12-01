@@ -157,3 +157,9 @@ questions:
     fact_type: mechanics
     expect_sources: [Kuva Lich]
     expect_terms: [lich]
+
+  - id: update-36
+    question: What changed in Update 36: Jade Shadows?
+    fact_type: mechanics
+    expect_sources: [Update 36: Jade Shadows]
+    expect_terms: [jade]

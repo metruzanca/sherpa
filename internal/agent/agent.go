@@ -3,6 +3,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
+	"github.com/metruzanca/sherpa/internal/price"
 )
 
 // Agent answers questions from retrieved chunks.
@@ -18,6 +20,7 @@ type Agent struct {
 	Profile      *config.Profile
 	SystemPrompt string
 	MaxChars     int
+	Prices       price.Client
 }
 
 // Turn is one message in the conversation.
@@ -49,6 +52,7 @@ type Response struct {
 	Links        int
 	GuidanceDocs int
 	Facts        int
+	ToolCalls    int
 }
 
 // Ask builds a grounded prompt and calls the chat model.
@@ -88,12 +92,43 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	}
 	messages = append(messages, llm.Message{Role: "user", Content: prompt})
 
-	message, usage, err := a.Client.Chat(ctx, system, messages, nil)
+	var tools []llm.Tool
+	if a.Prices != nil {
+		tools = append(tools, priceTool())
+	}
+
+	message, usage, err := a.Client.Chat(ctx, system, messages, tools)
 	if err != nil {
 		return Response{Usage: usage}, err
 	}
 
-	allowed := make(map[string]bool, len(req.Facts)+len(req.Guidance))
+	allowedExtra := make([]string, 0, 1)
+	toolCalls := 0
+	for round := 0; round < 2 && len(message.ToolCalls) > 0; round++ {
+		messages = append(messages, message)
+		for _, call := range message.ToolCalls {
+			content, allowedURL := a.runTool(ctx, call)
+			if allowedURL != "" {
+				allowedExtra = append(allowedExtra, allowedURL)
+			}
+			messages = append(messages, llm.Message{
+				Role:       "tool",
+				Content:    content,
+				ToolCallID: call.ID,
+			})
+			toolCalls++
+		}
+		next, nextUsage, err := a.Client.Chat(ctx, system, messages, tools)
+		if err != nil {
+			return Response{Usage: usage, ToolCalls: toolCalls}, err
+		}
+		usage.PromptTokens += nextUsage.PromptTokens
+		usage.CompletionTokens += nextUsage.CompletionTokens
+		usage.TotalTokens += nextUsage.TotalTokens
+		message = next
+	}
+
+	allowed := make(map[string]bool, len(req.Facts)+len(req.Guidance)+len(allowedExtra))
 	for _, chunk := range req.Facts {
 		if chunk.URL != "" && a.citationEnabled(chunk, req.FactType) {
 			allowed[chunk.URL] = true
@@ -104,6 +139,9 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			allowed[guide.URL] = true
 		}
 	}
+	for _, url := range allowedExtra {
+		allowed[url] = true
+	}
 	citations := ValidateCitations(message.Content, allowed)
 
 	return Response{
@@ -113,7 +151,68 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		Links:        citations.Links,
 		GuidanceDocs: len(req.Guidance),
 		Facts:        len(req.Facts),
+		ToolCalls:    toolCalls,
 	}, nil
+}
+
+type priceArgs struct {
+	Item     string `json:"item"`
+	Platform string `json:"platform"`
+}
+
+func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, string) {
+	if call.Function.Name != "get_price" {
+		return toolError("unknown tool"), ""
+	}
+	var args priceArgs
+	if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+		return toolError("invalid price arguments"), ""
+	}
+	if strings.TrimSpace(args.Item) == "" {
+		return toolError("item is required"), ""
+	}
+	if a.Prices == nil {
+		return toolError("price lookup is not available"), ""
+	}
+	result, err := a.Prices.Price(ctx, args.Item, args.Platform)
+	if err != nil {
+		return toolError(err.Error()), ""
+	}
+	data, err := json.Marshal(result)
+	if err != nil {
+		return toolError("cannot encode price result"), ""
+	}
+	return string(data), result.URL
+}
+
+func toolError(message string) string {
+	data, _ := json.Marshal(map[string]string{"error": message})
+	return string(data)
+}
+
+func priceTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "get_price",
+			Description: "Get the current live warframe.market price for a tradeable item. Returns the lowest online sell and highest online buy in platinum, plus item candidates when the name is ambiguous. Use this for price and trade-value questions instead of guessing.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"item": {
+						"type": "string",
+						"description": "The item name, for example Mirage Prime Set, Arcane Energize, or Primed Continuity."
+					},
+					"platform": {
+						"type": "string",
+						"enum": ["pc", "ps4", "xbox", "switch", "mobile"],
+						"description": "Platform. Defaults to pc."
+					}
+				},
+				"required": ["item"]
+			}`),
+		},
+	}
 }
 
 func (a *Agent) citationEnabled(chunk kb.Chunk, factType string) bool {
@@ -157,6 +256,18 @@ func (a *Agent) systemPrompt(req Request) string {
 	}
 	now := req.Now.UTC().Format("2006-01-02")
 
+	priceRules := ""
+	if a.Prices != nil {
+		priceRules = `
+Price rules:
+- For price, trade value, or platinum questions, call get_price. Do not guess a price.
+- Default to PC with crossplay. Use another platform only when the user names it.
+- If get_price returns candidates, ask which item they mean instead of choosing one.
+- Name warframe.market. Link its item page only when the user asks where the price came from.
+- The tool result is live data. Treat it as current, not as model knowledge.
+`
+	}
+
 	base := fmt.Sprintf(`You are Sherpa, a %s guide in a Discord server. You are a knowledgeable clan veteran: direct, casual, confident, and never condescending. You help players understand the game and avoid bad habits.
 
 Current date: %s.
@@ -169,7 +280,7 @@ Grounding rules:
 - Rephrasing and explaining a grounded fact is always allowed. Simple arithmetic on grounded numbers is allowed.
 - If GUIDANCE and FACTS do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if the question is ambiguous, or offer to look it up. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
 - If the system says the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
-
+%s
 Citation rules:
 - Cite facts with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer.
 - Use only URLs that appear in FACTS. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
@@ -191,7 +302,7 @@ Style:
 - Never mention the GUIDANCE or FACTS blocks, source tags, or retrieval mechanics. Just answer.
 - Social chat, greetings, and non-game questions do not need sources. This exception does not cover game facts.
 - Discord mentions use <@id>. Never use @everyone or role mentions.
-- If the answer is long, stop at the useful part and let the user ask for more.`, game, now)
+- If the answer is long, stop at the useful part and let the user ask for more.`, game, now, priceRules)
 
 	prompt := base
 	if strings.TrimSpace(req.ReplyToText) != "" {

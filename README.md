@@ -8,14 +8,14 @@ Warframe is bad at teaching modding. New players stack additive damage mods, use
 
 ## How it works
 
-- Sources have two roles. Facts come from the WARFRAME Wiki and live prices. Guidance comes from curated clan guides.
+- Sources have two roles. Facts come from the WARFRAME Wiki, including update pages, and live prices. Guidance comes from curated clan guides.
 - A matched guide drives the answer: its order, emphasis, recommendations, and traps. The wiki supplies current numbers, drop locations, and patch changes.
 - When a guide matches, its text expands the fact query, so the wiki pages it references are fetched even if the question did not name them.
 - Retrieval is hybrid FTS5 plus sqlite-vec, merged with reciprocal rank fusion. Guidance and facts are retrieved in separate lanes.
 - Answers follow guidance on approach and facts on details. If the two conflict, facts win and the bot says the guide may be outdated.
 - If the corpus does not cover a game fact, Sherpa says it does not have a sourced answer. It does not guess from model memory.
 - Citations are natural inline Markdown links, validated against retrieved facts.
-- Prices are not stored. They are live warframe.market lookups (next slice).
+- Prices are live warframe.market lookups through a `get_price` tool. The bot does not store or guess prices.
 
 ## Writing a guide
 
@@ -72,6 +72,9 @@ Enable **Message Content Intent** in the Discord Developer Portal. Sherpa only a
 
 # Generate answers too (also writes eval/results.json)
 ./sherpa eval -answers
+
+# Ask one question through the same retrieval and agent path
+./sherpa ask -question "How much platinum is Mirage Prime worth?"
 
 # Override the report path
 ./sherpa eval -answers -output /tmp/results.json

@@ -81,6 +81,7 @@ sources:
       - Damage
       - Riven Mod
       - Incarnon
+      - Updates
     max_pages: 1500
     exclude_patterns:
       - /Main
