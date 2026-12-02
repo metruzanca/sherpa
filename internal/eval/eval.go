@@ -30,6 +30,7 @@ type Question struct {
 	ExpectSources  []string `yaml:"expect_sources"`
 	ExpectGuidance []string `yaml:"expect_guidance"`
 	ExpectTerms    []string `yaml:"expect_terms"`
+	AnswerTerms    []string `yaml:"answer_terms"`
 	ExpectItems    []string `yaml:"expect_items"`
 	ExpectTool     bool     `yaml:"expect_tool"`
 	MaxChars       int      `yaml:"max_chars"`
@@ -174,10 +175,14 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 			summary.Answers++
 			summary.InvalidLinks += response.InvalidLinks
 			answerText := strings.ToLower(response.Text)
-			result.AnswerHit = len(question.ExpectTerms) == 0
-			if len(question.ExpectTerms) > 0 {
+			answerTerms := question.ExpectTerms
+			if len(question.AnswerTerms) > 0 {
+				answerTerms = question.AnswerTerms
+			}
+			result.AnswerHit = len(answerTerms) == 0
+			if len(answerTerms) > 0 {
 				hit := 0
-				for _, term := range question.ExpectTerms {
+				for _, term := range answerTerms {
 					if strings.Contains(answerText, strings.ToLower(term)) {
 						hit++
 					}

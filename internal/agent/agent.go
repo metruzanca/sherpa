@@ -274,7 +274,7 @@ func itemTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "query_item_stats",
-			Description: "Query structured Warframe item stats. Use this for questions that filter, rank, or compare stats, for example which primaries have at least 3x crit damage, or the crit multiplier of a named weapon. Stats come from the WFCD item data, not model memory.",
+			Description: "Query structured Warframe item stats. Use this for questions that filter, rank, or compare stats, and to look up the stats or effect of a named item, mod, weapon, or warframe. Stats come from the WFCD item data, not model memory.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -484,10 +484,11 @@ Price rules:
 		itemRules = `
 Item stats rules:
 - Use query_item_stats for questions that filter, rank, or compare item stats, for example "which primaries have 3x crit damage" or "highest status chance shotguns".
+- When the facts do not fully answer a question about a named item, mod, weapon, or warframe, call query_item_stats with that name before refusing. Do not wait for the user to ask for the lookup. Strip brackets and punctuation from the name.
 - Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed. For mods, use mod_ keys such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, and mod_damage.
 - Do not guess stats. If the tool returns no items, say so.
 - Cite the returned wiki URLs inline. Link only https://wiki.warframe.com.
-- For "which items" questions, list at most 5 results, then say how many more match. Do not dump the full list.
+- For "which items" questions, if 20 or fewer match, list them all, grouped by type when it helps. If more than 20 match, list the top 5 and say how many more match.
 - Summarize the top results with the stat that matters. Do not dump the full JSON.
 `
 	}
@@ -531,7 +532,7 @@ Grounding rules:
 - Answer game questions only from the GUIDANCE and FACTS blocks. Do not use model knowledge for a game fact.
 - Facts win on current numbers, drop locations, and patch changes. If they conflict with guidance, follow the facts and say the guide may be outdated.
 - If GUIDANCE and FACTS do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if needed. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
-- If the facts mention the subject only in passing, say you do not have a sourced answer and stop. Do not pivot to a related weapon, mod, or build.
+- If the facts mention the subject only in passing, call query_item_stats with the subject name before refusing. Do not pivot to a related weapon, mod, or build. If the tool has no match, say you do not have a sourced answer.
 - If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
 %s%s%s
 Citation rules:

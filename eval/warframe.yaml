@@ -25,7 +25,7 @@ questions:
   - id: primary-crit-damage
     question: Which primaries have at least 3x crit damage?
     fact_type: items
-    expect_items: [Vinquibus]
+    expect_items: [Vinquibus, Soma Prime, Rubico Prime]
     expect_tool: true
     max_chars: 600
 
@@ -49,6 +49,14 @@ questions:
     expect_sources: [Critical Deceleration]
     expect_terms: [critical chance]
     max_chars: 500
+
+  - id: reinforcing-stomp
+    question: What does Reinforcing Stomp do?
+    fact_type: items
+    expect_items: [Reinforcing Stomp]
+    answer_terms: [iron skin]
+    expect_tool: true
+    max_chars: 400
 
   - id: shotgun-crit-mods
     question: Which shotgun mods give at least 100% critical chance?
