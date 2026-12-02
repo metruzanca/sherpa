@@ -48,6 +48,17 @@ func TestMentionsBot(t *testing.T) {
 	}
 }
 
+func TestMessageLink(t *testing.T) {
+	got := messageLink("1", "2", "3")
+	want := "https://discord.com/channels/1/2/3"
+	if got != want {
+		t.Fatalf("unexpected link %q", got)
+	}
+	if messageLink("", "2", "3") != "" {
+		t.Fatal("expected empty link without a guild")
+	}
+}
+
 func TestRateLimiter(t *testing.T) {
 	limiter := newRateLimiter(time.Hour)
 	if !limiter.Allow("user") {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/log"
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
@@ -126,6 +127,11 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		messages = append(messages, message)
 		for _, call := range message.ToolCalls {
 			content, allowedURLs := a.runTool(ctx, call)
+			log.Debug("tool call",
+				"tool", call.Function.Name,
+				"error", strings.HasPrefix(strings.TrimSpace(content), `{"error"`),
+				"urls", len(allowedURLs),
+			)
 			allowedExtra = append(allowedExtra, allowedURLs...)
 			messages = append(messages, llm.Message{
 				Role:       "tool",

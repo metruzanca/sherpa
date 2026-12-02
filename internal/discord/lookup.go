@@ -71,6 +71,7 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		}
 		log.Info("denied unauthorized guild command",
 			"guild", i.GuildID,
+			"name", guildName(s, i.GuildID),
 			"user", interactionUserID(i),
 			"channel", i.ChannelID,
 			"command", i.ApplicationCommandData().Name,
@@ -109,6 +110,7 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		}
 		log.Info("denied member role command",
 			"guild", i.GuildID,
+			"name", guildName(s, i.GuildID),
 			"user", interactionUserID(i),
 			"channel", i.ChannelID,
 			"command", i.ApplicationCommandData().Name,
@@ -188,11 +190,19 @@ func (b *Bot) handleLookup(s *discordgo.Session, i *discordgo.InteractionCreate)
 
 	item, found, err := b.Store.LookupItemByName(ctx, name)
 	if err != nil {
-		log.Error("item lookup failed", "err", err, "channel", i.ChannelID)
+		log.Error("item lookup failed", "err", err, "guild", i.GuildID, "channel", i.ChannelID, "user", interactionUserID(i), "item", name)
 		b.respondInteractionError(s, i, "I hit a problem looking that up. Try again in a moment.")
 		return
 	}
 	if !found {
+		log.Info("lookup miss",
+			"guild", i.GuildID,
+			"name", guildName(s, i.GuildID),
+			"channel", i.ChannelID,
+			"user", interactionUserID(i),
+			"item", name,
+			"latency", time.Since(start),
+		)
 		b.respondInteractionError(s, i, "I couldn't find that item. Pick one from the list and try again.")
 		return
 	}
@@ -212,8 +222,10 @@ func (b *Bot) handleLookup(s *discordgo.Session, i *discordgo.InteractionCreate)
 
 	log.Info("lookup served",
 		"guild", i.GuildID,
+		"name", guildName(s, i.GuildID),
 		"channel", i.ChannelID,
 		"user", interactionUserID(i),
+		"item", item.Name,
 		"category", item.Category,
 		"latency", time.Since(start),
 	)

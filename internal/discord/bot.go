@@ -281,6 +281,8 @@ func (b *Bot) denyGuild(s *discordgo.Session, m *discordgo.MessageCreate, kind s
 		"name", guildName(s, m.GuildID),
 		"user", m.Author.ID,
 		"channel", m.ChannelID,
+		"message", m.ID,
+		"link", messageLink(m.GuildID, m.ChannelID, m.ID),
 		"kind", kind,
 	)
 	b.reply(s, m, b.denialMessage())
@@ -323,7 +325,7 @@ func (b *Bot) trackUse(ctx context.Context, guildID, userID, username, displayNa
 		DisplayName: displayName,
 		GuildID:     guildID,
 	}); err != nil {
-		log.Error("cannot track user", "err", err, "user", userID)
+		log.Error("cannot track user", "err", err, "guild", guildID, "user", userID)
 		return false
 	}
 	if !b.Config.BetaMode {
@@ -331,7 +333,7 @@ func (b *Bot) trackUse(ctx context.Context, guildID, userID, username, displayNa
 	}
 	claimed, err := b.Users.ClaimDisclaimer(ctx, userID)
 	if err != nil {
-		log.Error("cannot claim beta notice", "err", err, "user", userID)
+		log.Error("cannot claim beta notice", "err", err, "guild", guildID, "user", userID)
 		return false
 	}
 	return claimed
@@ -357,6 +359,14 @@ func (b *Bot) sendBetaNoticeEphemeral(s *discordgo.Session, i *discordgo.Interac
 	}); err != nil {
 		log.Debug("cannot send beta notice", "err", err, "channel", i.ChannelID)
 	}
+}
+
+// messageLink is a Discord jump link, so a log line opens the source message.
+func messageLink(guildID, channelID, messageID string) string {
+	if guildID == "" || channelID == "" || messageID == "" {
+		return ""
+	}
+	return "https://discord.com/channels/" + guildID + "/" + channelID + "/" + messageID
 }
 
 func guildName(s *discordgo.Session, guildID string) string {
@@ -387,6 +397,26 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 
+	kind := "mention"
+	if !mentioned {
+		kind = "reply"
+	}
+	link := messageLink(m.GuildID, m.ChannelID, m.ID)
+	referencedID := ""
+	if referenced != nil {
+		referencedID = referenced.ID
+	}
+	log.Debug("request",
+		"guild", m.GuildID,
+		"name", guildName(s, m.GuildID),
+		"channel", m.ChannelID,
+		"user", m.Author.ID,
+		"message", m.ID,
+		"link", link,
+		"kind", kind,
+		"referenced", referencedID,
+	)
+
 	accessCtx, cancelAccess := context.WithTimeout(context.Background(), 2*time.Second)
 	access, ok, err := b.guildAccess(accessCtx, m.GuildID)
 	cancelAccess()
@@ -400,21 +430,22 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	prompt := cleanPrompt(m.Content, botID)
 	if strings.TrimSpace(prompt) == "" {
+		log.Debug("empty prompt", "guild", m.GuildID, "channel", m.ChannelID, "user", m.Author.ID, "message", m.ID, "link", link)
 		return
 	}
 	if !b.limiter.Allow(m.Author.ID) {
-		log.Debug("rate limited", "user", m.Author.ID, "channel", m.ChannelID)
+		log.Debug("rate limited", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
 		return
 	}
 
 	allowed, err := b.memberAllowed(m.GuildID, m.Author.ID, m.Member, access.AllowedRoles)
 	if err != nil {
-		log.Error("cannot check member roles", "err", err, "guild", m.GuildID, "user", m.Author.ID)
+		log.Error("cannot check member roles", "err", err, "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
 		b.reply(s, m, roleDenialMessage)
 		return
 	}
 	if !allowed {
-		log.Info("denied member role", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID)
+		log.Info("denied member role", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
 		b.reply(s, m, roleDenialMessage)
 		return
 	}
@@ -434,7 +465,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	case b.sem <- struct{}{}:
 		defer func() { <-b.sem }()
 	case <-time.After(5 * time.Second):
-		log.Warn("answer queue full", "user", m.Author.ID, "channel", m.ChannelID)
+		log.Warn("answer queue full", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
 		return
 	}
 
@@ -464,13 +495,23 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
 	if err != nil {
-		log.Error("retrieval failed", "err", err, "user", m.Author.ID, "channel", m.ChannelID)
+		log.Error("retrieval failed", "err", err, "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
 		b.reply(s, m, "I hit a problem looking that up. Try again in a moment.")
 		return
 	}
 	for _, warning := range result.Warnings {
-		log.Warn("retrieval warning", "warning", warning, "channel", m.ChannelID)
+		log.Warn("retrieval warning", "warning", warning, "guild", m.GuildID, "channel", m.ChannelID, "message", m.ID, "link", link)
 	}
+	log.Debug("retrieval",
+		"guild", m.GuildID,
+		"channel", m.ChannelID,
+		"message", m.ID,
+		"link", link,
+		"fact_type", factType,
+		"facts", len(result.Facts),
+		"guidance", len(result.Guidance),
+		"weak", result.Weak,
+	)
 	retrievalDone := time.Now()
 	history := <-historyCh
 
@@ -492,8 +533,12 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	if err != nil {
 		log.Error("answer failed",
 			"err", err,
+			"guild", m.GuildID,
+			"name", guildName(s, m.GuildID),
 			"user", m.Author.ID,
 			"channel", m.ChannelID,
+			"message", m.ID,
+			"link", link,
 			"retrieval", retrievalDone.Sub(start),
 			"agent", agentDone.Sub(agentStart),
 		)
@@ -507,8 +552,11 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	if strings.TrimSpace(response.Text) == "" {
 		log.Warn("empty answer",
+			"guild", m.GuildID,
 			"user", m.Author.ID,
 			"channel", m.ChannelID,
+			"message", m.ID,
+			"link", link,
 			"retrieval", retrievalDone.Sub(start),
 			"agent", agentDone.Sub(agentStart),
 			"tool_calls", response.ToolCalls,
@@ -520,8 +568,12 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	log.Info("answered",
 		"guild", m.GuildID,
+		"name", guildName(s, m.GuildID),
 		"channel", m.ChannelID,
 		"user", m.Author.ID,
+		"message", m.ID,
+		"link", link,
+		"kind", kind,
 		"fact_type", factType,
 		"guidance_docs", response.GuidanceDocs,
 		"facts", response.Facts,
@@ -598,7 +650,7 @@ func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text strin
 			}
 		}
 		if _, err := s.ChannelMessageSendComplex(m.ChannelID, data); err != nil {
-			log.Error("cannot send reply", "err", err, "channel", m.ChannelID)
+			log.Error("cannot send reply", "err", err, "guild", m.GuildID, "channel", m.ChannelID, "message", m.ID, "link", messageLink(m.GuildID, m.ChannelID, m.ID))
 			return
 		}
 	}

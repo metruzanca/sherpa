@@ -31,8 +31,15 @@ func (b *Bot) handleAbout(s *discordgo.Session, i *discordgo.InteractionCreate) 
 			},
 		},
 	}); err != nil {
-		log.Error("cannot send about card", "err", err, "channel", i.ChannelID)
+		log.Error("cannot send about card", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
+		return
 	}
+	log.Info("about served",
+		"guild", i.GuildID,
+		"name", guildName(s, i.GuildID),
+		"channel", i.ChannelID,
+		"user", interactionUserID(i),
+	)
 }
 
 // aboutEmbed describes the bot's capabilities and its limits. The game name

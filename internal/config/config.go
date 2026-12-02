@@ -20,6 +20,7 @@ func setDefaults() {
 	viper.SetDefault("BOT_NAME", "Sherpa")
 	viper.SetDefault("COMMUNITY_NAME", "")
 	viper.SetDefault("LOG_FORMAT", "")
+	viper.SetDefault("LOG_LEVEL", "info")
 	viper.SetDefault("STARTUP_MESSAGE", true)
 	viper.SetDefault("BETA_MODE", true)
 	viper.SetDefault("BETA_DISCLAIMER", "")

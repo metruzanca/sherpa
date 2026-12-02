@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/charmbracelet/log"
 )
 
 const defaultBaseURL = "https://openrouter.ai/api/v1"
@@ -167,6 +169,12 @@ func (c *ChatClient) ChatLimit(ctx context.Context, system string, messages []Me
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
 		if attempt > 0 {
+			var apiErr *APIError
+			fields := []any{"attempt", attempt + 1, "err", lastErr}
+			if errors.As(lastErr, &apiErr) {
+				fields = append(fields, "status", apiErr.StatusCode)
+			}
+			log.Warn("openrouter retry", fields...)
 			delay := c.RetryDelay
 			if delay <= 0 {
 				delay = 750 * time.Millisecond

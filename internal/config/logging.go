@@ -23,6 +23,17 @@ func ConfigureLogging() {
 	default:
 		log.SetFormatter(log.TextFormatter)
 	}
+
+	switch strings.ToLower(strings.TrimSpace(String("LOG_LEVEL"))) {
+	case "debug":
+		log.SetLevel(log.DebugLevel)
+	case "warn", "warning":
+		log.SetLevel(log.WarnLevel)
+	case "error":
+		log.SetLevel(log.ErrorLevel)
+	default:
+		log.SetLevel(log.InfoLevel)
+	}
 }
 
 func onRailway() bool {

@@ -169,6 +169,14 @@ Set `BETA_DISCLAIMER` to override the built-in text. Set `BETA_MODE=false` to st
 
 The report is written to `eval/results.json` by default and is gitignored. It includes each question, answer, source hit, guidance hit, term hit, and invalid link count.
 
+## Logging
+
+Logs go to stdout. Local runs use text and Railway uses JSON automatically; set `LOG_FORMAT` to override. `LOG_LEVEL` defaults to `info`; set `debug` for per-request, retrieval-stage, and tool-call lines.
+
+Each answered mention and slash lookup logs one line with the guild, channel, user, Discord message IDs, sources used, tool calls, tokens, and timings. Mention and reply lines include a `discord.com/channels` jump link that opens the original message. Read the message there instead of in the logs.
+
+Message text, prompts, and API keys are never logged. Denials, queue drops, retrieval warnings, answer failures, and OpenRouter retries log at warn or error, so a problem is visible without debug mode.
+
 ## Railway
 
 - One service, one volume mounted at `/data`.
