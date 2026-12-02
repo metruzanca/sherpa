@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,6 +17,10 @@ func parseItem(raw map[string]any) (kb.ItemRecord, bool) {
 	id := str(raw, "uniqueName")
 	name := str(raw, "name")
 	if id == "" || name == "" {
+		return kb.ItemRecord{}, false
+	}
+	// Hidden entries with no wiki page are unreleased or datamined items.
+	if boolean(raw, "codexSecret") && str(raw, "wikiaUrl") == "" {
 		return kb.ItemRecord{}, false
 	}
 	record := kb.ItemRecord{
@@ -239,11 +242,7 @@ func uniqueStats(stats []kb.ItemStat) []kb.ItemStat {
 func wikiURL(raw map[string]any) string {
 	rawURL := str(raw, "wikiaUrl")
 	if rawURL == "" {
-		name := str(raw, "name")
-		if name == "" {
-			return ""
-		}
-		return "https://wiki.warframe.com/w/" + url.PathEscape(strings.ReplaceAll(name, " ", "_"))
+		return ""
 	}
 	rawURL = strings.Replace(rawURL, "https://warframe.fandom.com/wiki/", "https://wiki.warframe.com/w/", 1)
 	if !strings.HasPrefix(rawURL, "https://wiki.warframe.com/") {

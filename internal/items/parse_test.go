@@ -150,7 +150,27 @@ func TestWikiURLRejectsFandom(t *testing.T) {
 	if got := wikiURL(map[string]any{"wikiaUrl": "https://example.com/Serration"}); got != "" {
 		t.Fatalf("expected an empty URL for a non-wiki host, got %q", got)
 	}
-	if got := wikiURL(map[string]any{"name": "Primed Blunderbuss"}); got != "https://wiki.warframe.com/w/Primed_Blunderbuss" {
-		t.Fatalf("unexpected fallback URL %q", got)
+}
+
+func TestParseItemSkipsHiddenWithoutWiki(t *testing.T) {
+	if _, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Upgrades/Mods/Shotgun/Expert/WeaponCritChanceModExpert",
+		"name": "Primed Blunderbuss",
+		"category": "Mods",
+		"type": "Shotgun Mod",
+		"codexSecret": true,
+		"wikiaUrl": null
+	}`)); ok {
+		t.Fatal("expected a hidden item without a wiki page to be skipped")
+	}
+	if _, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Weapons/Tenno/Rifle/DeraVandal",
+		"name": "Dera Vandal",
+		"category": "Primary",
+		"type": "Rifle",
+		"codexSecret": true,
+		"wikiaUrl": "https://wiki.warframe.com/w/Dera_Vandal"
+	}`)); !ok {
+		t.Fatal("expected a hidden item with a wiki page to parse")
 	}
 }
