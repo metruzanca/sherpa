@@ -27,6 +27,7 @@ type ItemRecord struct {
 	Rarity      string
 	Tradable    bool
 	WikiURL     string
+	ImageURL    string
 	Effects     []string
 	Stats       []ItemStat
 }
@@ -38,7 +39,10 @@ type Item struct {
 	Category    string
 	ItemType    string
 	MasteryRank *int
+	Rarity      string
+	Tradable    bool
 	WikiURL     string
+	ImageURL    string
 	Effects     []string
 	Stats       map[string]float64
 	Units       map[string]string
@@ -76,8 +80,21 @@ func (s *Store) ItemSyncVersion(ctx context.Context) (string, error) {
 	return version, nil
 }
 
+// ItemSyncDataVersion returns the local parsed-data version currently loaded.
+func (s *Store) ItemSyncDataVersion(ctx context.Context) (int, error) {
+	var version int
+	err := s.db.QueryRowContext(ctx, `SELECT data_version FROM item_sync_state WHERE id = 'wfcd'`).Scan(&version)
+	if err == sql.ErrNoRows {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return version, nil
+}
+
 // ReplaceItems clears the item tables and writes one sync snapshot.
-func (s *Store) ReplaceItems(ctx context.Context, version string, records []ItemRecord, fetchedAt string) error {
+func (s *Store) ReplaceItems(ctx context.Context, version string, dataVersion int, records []ItemRecord, fetchedAt string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("cannot begin item write: %w", err)
@@ -97,9 +114,9 @@ func (s *Store) ReplaceItems(ctx context.Context, version string, records []Item
 			tradable = 1
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO items(id, name, category, item_type, mastery_rank, rarity, tradable, wiki_url, effects_json, fetched_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		`, record.ID, record.Name, record.Category, record.ItemType, record.MasteryRank, record.Rarity, tradable, record.WikiURL, string(effects), fetchedAt); err != nil {
+			INSERT INTO items(id, name, category, item_type, mastery_rank, rarity, tradable, wiki_url, image_url, effects_json, fetched_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, record.ID, record.Name, record.Category, record.ItemType, record.MasteryRank, record.Rarity, tradable, record.WikiURL, record.ImageURL, string(effects), fetchedAt); err != nil {
 			return fmt.Errorf("cannot insert item %q: %w", record.Name, err)
 		}
 		for _, stat := range record.Stats {
@@ -112,10 +129,13 @@ func (s *Store) ReplaceItems(ctx context.Context, version string, records []Item
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO item_sync_state(id, source_version, fetched_at)
-		VALUES ('wfcd', ?, ?)
-		ON CONFLICT(id) DO UPDATE SET source_version = excluded.source_version, fetched_at = excluded.fetched_at
-	`, version, fetchedAt); err != nil {
+		INSERT INTO item_sync_state(id, source_version, data_version, fetched_at)
+		VALUES ('wfcd', ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET
+			source_version = excluded.source_version,
+			data_version = excluded.data_version,
+			fetched_at = excluded.fetched_at
+	`, version, dataVersion, fetchedAt); err != nil {
 		return fmt.Errorf("cannot record item sync: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -150,7 +170,7 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	}
 
 	query := fmt.Sprintf(`
-		SELECT i.id, i.name, i.category, i.item_type, i.mastery_rank, i.wiki_url, i.effects_json
+		SELECT i.id, i.name, i.category, i.item_type, i.mastery_rank, i.rarity, i.tradable, i.wiki_url, i.image_url, i.effects_json
 		FROM items i
 		WHERE %s
 		ORDER BY %s
@@ -165,25 +185,21 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	defer rows.Close()
 
 	items := make([]Item, 0, limit)
-	ids := make([]any, 0, limit)
-	index := make(map[string]int, limit)
 	for rows.Next() {
 		var item Item
 		var mastery sql.NullInt64
+		var tradable int
 		var effectsJSON string
-		if err := rows.Scan(&item.ID, &item.Name, &item.Category, &item.ItemType, &mastery, &item.WikiURL, &effectsJSON); err != nil {
+		if err := rows.Scan(&item.ID, &item.Name, &item.Category, &item.ItemType, &mastery, &item.Rarity, &tradable, &item.WikiURL, &item.ImageURL, &effectsJSON); err != nil {
 			return nil, fmt.Errorf("cannot scan item: %w", err)
 		}
+		item.Tradable = tradable != 0
 		if mastery.Valid {
 			rank := int(mastery.Int64)
 			item.MasteryRank = &rank
 		}
 		_ = json.Unmarshal([]byte(effectsJSON), &item.Effects)
-		item.Stats = make(map[string]float64)
-		item.Units = make(map[string]string)
-		index[item.ID] = len(items)
 		items = append(items, item)
-		ids = append(ids, item.ID)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("cannot read item rows: %w", err)
@@ -191,33 +207,140 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	if len(items) == 0 {
 		return items, nil
 	}
+	if err := s.loadItemStats(ctx, items, q.Form); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// SuggestItemNames returns distinct item names for autocomplete. Prefix
+// matches come first, then names that contain the query.
+func (s *Store) SuggestItemNames(ctx context.Context, query string, limit int) ([]string, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 25 {
+		limit = 25
+	}
+	escaped := escapeLike(query)
+	prefix := escaped + "%"
+	contains := "%" + escaped + "%"
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT name
+		FROM items
+		WHERE name LIKE ? ESCAPE '\' OR name LIKE ? ESCAPE '\'
+		GROUP BY name
+		ORDER BY CASE WHEN name LIKE ? ESCAPE '\' THEN 0 ELSE 1 END, LENGTH(name), name COLLATE NOCASE
+		LIMIT ?
+	`, prefix, contains, prefix, limit)
+	if err != nil {
+		return nil, fmt.Errorf("item suggestion failed: %w", err)
+	}
+	defer rows.Close()
+
+	names := make([]string, 0, limit)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("cannot scan item suggestion: %w", err)
+		}
+		names = append(names, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read item suggestions: %w", err)
+	}
+	return names, nil
+}
+
+// LookupItemByName returns the canonical item for an exact name. WFCD carries
+// duplicate names, so prefer the max-rank mod and the highest-damage variant.
+func (s *Store) LookupItemByName(ctx context.Context, name string) (Item, bool, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Item{}, false, nil
+	}
+	var item Item
+	var mastery sql.NullInt64
+	var tradable int
+	var effectsJSON string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT i.id, i.name, i.category, i.item_type, i.mastery_rank, i.rarity, i.tradable, i.wiki_url, i.image_url, i.effects_json
+		FROM items i
+		WHERE lower(i.name) = lower(?)
+		ORDER BY
+			COALESCE((SELECT s.stat_value FROM item_stats s WHERE s.item_id = i.id AND s.form = '' AND s.stat_key = 'max_rank'), -1) DESC,
+			COALESCE((SELECT s.stat_value FROM item_stats s WHERE s.item_id = i.id AND s.form = '' AND s.stat_key = 'total_damage'), -1) DESC,
+			LENGTH(i.effects_json) DESC,
+			i.id
+		LIMIT 1
+	`, name).Scan(&item.ID, &item.Name, &item.Category, &item.ItemType, &mastery, &item.Rarity, &tradable, &item.WikiURL, &item.ImageURL, &effectsJSON)
+	if err == sql.ErrNoRows {
+		return Item{}, false, nil
+	}
+	if err != nil {
+		return Item{}, false, fmt.Errorf("item lookup failed: %w", err)
+	}
+	item.Tradable = tradable != 0
+	if mastery.Valid {
+		rank := int(mastery.Int64)
+		item.MasteryRank = &rank
+	}
+	_ = json.Unmarshal([]byte(effectsJSON), &item.Effects)
+
+	items := []Item{item}
+	if err := s.loadItemStats(ctx, items, ""); err != nil {
+		return Item{}, false, err
+	}
+	return items[0], true, nil
+}
+
+func (s *Store) loadItemStats(ctx context.Context, items []Item, form string) error {
+	if len(items) == 0 {
+		return nil
+	}
+	ids := make([]any, 0, len(items))
+	index := make(map[string]int, len(items))
+	for i := range items {
+		items[i].Stats = make(map[string]float64)
+		items[i].Units = make(map[string]string)
+		index[items[i].ID] = i
+		ids = append(ids, items[i].ID)
+	}
 
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-	statArgs := append(append([]any{}, ids...), q.Form)
-	statRows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+	statArgs := append(append([]any{}, ids...), form)
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
 		SELECT item_id, stat_key, stat_value, unit
 		FROM item_stats
 		WHERE item_id IN (%s) AND form = ?
 	`, placeholders), statArgs...)
 	if err != nil {
-		return nil, fmt.Errorf("item stat query failed: %w", err)
+		return fmt.Errorf("item stat query failed: %w", err)
 	}
-	defer statRows.Close()
-	for statRows.Next() {
+	defer rows.Close()
+	for rows.Next() {
 		var itemID, key, unit string
 		var value float64
-		if err := statRows.Scan(&itemID, &key, &value, &unit); err != nil {
-			return nil, fmt.Errorf("cannot scan item stat: %w", err)
+		if err := rows.Scan(&itemID, &key, &value, &unit); err != nil {
+			return fmt.Errorf("cannot scan item stat: %w", err)
 		}
 		if i, ok := index[itemID]; ok {
 			items[i].Stats[key] = value
 			items[i].Units[key] = unit
 		}
 	}
-	if err := statRows.Err(); err != nil {
-		return nil, fmt.Errorf("cannot read item stats: %w", err)
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("cannot read item stats: %w", err)
 	}
-	return items, nil
+	return nil
+}
+
+func escapeLike(value string) string {
+	value = strings.ReplaceAll(value, "\\", "\\\\")
+	value = strings.ReplaceAll(value, "%", "\\%")
+	value = strings.ReplaceAll(value, "_", "\\_")
+	return value
 }
 
 // CountItems returns how many items match without applying the result limit.

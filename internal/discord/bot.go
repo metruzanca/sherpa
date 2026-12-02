@@ -26,6 +26,7 @@ type Config struct {
 	Timeout         time.Duration
 	HealthAddr      string
 	StartupMessage  bool
+	CommandGuildID  string
 }
 
 // Bot owns the Discord session and the answer path.
@@ -37,9 +38,11 @@ type Bot struct {
 	Profile   *config.Profile
 	Config    Config
 
-	limiter *rateLimiter
-	sem     chan struct{}
-	health  *http.Server
+	limiter    *rateLimiter
+	sem        chan struct{}
+	health     *http.Server
+	commandMu  sync.Mutex
+	commandsOK bool
 }
 
 // New creates a bot.
@@ -81,6 +84,7 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 func (b *Bot) Start() error {
 	b.Session.AddHandler(b.onReady)
 	b.Session.AddHandler(b.onMessage)
+	b.Session.AddHandler(b.onInteraction)
 	if err := b.Session.Open(); err != nil {
 		return fmt.Errorf("cannot open Discord session: %w", err)
 	}
@@ -102,6 +106,7 @@ func (b *Bot) Stop() {
 
 func (b *Bot) onReady(s *discordgo.Session, _ *discordgo.Ready) {
 	log.Info("logged in", "username", s.State.User.Username, "bot_id", s.State.User.ID)
+	b.registerCommands(s)
 	if b.Config.StartupMessage {
 		fmt.Println("Invite Sherpa: ", inviteLink(s.State.User.ID))
 	}
@@ -406,7 +411,7 @@ func chunkText(text string, max int) []string {
 
 func inviteLink(botID string) string {
 	return "https://discord.com/oauth2/authorize?client_id=" + botID +
-		"&scope=bot&permissions=274877991936"
+		"&scope=bot%20applications.commands&permissions=274877991936"
 }
 
 type rateLimiter struct {

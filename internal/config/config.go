@@ -33,6 +33,7 @@ func setDefaults() {
 	viper.SetDefault("DB_PATH", "./data/sherpa.db")
 	viper.SetDefault("GAME_PROFILE", "./config/warframe.yaml")
 	viper.SetDefault("HEALTH_ADDR", ":8080")
+	viper.SetDefault("DISCORD_GUILD_ID", "")
 
 	viper.SetDefault("CHAT_CONTEXT_MESSAGES", 6)
 	viper.SetDefault("CHAT_MAX_TOKENS", 600)

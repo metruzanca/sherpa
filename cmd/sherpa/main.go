@@ -87,6 +87,7 @@ func runBot() {
 		Timeout:         time.Duration(config.Int("CHAT_TIMEOUT_SECONDS")) * time.Second,
 		HealthAddr:      config.String("HEALTH_ADDR"),
 		StartupMessage:  config.Bool("STARTUP_MESSAGE"),
+		CommandGuildID:  config.String("DISCORD_GUILD_ID"),
 	})
 	if err != nil {
 		log.Fatal("cannot create bot", "err", err)

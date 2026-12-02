@@ -1,0 +1,377 @@
+package discord
+
+import (
+	"context"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/bwmarrin/discordgo"
+	"github.com/charmbracelet/log"
+	"github.com/metruzanca/sherpa/internal/kb"
+)
+
+const lookupCommandName = "lookup"
+
+var effectMarkupPattern = regexp.MustCompile(`<[^>]+>`)
+
+func lookupCommand() *discordgo.ApplicationCommand {
+	return &discordgo.ApplicationCommand{
+		Name:        lookupCommandName,
+		Description: "Look up Warframe item stats",
+		Options: []*discordgo.ApplicationCommandOption{
+			{
+				Type:         discordgo.ApplicationCommandOptionString,
+				Name:         "item",
+				Description:  "Item name, for example Primed Continuity",
+				Required:     true,
+				Autocomplete: true,
+			},
+		},
+	}
+}
+
+func (b *Bot) registerCommands(s *discordgo.Session) {
+	b.commandMu.Lock()
+	defer b.commandMu.Unlock()
+	if b.commandsOK {
+		return
+	}
+	guildID := strings.TrimSpace(b.Config.CommandGuildID)
+	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guildID, []*discordgo.ApplicationCommand{lookupCommand()}); err != nil {
+		log.Error("cannot register slash commands", "err", err, "guild", guildID)
+		return
+	}
+	b.commandsOK = true
+	log.Info("slash commands registered", "guild", guildID)
+}
+
+func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	switch i.Type {
+	case discordgo.InteractionApplicationCommand:
+		if i.ApplicationCommandData().Name == lookupCommandName {
+			b.handleLookup(s, i)
+		}
+	case discordgo.InteractionApplicationCommandAutocomplete:
+		if i.ApplicationCommandData().Name == lookupCommandName {
+			b.handleLookupAutocomplete(s, i)
+		}
+	}
+}
+
+func (b *Bot) handleLookupAutocomplete(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	choices := []*discordgo.ApplicationCommandOptionChoice{}
+	query, _ := optionString(i.ApplicationCommandData().Options, "item")
+	if query != "" && b.Store != nil {
+		names, err := b.Store.SuggestItemNames(ctx, query, 25)
+		if err != nil {
+			log.Error("item autocomplete failed", "err", err, "channel", i.ChannelID)
+		} else {
+			for _, name := range names {
+				choices = append(choices, &discordgo.ApplicationCommandOptionChoice{
+					Name:  name,
+					Value: name,
+				})
+			}
+		}
+	}
+
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionApplicationCommandAutocompleteResult,
+		Data: &discordgo.InteractionResponseData{Choices: choices},
+	}); err != nil {
+		log.Error("cannot respond to item autocomplete", "err", err, "channel", i.ChannelID)
+	}
+}
+
+func (b *Bot) handleLookup(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	start := time.Now()
+	name, _ := optionString(i.ApplicationCommandData().Options, "item")
+	if name == "" {
+		b.respondInteractionError(s, i, "Pick an item from the list and try again.")
+		return
+	}
+	if b.Store == nil {
+		b.respondInteractionError(s, i, "Item stats are not available right now.")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	item, found, err := b.Store.LookupItemByName(ctx, name)
+	if err != nil {
+		log.Error("item lookup failed", "err", err, "channel", i.ChannelID)
+		b.respondInteractionError(s, i, "I hit a problem looking that up. Try again in a moment.")
+		return
+	}
+	if !found {
+		b.respondInteractionError(s, i, "I couldn't find that item. Pick one from the list and try again.")
+		return
+	}
+
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Embeds: []*discordgo.MessageEmbed{itemEmbed(item)},
+			AllowedMentions: &discordgo.MessageAllowedMentions{
+				Parse: []discordgo.AllowedMentionType{},
+			},
+		},
+	}); err != nil {
+		log.Error("cannot send item card", "err", err, "channel", i.ChannelID)
+		return
+	}
+
+	log.Info("lookup served",
+		"guild", i.GuildID,
+		"channel", i.ChannelID,
+		"user", interactionUserID(i),
+		"category", item.Category,
+		"latency", time.Since(start),
+	)
+}
+
+func (b *Bot) respondInteractionError(s *discordgo.Session, i *discordgo.InteractionCreate, message string) {
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Content: message,
+			Flags:   discordgo.MessageFlagsEphemeral,
+		},
+	}); err != nil {
+		log.Error("cannot send lookup error", "err", err, "channel", i.ChannelID)
+	}
+}
+
+func optionString(options []*discordgo.ApplicationCommandInteractionDataOption, name string) (string, bool) {
+	for _, option := range options {
+		if option.Name != name {
+			continue
+		}
+		value, ok := option.Value.(string)
+		return strings.TrimSpace(value), ok
+	}
+	return "", false
+}
+
+func interactionUserID(i *discordgo.InteractionCreate) string {
+	if i.Member != nil && i.Member.User != nil {
+		return i.Member.User.ID
+	}
+	if i.User != nil {
+		return i.User.ID
+	}
+	return ""
+}
+
+func itemEmbed(item kb.Item) *discordgo.MessageEmbed {
+	embed := &discordgo.MessageEmbed{
+		Title:       item.Name,
+		URL:         item.WikiURL,
+		Color:       itemColor(item),
+		Description: itemDescription(item),
+		Footer:      &discordgo.MessageEmbedFooter{Text: "WFCD item data"},
+	}
+	if item.Category == "Mods" && item.ImageURL != "" {
+		embed.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: item.ImageURL}
+	}
+	switch item.Category {
+	case "Mods":
+		addModFields(embed, item)
+	case "Warframes":
+		addWarframeFields(embed, item)
+	default:
+		addWeaponFields(embed, item)
+	}
+	if len(embed.Fields) == 0 {
+		if embed.Description != "" {
+			embed.Description += "\n\n"
+		}
+		embed.Description += "No stats available for this item."
+	}
+	return embed
+}
+
+func itemDescription(item kb.Item) string {
+	parts := make([]string, 0, 3)
+	switch item.Category {
+	case "Mods":
+		parts = appendNonEmpty(parts, item.ItemType, item.Rarity)
+		if item.Tradable {
+			parts = append(parts, "Tradable")
+		}
+	default:
+		if item.Category != "" && item.Category != "Warframes" {
+			parts = append(parts, item.Category)
+		}
+		parts = appendNonEmpty(parts, item.ItemType)
+	}
+	return strings.Join(parts, " · ")
+}
+
+func addModFields(embed *discordgo.MessageEmbed, item kb.Item) {
+	if effects := cleanEffects(item.Effects); effects != "" {
+		embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
+			Name:  "At Max Rank",
+			Value: truncateRunes(effects, 1024),
+		})
+	}
+	if value, ok := itemStat(item, "max_rank"); ok {
+		embed.Fields = append(embed.Fields, statField("Max Rank", value))
+	}
+	if value, ok := itemStat(item, "base_drain"); ok {
+		embed.Fields = append(embed.Fields, statField("Base Drain", value))
+	}
+}
+
+type itemStatField struct {
+	key   string
+	label string
+}
+
+var weaponStatFields = []itemStatField{
+	{"total_damage", "Total Damage"},
+	{"crit_chance", "Crit Chance"},
+	{"crit_multiplier", "Crit Damage"},
+	{"status_chance", "Status Chance"},
+	{"fire_rate", "Fire Rate"},
+	{"magazine_size", "Magazine"},
+	{"reload_time", "Reload"},
+	{"multishot", "Multishot"},
+	{"accuracy", "Accuracy"},
+}
+
+func addWeaponFields(embed *discordgo.MessageEmbed, item kb.Item) {
+	addFields(embed, item, weaponStatFields)
+	addMasteryField(embed, item)
+}
+
+var warframeStatFields = []itemStatField{
+	{"health", "Health"},
+	{"shield", "Shield"},
+	{"armor", "Armor"},
+	{"energy", "Energy"},
+	{"sprint_speed", "Sprint Speed"},
+}
+
+func addWarframeFields(embed *discordgo.MessageEmbed, item kb.Item) {
+	addFields(embed, item, warframeStatFields)
+	addMasteryField(embed, item)
+}
+
+func addFields(embed *discordgo.MessageEmbed, item kb.Item, fields []itemStatField) {
+	for _, field := range fields {
+		if value, ok := itemStat(item, field.key); ok {
+			embed.Fields = append(embed.Fields, statField(field.label, value))
+		}
+	}
+}
+
+func addMasteryField(embed *discordgo.MessageEmbed, item kb.Item) {
+	if item.MasteryRank != nil {
+		embed.Fields = append(embed.Fields, statField("Mastery", strconv.Itoa(*item.MasteryRank)))
+		return
+	}
+	if value, ok := itemStat(item, "mastery_rank"); ok {
+		embed.Fields = append(embed.Fields, statField("Mastery", value))
+	}
+}
+
+func statField(name, value string) *discordgo.MessageEmbedField {
+	return &discordgo.MessageEmbedField{Name: name, Value: value, Inline: true}
+}
+
+func itemStat(item kb.Item, key string) (string, bool) {
+	value, ok := item.Stats[key]
+	if !ok {
+		return "", false
+	}
+	text := formatItemNumber(value)
+	switch unit := item.Units[key]; unit {
+	case "":
+	case "%":
+		text += "%"
+	case "x":
+		text += "x"
+	case "s":
+		text += "s"
+	default:
+		text += " " + unit
+	}
+	return text, true
+}
+
+func formatItemNumber(value float64) string {
+	rounded := math.Round(value*100) / 100
+	return strconv.FormatFloat(rounded, 'f', -1, 64)
+}
+
+func cleanEffects(effects []string) string {
+	cleaned := make([]string, 0, len(effects))
+	for _, effect := range effects {
+		effect = strings.TrimSpace(effectMarkupPattern.ReplaceAllString(effect, ""))
+		if effect != "" {
+			cleaned = append(cleaned, effect)
+		}
+	}
+	return strings.Join(cleaned, "\n")
+}
+
+func truncateRunes(text string, max int) string {
+	runes := []rune(text)
+	if len(runes) <= max {
+		return text
+	}
+	if max <= 1 {
+		return string(runes[:max])
+	}
+	return string(runes[:max-1]) + "…"
+}
+
+func appendNonEmpty(values []string, candidates ...string) []string {
+	for _, candidate := range candidates {
+		if candidate != "" {
+			values = append(values, candidate)
+		}
+	}
+	return values
+}
+
+func itemColor(item kb.Item) int {
+	if item.Category == "Mods" {
+		switch item.Rarity {
+		case "Legendary":
+			return 0xE5E4E2
+		case "Rare":
+			return 0xE5C07B
+		case "Uncommon":
+			return 0xB8C4C9
+		case "Common":
+			return 0xB08D57
+		default:
+			return 0x5865F2
+		}
+	}
+	switch item.Category {
+	case "Primary":
+		return 0xE67E22
+	case "Secondary":
+		return 0x3498DB
+	case "Melee":
+		return 0xE74C3C
+	case "Warframes":
+		return 0x9B59B6
+	case "Arch-Gun":
+		return 0x1ABC9C
+	case "Arch-Melee":
+		return 0x16A085
+	default:
+		return 0x5865F2
+	}
+}

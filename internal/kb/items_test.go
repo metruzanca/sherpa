@@ -17,7 +17,8 @@ func TestQueryItems(t *testing.T) {
 	records := []ItemRecord{
 		{
 			ID: "soma", Name: "Soma Prime", Category: "Primary", ItemType: "Rifle",
-			WikiURL: "https://wiki.warframe.com/w/Soma/Prime",
+			WikiURL:  "https://wiki.warframe.com/w/Soma/Prime",
+			ImageURL: "https://wiki.warframe.com/images/SomaPrime.png",
 			Stats: []ItemStat{
 				{Key: "crit_multiplier", Value: 3, Unit: "x"},
 				{Key: "crit_chance", Value: 30, Unit: "%"},
@@ -33,7 +34,7 @@ func TestQueryItems(t *testing.T) {
 			Stats: []ItemStat{{Key: "armor", Value: 1000}},
 		},
 	}
-	if err := store.ReplaceItems(ctx, "test-1", records, "now"); err != nil {
+	if err := store.ReplaceItems(ctx, "test-1", 1, records, "now"); err != nil {
 		t.Fatal(err)
 	}
 	version, err := store.ItemSyncVersion(ctx)
@@ -42,6 +43,13 @@ func TestQueryItems(t *testing.T) {
 	}
 	if version != "test-1" {
 		t.Fatalf("unexpected sync version %q", version)
+	}
+	dataVersion, err := store.ItemSyncDataVersion(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dataVersion != 1 {
+		t.Fatalf("unexpected sync data version %d", dataVersion)
 	}
 
 	items, err := store.QueryItems(ctx, ItemQuery{
@@ -59,6 +67,9 @@ func TestQueryItems(t *testing.T) {
 	}
 	if items[0].Stats["crit_multiplier"] != 3.2 {
 		t.Fatalf("unexpected Vinquibus crit multiplier: %#v", items[0].Stats)
+	}
+	if items[1].ImageURL != "https://wiki.warframe.com/images/SomaPrime.png" {
+		t.Fatalf("unexpected Soma image %q", items[1].ImageURL)
 	}
 
 	count, err := store.CountItems(ctx, ItemQuery{
@@ -95,5 +106,149 @@ func TestQueryItems(t *testing.T) {
 		Filters: []ItemFilter{{Stat: "armor", Op: "DROP", Value: 1}},
 	}); err == nil {
 		t.Fatal("expected an unsupported operator error")
+	}
+}
+
+func TestSuggestItemNames(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "items.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+
+	records := []ItemRecord{
+		{ID: "primed-continuity", Name: "Primed Continuity", Category: "Mods", ItemType: "Warframe Mod"},
+		{ID: "primed-continuity-dupe", Name: "Primed Continuity", Category: "Mods", ItemType: "Warframe Mod"},
+		{ID: "primed-convulsion", Name: "Primed Convulsion", Category: "Mods", ItemType: "Secondary Mod"},
+		{ID: "continuity", Name: "Continuity", Category: "Mods", ItemType: "Warframe Mod"},
+		{ID: "unrelated", Name: "Unrelated Item", Category: "Primary", ItemType: "Rifle"},
+	}
+	if err := store.ReplaceItems(ctx, "test", 1, records, "now"); err != nil {
+		t.Fatal(err)
+	}
+
+	names, err := store.SuggestItemNames(ctx, "primed con", 25)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Primed Continuity", "Primed Convulsion"}
+	if len(names) != len(want) {
+		t.Fatalf("unexpected names: %#v", names)
+	}
+	for i := range want {
+		if names[i] != want[i] {
+			t.Fatalf("names[%d] = %q, want %q", i, names[i], want[i])
+		}
+	}
+
+	names, err = store.SuggestItemNames(ctx, "continuity", 25)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []string{"Continuity", "Primed Continuity"}
+	if len(names) != len(want) {
+		t.Fatalf("unexpected contains names: %#v", names)
+	}
+	for i := range want {
+		if names[i] != want[i] {
+			t.Fatalf("names[%d] = %q, want %q", i, names[i], want[i])
+		}
+	}
+
+	names, err = store.SuggestItemNames(ctx, "  ", 25)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 0 {
+		t.Fatalf("expected no suggestions for an empty query, got %#v", names)
+	}
+}
+
+func TestEscapeLike(t *testing.T) {
+	got := escapeLike(`a%b_c\d`)
+	want := `a\%b\_c\\d`
+	if got != want {
+		t.Fatalf("escapeLike = %q, want %q", got, want)
+	}
+}
+
+func TestLookupItemByName(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "items.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+
+	records := []ItemRecord{
+		{
+			ID: "serration-flawed", Name: "Serration", Category: "Mods", ItemType: "Primary Mod",
+			Rarity: "Uncommon", Tradable: true, Effects: []string{"+40% Damage"},
+			Stats: []ItemStat{
+				{Key: "max_rank", Value: 3, Raw: "3"},
+				{Key: "base_drain", Value: 2, Raw: "2"},
+			},
+		},
+		{
+			ID: "serration", Name: "Serration", Category: "Mods", ItemType: "Primary Mod",
+			Rarity: "Uncommon", Tradable: true, Effects: []string{"+165% Damage"},
+			ImageURL: "https://wiki.warframe.com/images/SerrationMod.png",
+			Stats: []ItemStat{
+				{Key: "max_rank", Value: 10, Raw: "10"},
+				{Key: "base_drain", Value: 4, Raw: "4"},
+			},
+		},
+		{
+			ID: "grimoire-npc", Name: "Grimoire", Category: "Secondary", ItemType: "Pistol",
+			Stats: []ItemStat{{Key: "total_damage", Value: 25, Raw: "25"}},
+		},
+		{
+			ID: "grimoire", Name: "Grimoire", Category: "Secondary", ItemType: "Pistol",
+			Stats: []ItemStat{{Key: "total_damage", Value: 150, Raw: "150"}},
+		},
+	}
+	if err := store.ReplaceItems(ctx, "test", 1, records, "now"); err != nil {
+		t.Fatal(err)
+	}
+
+	item, ok, err := store.LookupItemByName(ctx, "serration")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Fatal("expected Serration")
+	}
+	if item.ID != "serration" {
+		t.Fatalf("looked up %q, want the max-rank Serration", item.ID)
+	}
+	if item.Rarity != "Uncommon" || !item.Tradable {
+		t.Fatalf("unexpected mod metadata: %#v", item)
+	}
+	if item.Stats["max_rank"] != 10 || item.Stats["base_drain"] != 4 {
+		t.Fatalf("unexpected Serration stats: %#v", item.Stats)
+	}
+	if len(item.Effects) != 1 || item.Effects[0] != "+165% Damage" {
+		t.Fatalf("unexpected Serration effects: %#v", item.Effects)
+	}
+	if item.ImageURL != "https://wiki.warframe.com/images/SerrationMod.png" {
+		t.Fatalf("unexpected Serration image %q", item.ImageURL)
+	}
+
+	item, ok, err = store.LookupItemByName(ctx, "GRIMOIRE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok || item.ID != "grimoire" {
+		t.Fatalf("looked up %#v, want the highest-damage Grimoire", item)
+	}
+	if item.Stats["total_damage"] != 150 {
+		t.Fatalf("unexpected Grimoire damage: %#v", item.Stats)
+	}
+
+	if _, ok, err := store.LookupItemByName(ctx, "missing item"); err != nil {
+		t.Fatal(err)
+	} else if ok {
+		t.Fatal("expected a missing item")
 	}
 }

@@ -117,6 +117,7 @@ func TestParseModMaxRank(t *testing.T) {
 		"baseDrain": 4,
 		"fusionLimit": 5,
 		"tradable": true,
+		"wikiaThumbnail": "https://wiki.warframe.com/images/CriticalDecelerationMod.png?f7885",
 		"levelStats": [
 			{"stats":["+33.3% Critical Chance","-3.3% Fire Rate"]},
 			{"stats":["+200% Critical Chance","-20% Fire Rate"]}
@@ -140,6 +141,23 @@ func TestParseModMaxRank(t *testing.T) {
 	}
 	if value, ok := statValue(record, "", "mod_fire_rate"); !ok || value != -20 {
 		t.Fatalf("unexpected mod fire rate: %v %v", value, ok)
+	}
+	if record.ImageURL != "https://wiki.warframe.com/images/CriticalDecelerationMod.png" {
+		t.Fatalf("unexpected image URL %q", record.ImageURL)
+	}
+}
+
+func TestWikiThumbnail(t *testing.T) {
+	cases := map[string]string{
+		"https://wiki.warframe.com/images/PrimedConvulsionMod.png?72f2e": "https://wiki.warframe.com/images/PrimedConvulsionMod.png",
+		"https://wiki.warframe.com/images/PrimedFlowMod.png#hash":        "https://wiki.warframe.com/images/PrimedFlowMod.png",
+		"https://warframe.fandom.com/images/SerrationMod.png":            "",
+		"": "",
+	}
+	for input, want := range cases {
+		if got := wikiThumbnail(map[string]any{"wikiaThumbnail": input}); got != want {
+			t.Errorf("wikiThumbnail(%q) = %q, want %q", input, got, want)
+		}
 	}
 }
 

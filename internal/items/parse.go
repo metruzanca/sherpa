@@ -31,6 +31,7 @@ func parseItem(raw map[string]any) (kb.ItemRecord, bool) {
 		Rarity:   str(raw, "rarity"),
 		Tradable: boolean(raw, "tradable"),
 		WikiURL:  wikiURL(raw),
+		ImageURL: wikiThumbnail(raw),
 	}
 	if rank, ok := num(raw, "masteryReq"); ok {
 		value := int(rank)
@@ -249,6 +250,20 @@ func wikiURL(raw map[string]any) string {
 		return ""
 	}
 	return rawURL
+}
+
+func wikiThumbnail(raw map[string]any) string {
+	url := str(raw, "wikiaThumbnail")
+	if url == "" {
+		return ""
+	}
+	if index := strings.IndexAny(url, "?#"); index >= 0 {
+		url = url[:index]
+	}
+	if !strings.HasPrefix(url, "https://wiki.warframe.com/") {
+		return ""
+	}
+	return url
 }
 
 func num(m map[string]any, key string) (float64, bool) {

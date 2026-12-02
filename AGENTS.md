@@ -27,7 +27,7 @@ go run ./cmd/sherpa eval
 - `internal/sources/curated`: Markdown guidance adapter.
 - `internal/llm`: OpenRouter chat and embeddings clients.
 - `internal/agent`: prompt assembly, grounding rules, citation validation.
-- `internal/discord`: mention and reply adapter.
+- `internal/discord`: mention, reply, and slash command adapter.
 - `internal/eval`: golden-set runner.
 
 ## Rules
@@ -40,10 +40,12 @@ go run ./cmd/sherpa eval
 - Live prices come only from the `get_price` tool. Never guess, cache in the prompt, or use model memory for a price. Price from buy orders only; sell orders are ignored.
 - Item stats come only from the WFCD `warframe-items` data and the `query_item_stats` tool. Never guess stats from model memory.
 - Item data syncs from WFCD on container start and is version-checked. Do not vendor a snapshot.
+- Item images come only from WFCD `wikiaThumbnail` URLs on `wiki.warframe.com`.
 - Common game abbreviations live in the game profile and are expanded before retrieval. Do not hardcode them in the core.
 - Validate every emitted link against retrieved fact URLs, or public guide URLs.
 - Link only `https://wiki.warframe.com`. The Fandom wiki is retired and banned, and video links are banned because the bot cannot cite them. `TestGuidesLinkToLiveWikiOnly` fails the build if either appears under `curated/`.
 - Chat triggers only on mentions and replies to the bot.
+- Slash lookups read the WFCD item tables directly. Never route them through the LLM.
 - Use `github.com/charmbracelet/log`. Never log message text, prompts, or API keys.
 - SQLite migrations are append-only. Add a new entry, never edit a shipped one.
 - Keep the bot small. Prefer removing features over adding them.

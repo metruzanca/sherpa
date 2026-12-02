@@ -144,7 +144,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("cannot read schema version: %w", err)
 	}
 
-	migrations := []string{schemaSQL(s.dims), schemaRoleSQL, schemaItemsSQL}
+	migrations := []string{schemaSQL(s.dims), schemaRoleSQL, schemaItemsSQL, schemaItemImagesSQL}
 	for version := current; version < len(migrations); version++ {
 		tx, err := s.db.Begin()
 		if err != nil {
@@ -296,6 +296,11 @@ CREATE TABLE item_sync_state (
 CREATE INDEX idx_items_category ON items(category);
 CREATE INDEX idx_items_name ON items(name);
 CREATE INDEX idx_item_stats_key_value ON item_stats(stat_key, stat_value);
+`
+
+const schemaItemImagesSQL = `
+ALTER TABLE items ADD COLUMN image_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE item_sync_state ADD COLUMN data_version INTEGER NOT NULL DEFAULT 0;
 `
 
 // Ping checks the database connection.

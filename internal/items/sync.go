@@ -19,6 +19,9 @@ const (
 	DefaultRegistryURL = "https://registry.npmjs.org/@wfcd/items/latest"
 	// DefaultBaseURL is the jsDelivr package root for @wfcd/items.
 	DefaultBaseURL = "https://cdn.jsdelivr.net/npm/@wfcd/items"
+	// ItemDataVersion bumps when the parsed item shape changes and existing
+	// snapshots must be refreshed even when the WFCD package version is unchanged.
+	ItemDataVersion = 1
 )
 
 var dataFiles = []string{
@@ -81,7 +84,11 @@ func (s *Syncer) Sync(ctx context.Context) (stats Stats, err error) {
 		if err != nil {
 			return stats, err
 		}
-		if current == version {
+		currentDataVersion, err := s.Store.ItemSyncDataVersion(ctx)
+		if err != nil {
+			return stats, err
+		}
+		if current == version && currentDataVersion == ItemDataVersion {
 			stats.Skipped = true
 			return stats, nil
 		}
@@ -107,10 +114,10 @@ func (s *Syncer) Sync(ctx context.Context) (stats Stats, err error) {
 		}
 	}
 	stats.Items = len(records)
-	if err := s.Store.ReplaceItems(ctx, version, records, time.Now().UTC().Format(time.RFC3339)); err != nil {
+	if err := s.Store.ReplaceItems(ctx, version, ItemDataVersion, records, time.Now().UTC().Format(time.RFC3339)); err != nil {
 		return stats, err
 	}
-	log.Info("item sync finished", "version", version, "files", stats.Files, "items", stats.Items, "stats", stats.Stats)
+	log.Info("item sync finished", "version", version, "data_version", ItemDataVersion, "files", stats.Files, "items", stats.Items, "stats", stats.Stats)
 	return stats, nil
 }
 
