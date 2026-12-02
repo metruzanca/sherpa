@@ -79,7 +79,7 @@ Invite the bot with both the `bot` and `applications.commands` scopes. The invit
 
 ## Server access
 
-The bot only answers in guilds that are authorized, have their own OpenRouter key, and give the member an allowed role. All three are required for every entry point, including `/lookup`, which does not call the model.
+The bot only answers in guilds that are authorized, have their own OpenRouter key, and give the member an allowed role. All three are required for every entry point, including `/lookup`, which does not call the model. `/about` is the one exception: it requires an authorized guild and key but skips the role allowlist, so members who have not been granted a role can still read what the bot does.
 
 The guild owner and members with the Administrator permission always pass the role check. If no roles are configured, only they can use the bot.
 
@@ -118,6 +118,15 @@ Existing guilds start with no roles after the migration. Only their owner and ad
 ## Discord commands
 
 - `/lookup item:<name>`: autocomplete the synced item list, then post a stat card. No model call.
+- `/about`: post an embed with what the bot can do, its limits, and how to get access.
+
+## Beta notices
+
+While `BETA_MODE` is on, the bot records every authorized use in the `users` table: Discord ID, username, display name, guild, use count, and timestamps. Tracking always runs, so the roster is already there when beta ends. The notice itself only goes out in beta.
+
+A user sees the notice once. Mentions and replies get it by DM, because Discord only allows ephemeral messages in slash command responses. Slash commands get it as an ephemeral follow-up after the normal reply. If a user has DMs closed, the mention notice is skipped silently.
+
+Set `BETA_DISCLAIMER` to override the built-in text. Set `BETA_MODE=false` to stop the notices without losing the tracked roster.
 
 ## CLI commands
 
@@ -187,3 +196,4 @@ Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-item
 - `docs/adr/0006-refuse-ungrounded-game-answers.md`
 - `docs/adr/0007-guild-access-per-guild-keys.md`
 - `docs/adr/0008-admin-ui-and-role-access.md`
+- `docs/adr/0009-beta-user-tracking-and-about.md`

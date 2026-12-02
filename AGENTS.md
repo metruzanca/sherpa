@@ -47,6 +47,7 @@ go run ./cmd/sherpa eval
 - Link only `https://wiki.warframe.com`. The Fandom wiki is retired and banned, and video links are banned because the bot cannot cite them. `TestGuidesLinkToLiveWikiOnly` fails the build if either appears under `curated/`.
 - Chat triggers only on mentions and replies to the bot.
 - Every Discord entry point must check guild access first: mentions, replies, slash commands, and autocomplete. Require an authorized guild, a per-guild OpenRouter key, and an allowed member role.
+- `/about` keeps the guild and key check but skips the role allowlist. It exposes no guild data, and role-less members need it most.
 - Guild owners and members with the Administrator permission bypass the role allowlist. With no roles configured, only they can use the bot.
 - Use the guild's OpenRouter key for chat and embeddings. The Discord bot never falls back to a global key.
 - Unauthorized guilds get only the access message. An authorized guild whose key OpenRouter rejects with 401, 402, or 403 gets the key-error message. Members without an allowed role get the role message. Never reveal key status to an unauthorized guild.
