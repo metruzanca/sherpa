@@ -45,6 +45,10 @@ go run ./cmd/sherpa eval
 - Validate every emitted link against retrieved fact URLs, or public guide URLs.
 - Link only `https://wiki.warframe.com`. The Fandom wiki is retired and banned, and video links are banned because the bot cannot cite them. `TestGuidesLinkToLiveWikiOnly` fails the build if either appears under `curated/`.
 - Chat triggers only on mentions and replies to the bot.
+- Every Discord entry point must check guild access first: mentions, replies, slash commands, and autocomplete. Require both an authorized guild and a per-guild OpenRouter key.
+- Use the guild's OpenRouter key for chat and embeddings. The Discord bot never falls back to a global key.
+- Unauthorized guilds get only the access message. An authorized guild whose key OpenRouter rejects with 401, 402, or 403 gets the key-error message. Never reveal key status to an unauthorized guild.
+- Never log or print a full OpenRouter key. Mask it in CLI output.
 - Slash lookups read the WFCD item tables directly. Never route them through the LLM.
 - Use `github.com/charmbracelet/log`. Never log message text, prompts, or API keys.
 - SQLite migrations are append-only. Add a new entry, never edit a shipped one.

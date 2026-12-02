@@ -69,13 +69,37 @@ Matching is case-insensitive and whole-word. `SP` will not expand inside `DPS` o
 
 ```bash
 cp .env.example .env
-# fill TOKEN and OPENROUTER_API_KEY
+# fill TOKEN, then authorize a guild with its own OpenRouter key
 go build ./cmd/sherpa
 ```
 
 Enable **Message Content Intent** in the Discord Developer Portal. Sherpa only answers mentions and replies to its own messages.
 
-Invite the bot with both the `bot` and `applications.commands` scopes. The invite link printed at startup includes both. Set `DISCORD_GUILD_ID` to register slash commands in one guild for instant updates while developing.
+Invite the bot with both the `bot` and `applications.commands` scopes. The invite link printed at startup includes both. Set `DISCORD_GUILD_ID` to register slash commands in one guild for instant updates while developing. Leave it empty in production so global commands reach every authorized guild.
+
+## Server access
+
+The bot only answers in guilds that are authorized and have their own OpenRouter key. Both are required for every entry point, including `/lookup`, which does not call the model.
+
+```bash
+# Add a guild and store its key. Prefer the env var so the key stays out of shell history.
+SHERPA_GUILD_KEY=sk-or-v1-... ./sherpa guild add -guild <guild-id> -name "Server Name"
+
+# Rotate a key by running add again.
+SHERPA_GUILD_KEY=sk-or-v1-... ./sherpa guild add -guild <guild-id>
+
+# Show authorized guilds. Keys are masked.
+./sherpa guild list
+
+# Revoke a guild.
+./sherpa guild remove -guild <guild-id>
+```
+
+Unauthorized guilds, and authorized guilds without a key, get the same message: the server is not authorized, DM `ACCESS_CONTACT` on Discord to get it whitelisted. A guild with a key that OpenRouter rejects with 401, 402, or 403 gets a separate message telling the server owner to contact `ACCESS_CONTACT`. Mention denials are limited to one per guild per 60 seconds.
+
+Keys live in the SQLite database and are never logged. `sherpa backup` copies the database, so keep backups private. All authorized guilds share the same knowledge base and model. Only billing and rate limits are per guild.
+
+The bot still joins a server when it is invited. Access is enforced when someone tries to use it, so the denial message can be delivered. Unauthorized joins and attempts are logged.
 
 ## Discord commands
 
@@ -113,6 +137,11 @@ Invite the bot with both the `bot` and `applications.commands` scopes. The invit
 
 # Back up the database
 ./sherpa backup
+
+# Authorize a guild and rotate its key
+./sherpa guild add -guild <guild-id> -name "Server Name"
+./sherpa guild list
+./sherpa guild remove -guild <guild-id>
 ```
 
 The report is written to `eval/results.json` by default and is gitignored. It includes each question, answer, source hit, guidance hit, term hit, and invalid link count.
@@ -121,9 +150,11 @@ The report is written to `eval/results.json` by default and is gitignored. It in
 
 - One service, one volume mounted at `/data`.
 - Set `DB_PATH=/data/sherpa.db`.
-- Set `TOKEN`, `OPENROUTER_API_KEY`, and `GAME_PROFILE=/app/config/warframe.yaml`.
+- Set `TOKEN` and `GAME_PROFILE=/app/config/warframe.yaml`.
+- Set `OPENROUTER_API_KEY` only for CLI ingestion and evaluation. The Discord bot uses each guild's key.
 - The health endpoint is `/healthz` on `HEALTH_ADDR`.
 - Run `sherpa ingest` inside the service after the first deploy.
+- Authorize guilds from the service shell: `railway ssh`, then `/sherpa guild add -guild <id>`. The bot reads the database on the next request, so no restart is needed.
 - The container syncs item stats on start, before the bot. The sync is version-checked, so restarts are cheap.
 
 ## Item stats data
@@ -139,3 +170,4 @@ Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-item
 - `docs/adr/0004-correct-build-red-flags.md`
 - `docs/adr/0005-curated-guidance-drives-teaching.md`
 - `docs/adr/0006-refuse-ungrounded-game-answers.md`
+- `docs/adr/0007-guild-access-per-guild-keys.md`
