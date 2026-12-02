@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -236,15 +237,19 @@ func uniqueStats(stats []kb.ItemStat) []kb.ItemStat {
 }
 
 func wikiURL(raw map[string]any) string {
-	url := str(raw, "wikiaUrl")
-	if url == "" {
+	rawURL := str(raw, "wikiaUrl")
+	if rawURL == "" {
+		name := str(raw, "name")
+		if name == "" {
+			return ""
+		}
+		return "https://wiki.warframe.com/w/" + url.PathEscape(strings.ReplaceAll(name, " ", "_"))
+	}
+	rawURL = strings.Replace(rawURL, "https://warframe.fandom.com/wiki/", "https://wiki.warframe.com/w/", 1)
+	if !strings.HasPrefix(rawURL, "https://wiki.warframe.com/") {
 		return ""
 	}
-	url = strings.Replace(url, "https://warframe.fandom.com/wiki/", "https://wiki.warframe.com/w/", 1)
-	if !strings.HasPrefix(url, "https://wiki.warframe.com/") {
-		return ""
-	}
-	return url
+	return rawURL
 }
 
 func num(m map[string]any, key string) (float64, bool) {

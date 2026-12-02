@@ -93,7 +93,7 @@ questions:
     fact_type: builds
     expect_guidance: [Modding Weapons]
     expect_sources: [Forma]
-    expect_terms: [polarity]
+    expect_terms: [forma]
     max_chars: 900
 
   - id: forma-use

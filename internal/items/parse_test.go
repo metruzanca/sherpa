@@ -150,4 +150,7 @@ func TestWikiURLRejectsFandom(t *testing.T) {
 	if got := wikiURL(map[string]any{"wikiaUrl": "https://example.com/Serration"}); got != "" {
 		t.Fatalf("expected an empty URL for a non-wiki host, got %q", got)
 	}
+	if got := wikiURL(map[string]any{"name": "Primed Blunderbuss"}); got != "https://wiki.warframe.com/w/Primed_Blunderbuss" {
+		t.Fatalf("unexpected fallback URL %q", got)
+	}
 }
