@@ -46,6 +46,8 @@ func main() {
 		runAsk(os.Args[2:])
 	case "sync-items":
 		runSyncItems(os.Args[2:])
+	case "guild":
+		runGuild(os.Args[2:])
 	case "backup":
 		runBackup(os.Args[2:])
 	case "help", "-h", "--help":
@@ -62,9 +64,6 @@ func runBot() {
 	if token == "" {
 		log.Fatal("TOKEN is required")
 	}
-	if config.String("OPENROUTER_API_KEY") == "" {
-		log.Fatal("OPENROUTER_API_KEY is required")
-	}
 
 	profile := mustProfile(config.String("GAME_PROFILE"))
 	store := openStore(profile, config.String("DB_PATH"))
@@ -74,13 +73,15 @@ func runBot() {
 	defer stopBackups()
 	startBackups(backupCtx, store)
 
-	ai := newAgent(profile)
+	// Discord uses each guild's own key, supplied per request through the
+	// context. Do not fall back to a global key here.
+	ai := newAgent(profile, "")
 	ai.Items = store
 	if market, ok := ai.Prices.(*price.WarframeMarket); ok {
 		go market.Warm(context.Background())
 	}
 
-	bot, err := discord.New(token, store, newRetriever(store), ai, profile, discord.Config{
+	bot, err := discord.New(token, store, newRetriever(store, ""), ai, profile, discord.Config{
 		ContextMessages: config.Int("CHAT_CONTEXT_MESSAGES"),
 		MaxConcurrent:   config.Int("CHAT_MAX_CONCURRENT"),
 		RateLimit:       time.Duration(config.Int("CHAT_RATE_LIMIT_SECONDS")) * time.Second,
@@ -88,6 +89,8 @@ func runBot() {
 		HealthAddr:      config.String("HEALTH_ADDR"),
 		StartupMessage:  config.Bool("STARTUP_MESSAGE"),
 		CommandGuildID:  config.String("DISCORD_GUILD_ID"),
+		AccessContact:   config.String("ACCESS_CONTACT"),
+		DenialCooldown:  time.Duration(config.Int("ACCESS_DENIAL_COOLDOWN_SECONDS")) * time.Second,
 	})
 	if err != nil {
 		log.Fatal("cannot create bot", "err", err)
@@ -120,7 +123,7 @@ func runIngest(args []string) {
 	profile := mustProfile(*profilePath)
 	store := openStore(profile, *dbPath)
 	defer store.Close()
-	embedder := newEmbedder()
+	embedder := newEmbedder(requireOpenRouterKey())
 	ctx := context.Background()
 
 	ran := 0
@@ -205,6 +208,136 @@ func runSyncItems(args []string) {
 	)
 }
 
+func runGuild(args []string) {
+	if len(args) == 0 {
+		guildUsage()
+		os.Exit(2)
+	}
+	switch args[0] {
+	case "add":
+		runGuildAdd(args[1:])
+	case "remove":
+		runGuildRemove(args[1:])
+	case "list":
+		runGuildList(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "unknown guild command %q\n\n", args[0])
+		guildUsage()
+		os.Exit(2)
+	}
+}
+
+func runGuildAdd(args []string) {
+	fs := flag.NewFlagSet("guild add", flag.ExitOnError)
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	guildID := fs.String("guild", "", "Discord guild id")
+	name := fs.String("name", "", "guild name")
+	key := fs.String("key", "", "OpenRouter key (prefer SHERPA_GUILD_KEY)")
+	_ = fs.Parse(args)
+
+	id := strings.TrimSpace(*guildID)
+	if id == "" {
+		log.Fatal("-guild is required")
+	}
+	apiKey := strings.TrimSpace(*key)
+	if apiKey == "" {
+		apiKey = config.String("SHERPA_GUILD_KEY")
+	}
+	if apiKey == "" {
+		log.Fatal("an OpenRouter key is required: use -key or SHERPA_GUILD_KEY")
+	}
+
+	store := openGuildStore(*dbPath)
+	defer store.Close()
+	if err := store.UpsertGuild(context.Background(), kb.Guild{
+		ID:     id,
+		Name:   *name,
+		APIKey: apiKey,
+	}); err != nil {
+		log.Fatal("cannot authorize guild", "err", err)
+	}
+	log.Info("guild authorized", "guild", id, "name", strings.TrimSpace(*name), "key", maskKey(apiKey))
+}
+
+func runGuildRemove(args []string) {
+	fs := flag.NewFlagSet("guild remove", flag.ExitOnError)
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	guildID := fs.String("guild", "", "Discord guild id")
+	_ = fs.Parse(args)
+
+	id := strings.TrimSpace(*guildID)
+	if id == "" {
+		log.Fatal("-guild is required")
+	}
+	store := openGuildStore(*dbPath)
+	defer store.Close()
+	removed, err := store.RemoveGuild(context.Background(), id)
+	if err != nil {
+		log.Fatal("cannot remove guild", "err", err)
+	}
+	if !removed {
+		log.Info("guild was not authorized", "guild", id)
+		return
+	}
+	log.Info("guild authorization removed", "guild", id)
+}
+
+func runGuildList(args []string) {
+	fs := flag.NewFlagSet("guild list", flag.ExitOnError)
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	_ = fs.Parse(args)
+
+	store := openGuildStore(*dbPath)
+	defer store.Close()
+	guilds, err := store.ListGuilds(context.Background())
+	if err != nil {
+		log.Fatal("cannot list guilds", "err", err)
+	}
+	if len(guilds) == 0 {
+		fmt.Println("no authorized guilds")
+		return
+	}
+	fmt.Printf("%-22s %-30s %-24s %s\n", "GUILD", "NAME", "KEY", "UPDATED")
+	for _, guild := range guilds {
+		updated := ""
+		if !guild.UpdatedAt.IsZero() {
+			updated = guild.UpdatedAt.UTC().Format(time.RFC3339)
+		}
+		fmt.Printf("%-22s %-30s %-24s %s\n", guild.ID, guild.Name, maskKey(guild.APIKey), updated)
+	}
+}
+
+func openGuildStore(path string) *kb.Store {
+	store, err := kb.Open(path, config.Int("EMBEDDING_DIMENSIONS"), nil)
+	if err != nil {
+		log.Fatal("cannot open database", "path", path, "err", err)
+	}
+	return store
+}
+
+func maskKey(key string) string {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return ""
+	}
+	if len(key) <= 8 {
+		return strings.Repeat("*", len(key))
+	}
+	return key[:6] + "..." + key[len(key)-4:]
+}
+
+func guildUsage() {
+	fmt.Println(`sherpa guild commands
+
+Usage:
+  sherpa guild add -guild <id> [-name <name>] [-key <key>]
+  sherpa guild list
+  sherpa guild remove -guild <id>
+
+The key can be passed with -key or the SHERPA_GUILD_KEY environment variable.
+Re-running add rotates the key. The full key is never printed.`)
+}
+
 func runEval(args []string) {
 	fs := flag.NewFlagSet("eval", flag.ExitOnError)
 	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
@@ -220,16 +353,17 @@ func runEval(args []string) {
 	store := openStore(profile, *dbPath)
 	defer store.Close()
 
+	key := requireOpenRouterKey()
 	set, err := eval.Load(*goldenPath)
 	if err != nil {
 		log.Fatal("cannot load eval set", "err", err)
 	}
 	var ai *agent.Agent
 	if *answers {
-		ai = newAgent(profile)
+		ai = newAgent(profile, key)
 		ai.Items = store
 	}
-	summary, err := eval.Run(context.Background(), newRetriever(store), profile, set, *limit, ai)
+	summary, err := eval.Run(context.Background(), newRetriever(store, key), profile, set, *limit, ai)
 	if err != nil {
 		log.Fatal("eval failed", "err", err)
 	}
@@ -267,20 +401,21 @@ func runAsk(args []string) {
 	store := openStore(profile, *dbPath)
 	defer store.Close()
 
+	key := requireOpenRouterKey()
 	query := profile.ExpandAbbreviations(*question)
 	factType := profile.DetectFactType(query)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(config.Int("CHAT_TIMEOUT_SECONDS"))*time.Second)
 	defer cancel()
 
 	start := time.Now()
-	retrieval, err := newRetriever(store).Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
+	retrieval, err := newRetriever(store, key).Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
 	if err != nil {
 		log.Fatal("retrieval failed", "err", err)
 	}
 	retrievalDone := time.Now()
 
 	agentStart := time.Now()
-	ai := newAgent(profile)
+	ai := newAgent(profile, key)
 	ai.Items = store
 	answer, err := ai.Ask(ctx, agent.Request{
 		Prompt:     query,
@@ -419,11 +554,15 @@ func openStore(profile *config.Profile, path string) *kb.Store {
 	return store
 }
 
-func newEmbedder() llm.Embedder {
+func requireOpenRouterKey() string {
 	key := config.String("OPENROUTER_API_KEY")
 	if key == "" {
-		log.Fatal("OPENROUTER_API_KEY is required")
+		log.Fatal("OPENROUTER_API_KEY is required for this command")
 	}
+	return key
+}
+
+func newEmbedder(key string) llm.Embedder {
 	return &llm.EmbeddingClient{
 		APIKey:    key,
 		AppName:   config.BotName(),
@@ -434,11 +573,7 @@ func newEmbedder() llm.Embedder {
 	}
 }
 
-func newAgent(profile *config.Profile) *agent.Agent {
-	key := config.String("OPENROUTER_API_KEY")
-	if key == "" {
-		log.Fatal("OPENROUTER_API_KEY is required")
-	}
+func newAgent(profile *config.Profile, key string) *agent.Agent {
 	ai := &agent.Agent{
 		Client: &llm.ChatClient{
 			APIKey:          key,
@@ -480,8 +615,8 @@ func newAgent(profile *config.Profile) *agent.Agent {
 	return ai
 }
 
-func newRetriever(store *kb.Store) *retrieve.Engine {
-	return retrieve.New(store, newEmbedder(), retrieve.Config{
+func newRetriever(store *kb.Store, key string) *retrieve.Engine {
+	return retrieve.New(store, newEmbedder(key), retrieve.Config{
 		GuidanceLimit:    config.Int("GUIDANCE_LIMIT"),
 		FactLimit:        config.Int("FACT_LIMIT"),
 		PointedFactLimit: config.Int("POINTED_FACT_LIMIT"),
@@ -504,6 +639,7 @@ Usage:
   sherpa sync-items [flags]  sync structured item stats from WFCD
   sherpa eval [flags]        run the golden question set
   sherpa ask [flags]         ask one question from the CLI
+  sherpa guild <cmd> [flags] authorize guilds and manage their OpenRouter keys
   sherpa backup [flags]      copy the SQLite database
 
 Common flags:
@@ -527,6 +663,11 @@ Eval flags:
 
 Ask flags:
   -question text         question to ask through the same retrieval and agent path
+
+Guild flags:
+  -guild id              Discord guild id
+  -name name             guild name (optional)
+  -key key               OpenRouter key (prefer SHERPA_GUILD_KEY)
 
 Backup flags:
   -dir path              backup directory`)

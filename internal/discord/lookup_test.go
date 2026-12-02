@@ -12,6 +12,33 @@ func intPtr(value int) *int {
 	return &value
 }
 
+func TestInteractionFromBot(t *testing.T) {
+	if !interactionFromBot(&discordgo.InteractionCreate{
+		Interaction: &discordgo.Interaction{
+			Member: &discordgo.Member{User: &discordgo.User{Bot: true}},
+		},
+	}) {
+		t.Fatal("expected member bot to be detected")
+	}
+	if !interactionFromBot(&discordgo.InteractionCreate{
+		Interaction: &discordgo.Interaction{
+			User: &discordgo.User{Bot: true},
+		},
+	}) {
+		t.Fatal("expected user bot to be detected")
+	}
+	if interactionFromBot(&discordgo.InteractionCreate{
+		Interaction: &discordgo.Interaction{
+			Member: &discordgo.Member{User: &discordgo.User{Bot: false}},
+		},
+	}) {
+		t.Fatal("human member should not be treated as a bot")
+	}
+	if interactionFromBot(&discordgo.InteractionCreate{Interaction: &discordgo.Interaction{}}) {
+		t.Fatal("empty interaction should not be treated as a bot")
+	}
+}
+
 func embedField(embed *discordgo.MessageEmbed, name string) (string, bool) {
 	for _, field := range embed.Fields {
 		if field.Name == name {

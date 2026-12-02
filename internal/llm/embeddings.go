@@ -58,11 +58,11 @@ type embeddingResponse struct {
 
 // Embed returns one vector per input text, preserving order.
 func (c *EmbeddingClient) Embed(ctx context.Context, texts []string) ([][]float32, error) {
-	if strings.TrimSpace(c.APIKey) == "" {
-		return nil, fmt.Errorf("openrouter API key is empty")
-	}
 	if strings.TrimSpace(c.ModelName) == "" {
 		return nil, fmt.Errorf("embedding model is empty")
+	}
+	if resolveAPIKey(ctx, c.APIKey) == "" {
+		return nil, fmt.Errorf("openrouter API key is empty")
 	}
 	if len(texts) == 0 {
 		return nil, nil
@@ -132,7 +132,7 @@ func (c *EmbeddingClient) doEmbed(ctx context.Context, body []byte, want int) ([
 	if err != nil {
 		return nil, false, fmt.Errorf("cannot create embedding request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	req.Header.Set("Authorization", "Bearer "+resolveAPIKey(ctx, c.APIKey))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("HTTP-Referer", c.AppURL)
 	req.Header.Set("X-Title", c.AppName)
@@ -152,9 +152,9 @@ func (c *EmbeddingClient) doEmbed(ctx context.Context, body []byte, want int) ([
 		retry := resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError
 		var apiErr embeddingResponse
 		if json.Unmarshal(data, &apiErr) == nil && apiErr.Error != nil {
-			return nil, retry, fmt.Errorf("openrouter embeddings: %s (status %d)", apiErr.Error.Message, resp.StatusCode)
+			return nil, retry, &APIError{StatusCode: resp.StatusCode, Message: apiErr.Error.Message}
 		}
-		return nil, retry, fmt.Errorf("openrouter embeddings: status %d: %s", resp.StatusCode, truncate(string(data), 300))
+		return nil, retry, &APIError{StatusCode: resp.StatusCode, Message: truncate(string(data), 300)}
 	}
 
 	var parsed embeddingResponse
@@ -162,7 +162,7 @@ func (c *EmbeddingClient) doEmbed(ctx context.Context, body []byte, want int) ([
 		return nil, true, fmt.Errorf("cannot decode embedding response: %w", err)
 	}
 	if parsed.Error != nil {
-		return nil, false, fmt.Errorf("openrouter embeddings: %s", parsed.Error.Message)
+		return nil, false, &APIError{StatusCode: resp.StatusCode, Message: parsed.Error.Message}
 	}
 	if len(parsed.Data) != want {
 		return nil, true, fmt.Errorf("openrouter embeddings: wanted %d vectors, got %d", want, len(parsed.Data))

@@ -128,6 +128,10 @@ func Open(path string, dims int, profile *config.Profile) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if path != ":memory:" {
+		// The guild table stores OpenRouter keys, so keep the database private.
+		_ = os.Chmod(path, 0o600)
+	}
 	return store, nil
 }
 
@@ -144,7 +148,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("cannot read schema version: %w", err)
 	}
 
-	migrations := []string{schemaSQL(s.dims), schemaRoleSQL, schemaItemsSQL, schemaItemImagesSQL}
+	migrations := []string{schemaSQL(s.dims), schemaRoleSQL, schemaItemsSQL, schemaItemImagesSQL, schemaGuildsSQL}
 	for version := current; version < len(migrations); version++ {
 		tx, err := s.db.Begin()
 		if err != nil {
@@ -301,6 +305,16 @@ CREATE INDEX idx_item_stats_key_value ON item_stats(stat_key, stat_value);
 const schemaItemImagesSQL = `
 ALTER TABLE items ADD COLUMN image_url TEXT NOT NULL DEFAULT '';
 ALTER TABLE item_sync_state ADD COLUMN data_version INTEGER NOT NULL DEFAULT 0;
+`
+
+const schemaGuildsSQL = `
+CREATE TABLE guilds (
+	guild_id TEXT PRIMARY KEY,
+	name TEXT NOT NULL DEFAULT '',
+	openrouter_api_key TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
 `
 
 // Ping checks the database connection.
@@ -612,6 +626,8 @@ func (s *Store) Backup(ctx context.Context, path string) error {
 	if _, err := s.db.ExecContext(ctx, fmt.Sprintf("VACUUM INTO '%s'", quoted)); err != nil {
 		return fmt.Errorf("cannot back up database: %w", err)
 	}
+	// Backups contain guild OpenRouter keys.
+	_ = os.Chmod(path, 0o600)
 	return nil
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/agent"
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/llm"
 	"github.com/metruzanca/sherpa/internal/retrieve"
 )
 
@@ -27,6 +28,13 @@ type Config struct {
 	HealthAddr      string
 	StartupMessage  bool
 	CommandGuildID  string
+	AccessContact   string
+	DenialCooldown  time.Duration
+}
+
+// GuildAuthorizer resolves the OpenRouter key for an authorized guild.
+type GuildAuthorizer interface {
+	GuildKey(ctx context.Context, guildID string) (string, bool, error)
 }
 
 // Bot owns the Discord session and the answer path.
@@ -37,8 +45,10 @@ type Bot struct {
 	Agent     *agent.Agent
 	Profile   *config.Profile
 	Config    Config
+	Access    GuildAuthorizer
 
 	limiter    *rateLimiter
+	denial     *rateLimiter
 	sem        chan struct{}
 	health     *http.Server
 	commandMu  sync.Mutex
@@ -67,6 +77,17 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 60 * time.Second
 	}
+	if strings.TrimSpace(cfg.AccessContact) == "" {
+		cfg.AccessContact = "metruzanca"
+	}
+	if cfg.DenialCooldown <= 0 {
+		cfg.DenialCooldown = 60 * time.Second
+	}
+
+	var access GuildAuthorizer
+	if store != nil {
+		access = store
+	}
 
 	return &Bot{
 		Session:   session,
@@ -75,7 +96,9 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 		Agent:     ai,
 		Profile:   profile,
 		Config:    cfg,
+		Access:    access,
 		limiter:   newRateLimiter(cfg.RateLimit),
+		denial:    newRateLimiter(cfg.DenialCooldown),
 		sem:       make(chan struct{}, cfg.MaxConcurrent),
 	}, nil
 }
@@ -83,6 +106,7 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 // Start opens the session and registers handlers.
 func (b *Bot) Start() error {
 	b.Session.AddHandler(b.onReady)
+	b.Session.AddHandler(b.onGuildCreate)
 	b.Session.AddHandler(b.onMessage)
 	b.Session.AddHandler(b.onInteraction)
 	if err := b.Session.Open(); err != nil {
@@ -112,6 +136,81 @@ func (b *Bot) onReady(s *discordgo.Session, _ *discordgo.Ready) {
 	}
 }
 
+func (b *Bot) onGuildCreate(s *discordgo.Session, g *discordgo.GuildCreate) {
+	if g.Guild == nil || g.Guild.ID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, ok, err := b.guildKey(ctx, g.Guild.ID)
+	if err != nil {
+		log.Error("cannot check joined guild access", "err", err, "guild", g.Guild.ID)
+		return
+	}
+	if ok {
+		log.Debug("guild ready", "guild", g.Guild.ID, "name", g.Guild.Name)
+		return
+	}
+	log.Warn("unauthorized guild", "guild", g.Guild.ID, "name", g.Guild.Name)
+}
+
+// guildKey returns the guild's OpenRouter key when the guild is authorized and
+// the key is present.
+func (b *Bot) guildKey(ctx context.Context, guildID string) (string, bool, error) {
+	if b.Access == nil || strings.TrimSpace(guildID) == "" {
+		return "", false, nil
+	}
+	key, ok, err := b.Access.GuildKey(ctx, guildID)
+	if err != nil {
+		return "", false, err
+	}
+	key = strings.TrimSpace(key)
+	if !ok || key == "" {
+		return "", false, nil
+	}
+	return key, true, nil
+}
+
+func (b *Bot) denyGuild(s *discordgo.Session, m *discordgo.MessageCreate, kind string) {
+	if !b.denial.Allow(m.GuildID) {
+		log.Debug("denial reply throttled", "guild", m.GuildID)
+		return
+	}
+	log.Info("denied unauthorized guild",
+		"guild", m.GuildID,
+		"name", guildName(s, m.GuildID),
+		"user", m.Author.ID,
+		"channel", m.ChannelID,
+		"kind", kind,
+	)
+	b.reply(s, m, b.denialMessage())
+}
+
+func (b *Bot) denialMessage() string {
+	return fmt.Sprintf(
+		"This server isn't authorized to use %s. DM %s on Discord to get this server whitelisted.",
+		config.BotName(), b.Config.AccessContact,
+	)
+}
+
+func (b *Bot) keyErrorMessage() string {
+	return fmt.Sprintf(
+		"%s's key for this server isn't working. Ask the server owner to contact %s.",
+		config.BotName(), b.Config.AccessContact,
+	)
+}
+
+func guildName(s *discordgo.Session, guildID string) string {
+	if s == nil || s.State == nil {
+		return ""
+	}
+	guild, err := s.State.Guild(guildID)
+	if err != nil || guild == nil {
+		return ""
+	}
+	return guild.Name
+}
+
 func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	start := time.Now()
 	if m.Author == nil || m.Author.Bot || m.GuildID == "" || m.Message == nil {
@@ -126,6 +225,17 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	mentioned := mentionsBot(m.Content, botID)
 	replyToBot := referenced != nil && referenced.Author != nil && referenced.Author.ID == botID
 	if !mentioned && !replyToBot {
+		return
+	}
+
+	accessCtx, cancelAccess := context.WithTimeout(context.Background(), 2*time.Second)
+	key, ok, err := b.guildKey(accessCtx, m.GuildID)
+	cancelAccess()
+	if err != nil {
+		log.Error("cannot check guild access", "err", err, "guild", m.GuildID, "channel", m.ChannelID)
+	}
+	if !ok {
+		b.denyGuild(s, m, "mention")
 		return
 	}
 
@@ -165,6 +275,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), b.Config.Timeout)
 	defer cancel()
+	ctx = llm.WithAPIKey(ctx, key)
 
 	historyCh := make(chan []agent.Turn, 1)
 	go func() { historyCh <- b.history(s, m, referenced, botID) }()
@@ -204,7 +315,11 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 			"retrieval", retrievalDone.Sub(start),
 			"agent", agentDone.Sub(agentStart),
 		)
-		b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
+		if llm.IsKeyError(err) {
+			b.reply(s, m, b.keyErrorMessage())
+		} else {
+			b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
+		}
 		return
 	}
 

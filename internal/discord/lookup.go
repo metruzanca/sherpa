@@ -50,6 +50,36 @@ func (b *Bot) registerCommands(s *discordgo.Session) {
 
 func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	switch i.Type {
+	case discordgo.InteractionApplicationCommand, discordgo.InteractionApplicationCommandAutocomplete:
+	default:
+		return
+	}
+	if interactionFromBot(i) {
+		return
+	}
+
+	accessCtx, cancelAccess := context.WithTimeout(context.Background(), 2*time.Second)
+	_, ok, err := b.guildKey(accessCtx, i.GuildID)
+	cancelAccess()
+	if err != nil {
+		log.Error("cannot check guild access", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
+	}
+	if !ok {
+		if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
+			b.respondAutocomplete(s, i, nil)
+			return
+		}
+		log.Info("denied unauthorized guild command",
+			"guild", i.GuildID,
+			"user", interactionUserID(i),
+			"channel", i.ChannelID,
+			"command", i.ApplicationCommandData().Name,
+		)
+		b.respondInteractionError(s, i, b.denialMessage())
+		return
+	}
+
+	switch i.Type {
 	case discordgo.InteractionApplicationCommand:
 		if i.ApplicationCommandData().Name == lookupCommandName {
 			b.handleLookup(s, i)
@@ -65,7 +95,7 @@ func (b *Bot) handleLookupAutocomplete(s *discordgo.Session, i *discordgo.Intera
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	choices := []*discordgo.ApplicationCommandOptionChoice{}
+	var choices []*discordgo.ApplicationCommandOptionChoice
 	query, _ := optionString(i.ApplicationCommandData().Options, "item")
 	if query != "" && b.Store != nil {
 		names, err := b.Store.SuggestItemNames(ctx, query, 25)
@@ -81,6 +111,13 @@ func (b *Bot) handleLookupAutocomplete(s *discordgo.Session, i *discordgo.Intera
 		}
 	}
 
+	b.respondAutocomplete(s, i, choices)
+}
+
+func (b *Bot) respondAutocomplete(s *discordgo.Session, i *discordgo.InteractionCreate, choices []*discordgo.ApplicationCommandOptionChoice) {
+	if choices == nil {
+		choices = []*discordgo.ApplicationCommandOptionChoice{}
+	}
 	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionApplicationCommandAutocompleteResult,
 		Data: &discordgo.InteractionResponseData{Choices: choices},
@@ -145,7 +182,7 @@ func (b *Bot) respondInteractionError(s *discordgo.Session, i *discordgo.Interac
 			Flags:   discordgo.MessageFlagsEphemeral,
 		},
 	}); err != nil {
-		log.Error("cannot send lookup error", "err", err, "channel", i.ChannelID)
+		log.Error("cannot send interaction error", "err", err, "channel", i.ChannelID)
 	}
 }
 
@@ -168,6 +205,16 @@ func interactionUserID(i *discordgo.InteractionCreate) string {
 		return i.User.ID
 	}
 	return ""
+}
+
+func interactionFromBot(i *discordgo.InteractionCreate) bool {
+	if i.Member != nil && i.Member.User != nil {
+		return i.Member.User.Bot
+	}
+	if i.User != nil {
+		return i.User.Bot
+	}
+	return false
 }
 
 func itemEmbed(item kb.Item) *discordgo.MessageEmbed {

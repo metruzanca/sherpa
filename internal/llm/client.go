@@ -131,14 +131,14 @@ func (c *ChatClient) ChatLimit(ctx context.Context, system string, messages []Me
 	if maxTokens <= 0 {
 		maxTokens = c.MaxTokens
 	}
-	if strings.TrimSpace(c.APIKey) == "" {
-		return Message{}, Usage{}, errors.New("openrouter API key is empty")
-	}
 	if strings.TrimSpace(c.Model) == "" {
 		return Message{}, Usage{}, errors.New("openrouter model is empty")
 	}
 	if len(messages) == 0 {
 		return Message{}, Usage{}, errors.New("no messages to send")
+	}
+	if resolveAPIKey(ctx, c.APIKey) == "" {
+		return Message{}, Usage{}, errors.New("openrouter API key is empty")
 	}
 
 	if system = strings.TrimSpace(system); system != "" {
@@ -199,7 +199,7 @@ func (c *ChatClient) do(ctx context.Context, body []byte) (Message, Usage, bool,
 	if err != nil {
 		return Message{}, Usage{}, false, fmt.Errorf("cannot create request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	req.Header.Set("Authorization", "Bearer "+resolveAPIKey(ctx, c.APIKey))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("HTTP-Referer", c.AppURL)
 	req.Header.Set("X-Title", c.AppName)
@@ -219,9 +219,9 @@ func (c *ChatClient) do(ctx context.Context, body []byte) (Message, Usage, bool,
 		retry := resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError
 		var apiErr chatResponse
 		if json.Unmarshal(data, &apiErr) == nil && apiErr.Error != nil {
-			return Message{}, Usage{}, retry, fmt.Errorf("openrouter: %s (status %d)", apiErr.Error.Message, resp.StatusCode)
+			return Message{}, Usage{}, retry, &APIError{StatusCode: resp.StatusCode, Message: apiErr.Error.Message}
 		}
-		return Message{}, Usage{}, retry, fmt.Errorf("openrouter: status %d: %s", resp.StatusCode, truncate(string(data), 300))
+		return Message{}, Usage{}, retry, &APIError{StatusCode: resp.StatusCode, Message: truncate(string(data), 300)}
 	}
 
 	var parsed chatResponse
@@ -229,7 +229,7 @@ func (c *ChatClient) do(ctx context.Context, body []byte) (Message, Usage, bool,
 		return Message{}, Usage{}, true, fmt.Errorf("cannot decode openrouter response: %w", err)
 	}
 	if parsed.Error != nil {
-		return Message{}, parsed.Usage, false, fmt.Errorf("openrouter: %s", parsed.Error.Message)
+		return Message{}, parsed.Usage, false, &APIError{StatusCode: resp.StatusCode, Message: parsed.Error.Message}
 	}
 	if len(parsed.Choices) == 0 {
 		return Message{}, parsed.Usage, true, errors.New("openrouter returned no choices")
