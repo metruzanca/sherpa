@@ -1,16 +1,14 @@
 package main
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
-func TestMaskKey(t *testing.T) {
-	cases := map[string]string{
-		"":                          "",
-		"short":                     "*****",
-		"sk-or-v1-1234567890abcdef": "sk-or-...cdef",
-	}
-	for input, want := range cases {
-		if got := maskKey(input); got != want {
-			t.Fatalf("maskKey(%q) = %q, want %q", input, got, want)
-		}
+func TestSplitRoleIDs(t *testing.T) {
+	got := splitRoleIDs(" 123,456 789,, ")
+	want := []string{"123", "456", "789"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("splitRoleIDs = %v, want %v", got, want)
 	}
 }

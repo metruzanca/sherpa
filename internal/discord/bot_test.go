@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bwmarrin/discordgo"
+	"github.com/metruzanca/sherpa/internal/kb"
 )
 
 func TestChunkText(t *testing.T) {
@@ -54,49 +57,101 @@ func TestRateLimiter(t *testing.T) {
 }
 
 type fakeAuthorizer struct {
-	key string
-	ok  bool
-	err error
+	access kb.GuildAccess
+	ok     bool
+	err    error
 }
 
-func (f fakeAuthorizer) GuildKey(_ context.Context, _ string) (string, bool, error) {
-	return f.key, f.ok, f.err
+func (f fakeAuthorizer) GuildAccess(_ context.Context, _ string) (kb.GuildAccess, bool, error) {
+	return f.access, f.ok, f.err
 }
 
-func TestGuildKey(t *testing.T) {
-	bot := &Bot{Access: fakeAuthorizer{key: " sk-or-v1-guild ", ok: true}}
-	key, ok, err := bot.guildKey(context.Background(), "123456789012345678")
+func TestGuildAccess(t *testing.T) {
+	bot := &Bot{Access: fakeAuthorizer{access: kb.GuildAccess{APIKey: " sk-or-v1-guild "}, ok: true}}
+	access, ok, err := bot.guildAccess(context.Background(), "123456789012345678")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !ok || key != "sk-or-v1-guild" {
-		t.Fatalf("unexpected key %q ok=%t", key, ok)
+	if !ok || access.APIKey != "sk-or-v1-guild" {
+		t.Fatalf("unexpected access %+v ok=%t", access, ok)
 	}
 
-	bot = &Bot{Access: fakeAuthorizer{key: "sk-or-v1-guild", ok: false}}
-	if _, ok, err := bot.guildKey(context.Background(), "123456789012345678"); err != nil {
+	bot = &Bot{Access: fakeAuthorizer{access: kb.GuildAccess{APIKey: "sk-or-v1-guild"}}}
+	if _, ok, err := bot.guildAccess(context.Background(), "123456789012345678"); err != nil {
 		t.Fatal(err)
 	} else if ok {
 		t.Fatal("expected a missing guild to be denied")
 	}
 
-	bot = &Bot{Access: fakeAuthorizer{key: " ", ok: true}}
-	if _, ok, err := bot.guildKey(context.Background(), "123456789012345678"); err != nil {
+	bot = &Bot{Access: fakeAuthorizer{access: kb.GuildAccess{APIKey: " "}, ok: true}}
+	if _, ok, err := bot.guildAccess(context.Background(), "123456789012345678"); err != nil {
 		t.Fatal(err)
 	} else if ok {
 		t.Fatal("expected an empty key to be denied")
 	}
 
 	bot = &Bot{Access: fakeAuthorizer{err: errors.New("db down")}}
-	if _, ok, err := bot.guildKey(context.Background(), "123456789012345678"); err == nil || ok {
+	if _, ok, err := bot.guildAccess(context.Background(), "123456789012345678"); err == nil || ok {
 		t.Fatal("expected the lookup error to propagate")
 	}
 
-	bot = &Bot{Access: fakeAuthorizer{key: "sk-or-v1-guild", ok: true}}
-	if _, ok, err := bot.guildKey(context.Background(), ""); err != nil {
+	bot = &Bot{Access: fakeAuthorizer{access: kb.GuildAccess{APIKey: "sk-or-v1-guild"}, ok: true}}
+	if _, ok, err := bot.guildAccess(context.Background(), ""); err != nil {
 		t.Fatal(err)
 	} else if ok {
 		t.Fatal("expected an empty guild id to be denied")
+	}
+}
+
+func TestHasAnyRole(t *testing.T) {
+	if !hasAnyRole([]string{"a", "b"}, []string{"c", "b"}) {
+		t.Fatal("expected a role match")
+	}
+	if hasAnyRole([]string{"a"}, []string{"b"}) {
+		t.Fatal("unexpected role match")
+	}
+	if hasAnyRole(nil, []string{"a"}) {
+		t.Fatal("an empty allowlist must not match")
+	}
+	if hasAnyRole([]string{"a"}, nil) {
+		t.Fatal("a member with no roles must not match")
+	}
+}
+
+func TestHasAdministrator(t *testing.T) {
+	guild := &discordgo.Guild{
+		ID:      "guild",
+		OwnerID: "owner",
+		Roles: []*discordgo.Role{
+			{ID: "guild", Permissions: discordgo.PermissionSendMessages},
+			{ID: "admin", Permissions: discordgo.PermissionAdministrator},
+		},
+	}
+	if !hasAdministrator(guild, []string{"admin"}) {
+		t.Fatal("expected the admin role to pass")
+	}
+	if hasAdministrator(guild, nil) {
+		t.Fatal("a member with no roles must not pass")
+	}
+	if hasAdministrator(&discordgo.Guild{
+		ID: "guild",
+		Roles: []*discordgo.Role{
+			{ID: "guild", Permissions: discordgo.PermissionSendMessages},
+		},
+	}, nil) {
+		t.Fatal("unexpected administrator match")
+	}
+}
+
+func TestMemberAllowedByRole(t *testing.T) {
+	bot := &Bot{}
+	member := &discordgo.Member{Roles: []string{"role-a"}}
+	allowed, err := bot.memberAllowed("guild", "user", member, []string{"role-a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !allowed {
+		t.Fatal("expected the role to grant access")
 	}
 }
 

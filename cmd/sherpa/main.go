@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/log"
+	"github.com/metruzanca/sherpa/internal/admin"
 	"github.com/metruzanca/sherpa/internal/agent"
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/discord"
@@ -94,6 +95,19 @@ func runBot() {
 	})
 	if err != nil {
 		log.Fatal("cannot create bot", "err", err)
+	}
+
+	adminServer := admin.New(admin.Config{
+		Store:      store,
+		Username:   config.String("ADMIN_USERNAME"),
+		Password:   config.String("ADMIN_PASSWORD"),
+		SessionTTL: time.Duration(config.Int("ADMIN_SESSION_HOURS")) * time.Hour,
+	})
+	if adminServer.Enabled() {
+		bot.Admin = adminServer.Handler()
+		log.Info("admin UI enabled", "path", "/admin/")
+	} else {
+		log.Info("admin UI disabled", "reason", "ADMIN_USERNAME and ADMIN_PASSWORD are not set")
 	}
 
 	log.Info("starting Sherpa",
@@ -233,6 +247,7 @@ func runGuildAdd(args []string) {
 	guildID := fs.String("guild", "", "Discord guild id")
 	name := fs.String("name", "", "guild name")
 	key := fs.String("key", "", "OpenRouter key (prefer SHERPA_GUILD_KEY)")
+	roles := fs.String("roles", "", "comma or space separated Discord role ids")
 	_ = fs.Parse(args)
 
 	id := strings.TrimSpace(*guildID)
@@ -250,13 +265,14 @@ func runGuildAdd(args []string) {
 	store := openGuildStore(*dbPath)
 	defer store.Close()
 	if err := store.UpsertGuild(context.Background(), kb.Guild{
-		ID:     id,
-		Name:   *name,
-		APIKey: apiKey,
+		ID:           id,
+		Name:         *name,
+		APIKey:       apiKey,
+		AllowedRoles: splitRoleIDs(*roles),
 	}); err != nil {
 		log.Fatal("cannot authorize guild", "err", err)
 	}
-	log.Info("guild authorized", "guild", id, "name", strings.TrimSpace(*name), "key", maskKey(apiKey))
+	log.Info("guild authorized", "guild", id, "name", strings.TrimSpace(*name), "key", kb.MaskKey(apiKey), "roles", splitRoleIDs(*roles))
 }
 
 func runGuildRemove(args []string) {
@@ -297,13 +313,17 @@ func runGuildList(args []string) {
 		fmt.Println("no authorized guilds")
 		return
 	}
-	fmt.Printf("%-22s %-30s %-24s %s\n", "GUILD", "NAME", "KEY", "UPDATED")
+	fmt.Printf("%-22s %-30s %-24s %-24s %s\n", "GUILD", "NAME", "KEY", "ROLES", "UPDATED")
 	for _, guild := range guilds {
 		updated := ""
 		if !guild.UpdatedAt.IsZero() {
 			updated = guild.UpdatedAt.UTC().Format(time.RFC3339)
 		}
-		fmt.Printf("%-22s %-30s %-24s %s\n", guild.ID, guild.Name, maskKey(guild.APIKey), updated)
+		roles := strings.Join(guild.AllowedRoles, ",")
+		if roles == "" {
+			roles = "-"
+		}
+		fmt.Printf("%-22s %-30s %-24s %-24s %s\n", guild.ID, guild.Name, kb.MaskKey(guild.APIKey), roles, updated)
 	}
 }
 
@@ -315,27 +335,22 @@ func openGuildStore(path string) *kb.Store {
 	return store
 }
 
-func maskKey(key string) string {
-	key = strings.TrimSpace(key)
-	if key == "" {
-		return ""
-	}
-	if len(key) <= 8 {
-		return strings.Repeat("*", len(key))
-	}
-	return key[:6] + "..." + key[len(key)-4:]
+func splitRoleIDs(value string) []string {
+	return strings.Fields(strings.ReplaceAll(value, ",", " "))
 }
 
 func guildUsage() {
 	fmt.Println(`sherpa guild commands
 
 Usage:
-  sherpa guild add -guild <id> [-name <name>] [-key <key>]
+  sherpa guild add -guild <id> [-name <name>] [-roles <ids>] [-key <key>]
   sherpa guild list
   sherpa guild remove -guild <id>
 
 The key can be passed with -key or the SHERPA_GUILD_KEY environment variable.
-Re-running add rotates the key. The full key is never printed.`)
+-roles accepts comma or space separated role ids. The guild owner and admins
+always pass. Re-running add rotates the key and preserves roles when -roles is
+omitted. The full key is never printed.`)
 }
 
 func runEval(args []string) {
@@ -667,6 +682,7 @@ Ask flags:
 Guild flags:
   -guild id              Discord guild id
   -name name             guild name (optional)
+  -roles ids             comma or space separated Discord role ids
   -key key               OpenRouter key (prefer SHERPA_GUILD_KEY)
 
 Backup flags:

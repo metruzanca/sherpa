@@ -1,0 +1,43 @@
+{{template "header" .}}
+<div class="page-head">
+  <h1>Guilds</h1>
+  <a class="button" href="/admin/guilds/new">Add guild</a>
+</div>
+{{if .Guilds}}
+<table>
+  <thead>
+    <tr>
+      <th>Guild</th>
+      <th>Name</th>
+      <th>Key</th>
+      <th>Roles</th>
+      <th>Updated</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Guilds}}
+    <tr>
+      <td><code>{{.ID}}</code></td>
+      <td>{{.Name}}</td>
+      <td><code>{{.MaskedKey}}</code></td>
+      <td>
+        {{if .NoRoles}}
+        <span class="warn">No roles: owner and admins only</span>
+        {{else}}
+        {{range .Roles}}<code class="chip">{{.}}</code> {{end}}
+        {{end}}
+      </td>
+      <td>{{.Updated}}</td>
+      <td class="actions">
+        <a href="/admin/guilds/{{.ID}}">Edit</a>
+        <a class="danger" href="/admin/guilds/{{.ID}}/delete">Delete</a>
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="muted">No guilds authorized yet.</p>
+{{end}}
+{{template "footer" .}}

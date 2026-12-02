@@ -38,6 +38,10 @@ func setDefaults() {
 	viper.SetDefault("ACCESS_CONTACT", "metruzanca")
 	viper.SetDefault("ACCESS_DENIAL_COOLDOWN_SECONDS", 60)
 
+	viper.SetDefault("ADMIN_USERNAME", "")
+	viper.SetDefault("ADMIN_PASSWORD", "")
+	viper.SetDefault("ADMIN_SESSION_HOURS", 12)
+
 	viper.SetDefault("CHAT_CONTEXT_MESSAGES", 6)
 	viper.SetDefault("CHAT_MAX_TOKENS", 600)
 	viper.SetDefault("CHAT_BUILD_MAX_TOKENS", 1200)

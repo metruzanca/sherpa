@@ -59,7 +59,7 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 	}
 
 	accessCtx, cancelAccess := context.WithTimeout(context.Background(), 2*time.Second)
-	_, ok, err := b.guildKey(accessCtx, i.GuildID)
+	access, ok, err := b.guildAccess(accessCtx, i.GuildID)
 	cancelAccess()
 	if err != nil {
 		log.Error("cannot check guild access", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
@@ -76,6 +76,26 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 			"command", i.ApplicationCommandData().Name,
 		)
 		b.respondInteractionError(s, i, b.denialMessage())
+		return
+	}
+
+	allowed, err := b.memberAllowed(i.GuildID, interactionUserID(i), i.Member, access.AllowedRoles)
+	if err != nil {
+		log.Error("cannot check member roles", "err", err, "guild", i.GuildID, "user", interactionUserID(i))
+		allowed = false
+	}
+	if !allowed {
+		if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
+			b.respondAutocomplete(s, i, nil)
+			return
+		}
+		log.Info("denied member role command",
+			"guild", i.GuildID,
+			"user", interactionUserID(i),
+			"channel", i.ChannelID,
+			"command", i.ApplicationCommandData().Name,
+		)
+		b.respondInteractionError(s, i, roleDenialMessage)
 		return
 	}
 

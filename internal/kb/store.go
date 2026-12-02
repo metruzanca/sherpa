@@ -148,7 +148,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("cannot read schema version: %w", err)
 	}
 
-	migrations := []string{schemaSQL(s.dims), schemaRoleSQL, schemaItemsSQL, schemaItemImagesSQL, schemaGuildsSQL}
+	migrations := []string{schemaSQL(s.dims), schemaRoleSQL, schemaItemsSQL, schemaItemImagesSQL, schemaGuildsSQL, schemaGuildRolesSQL}
 	for version := current; version < len(migrations); version++ {
 		tx, err := s.db.Begin()
 		if err != nil {
@@ -315,6 +315,10 @@ CREATE TABLE guilds (
 	created_at TEXT NOT NULL,
 	updated_at TEXT NOT NULL
 );
+`
+
+const schemaGuildRolesSQL = `
+ALTER TABLE guilds ADD COLUMN allowed_roles TEXT NOT NULL DEFAULT '[]';
 `
 
 // Ping checks the database connection.

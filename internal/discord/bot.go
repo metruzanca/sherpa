@@ -32,9 +32,9 @@ type Config struct {
 	DenialCooldown  time.Duration
 }
 
-// GuildAuthorizer resolves the OpenRouter key for an authorized guild.
+// GuildAuthorizer resolves the access data for an authorized guild.
 type GuildAuthorizer interface {
-	GuildKey(ctx context.Context, guildID string) (string, bool, error)
+	GuildAccess(ctx context.Context, guildID string) (kb.GuildAccess, bool, error)
 }
 
 // Bot owns the Discord session and the answer path.
@@ -46,6 +46,7 @@ type Bot struct {
 	Profile   *config.Profile
 	Config    Config
 	Access    GuildAuthorizer
+	Admin     http.Handler
 
 	limiter    *rateLimiter
 	denial     *rateLimiter
@@ -142,7 +143,7 @@ func (b *Bot) onGuildCreate(s *discordgo.Session, g *discordgo.GuildCreate) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	_, ok, err := b.guildKey(ctx, g.Guild.ID)
+	_, ok, err := b.guildAccess(ctx, g.Guild.ID)
 	if err != nil {
 		log.Error("cannot check joined guild access", "err", err, "guild", g.Guild.ID)
 		return
@@ -154,21 +155,108 @@ func (b *Bot) onGuildCreate(s *discordgo.Session, g *discordgo.GuildCreate) {
 	log.Warn("unauthorized guild", "guild", g.Guild.ID, "name", g.Guild.Name)
 }
 
-// guildKey returns the guild's OpenRouter key when the guild is authorized and
+const roleDenialMessage = "You don't have a role that can use Sherpa in this server. Ask a server admin to add one of your roles."
+
+// guildAccess returns the guild's access data when the guild is authorized and
 // the key is present.
-func (b *Bot) guildKey(ctx context.Context, guildID string) (string, bool, error) {
+func (b *Bot) guildAccess(ctx context.Context, guildID string) (kb.GuildAccess, bool, error) {
 	if b.Access == nil || strings.TrimSpace(guildID) == "" {
-		return "", false, nil
+		return kb.GuildAccess{}, false, nil
 	}
-	key, ok, err := b.Access.GuildKey(ctx, guildID)
+	access, ok, err := b.Access.GuildAccess(ctx, guildID)
 	if err != nil {
-		return "", false, err
+		return kb.GuildAccess{}, false, err
 	}
-	key = strings.TrimSpace(key)
-	if !ok || key == "" {
-		return "", false, nil
+	access.APIKey = strings.TrimSpace(access.APIKey)
+	if !ok || access.APIKey == "" {
+		return kb.GuildAccess{}, false, nil
 	}
-	return key, true, nil
+	return access, true, nil
+}
+
+// memberAllowed checks the guild's role allowlist. The guild owner and members
+// with the Administrator permission always pass.
+func (b *Bot) memberAllowed(guildID, userID string, member *discordgo.Member, allowed []string) (bool, error) {
+	// The owner check comes first so it needs no member lookup.
+	guild, guildErr := b.lookupGuild(guildID)
+	if guildErr == nil && guild.OwnerID == userID {
+		return true, nil
+	}
+	roles, err := b.memberRoles(guildID, userID, member)
+	if err != nil {
+		return false, err
+	}
+	if hasAnyRole(allowed, roles) {
+		return true, nil
+	}
+	if guildErr != nil {
+		return false, guildErr
+	}
+	return hasAdministrator(guild, roles), nil
+}
+
+func (b *Bot) memberRoles(guildID, userID string, member *discordgo.Member) ([]string, error) {
+	if member != nil {
+		return member.Roles, nil
+	}
+	if b.Session == nil {
+		return nil, fmt.Errorf("discord session is not configured")
+	}
+	if b.Session.State != nil {
+		if cached, err := b.Session.State.Member(guildID, userID); err == nil && cached != nil {
+			return cached.Roles, nil
+		}
+	}
+	fetched, err := b.Session.GuildMember(guildID, userID)
+	if err != nil {
+		return nil, err
+	}
+	return fetched.Roles, nil
+}
+
+func (b *Bot) lookupGuild(guildID string) (*discordgo.Guild, error) {
+	if b.Session == nil {
+		return nil, fmt.Errorf("discord session is not configured")
+	}
+	if b.Session.State != nil {
+		if guild, err := b.Session.State.Guild(guildID); err == nil && guild != nil {
+			return guild, nil
+		}
+	}
+	return b.Session.Guild(guildID)
+}
+
+func hasAnyRole(allowed, roles []string) bool {
+	if len(allowed) == 0 || len(roles) == 0 {
+		return false
+	}
+	held := make(map[string]bool, len(roles))
+	for _, role := range roles {
+		held[role] = true
+	}
+	for _, role := range allowed {
+		if held[role] {
+			return true
+		}
+	}
+	return false
+}
+
+func hasAdministrator(guild *discordgo.Guild, roles []string) bool {
+	if guild == nil {
+		return false
+	}
+	held := make(map[string]bool, len(roles)+1)
+	held[guild.ID] = true
+	for _, role := range roles {
+		held[role] = true
+	}
+	for _, role := range guild.Roles {
+		if held[role.ID] && role.Permissions&discordgo.PermissionAdministrator != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *Bot) denyGuild(s *discordgo.Session, m *discordgo.MessageCreate, kind string) {
@@ -229,7 +317,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	}
 
 	accessCtx, cancelAccess := context.WithTimeout(context.Background(), 2*time.Second)
-	key, ok, err := b.guildKey(accessCtx, m.GuildID)
+	access, ok, err := b.guildAccess(accessCtx, m.GuildID)
 	cancelAccess()
 	if err != nil {
 		log.Error("cannot check guild access", "err", err, "guild", m.GuildID, "channel", m.ChannelID)
@@ -245,6 +333,18 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	}
 	if !b.limiter.Allow(m.Author.ID) {
 		log.Debug("rate limited", "user", m.Author.ID, "channel", m.ChannelID)
+		return
+	}
+
+	allowed, err := b.memberAllowed(m.GuildID, m.Author.ID, m.Member, access.AllowedRoles)
+	if err != nil {
+		log.Error("cannot check member roles", "err", err, "guild", m.GuildID, "user", m.Author.ID)
+		b.reply(s, m, roleDenialMessage)
+		return
+	}
+	if !allowed {
+		log.Info("denied member role", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID)
+		b.reply(s, m, roleDenialMessage)
 		return
 	}
 
@@ -275,7 +375,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), b.Config.Timeout)
 	defer cancel()
-	ctx = llm.WithAPIKey(ctx, key)
+	ctx = llm.WithAPIKey(ctx, access.APIKey)
 
 	historyCh := make(chan []agent.Turn, 1)
 	go func() { historyCh <- b.history(s, m, referenced, botID) }()
@@ -438,6 +538,12 @@ func (b *Bot) startHealth() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+	if b.Admin != nil {
+		mux.Handle("/admin/", b.Admin)
+		mux.HandleFunc("/admin", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/admin/", http.StatusFound)
+		})
+	}
 	b.health = &http.Server{Addr: b.Config.HealthAddr, Handler: mux}
 	go func() {
 		if err := b.health.ListenAndServe(); err != nil && err != http.ErrServerClosed {

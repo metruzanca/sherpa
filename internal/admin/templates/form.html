@@ -1,0 +1,27 @@
+{{template "header" .}}
+<div class="page-head">
+  <h1>{{.Title}}</h1>
+</div>
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+<form method="post" action="{{.Action}}" class="card">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label>Guild ID
+    <input name="guild_id" value="{{.Guild.ID}}" {{if not .IsNew}}readonly{{end}} required pattern="[0-9]{15,22}" autocomplete="off">
+  </label>
+  <label>Name
+    <input name="name" value="{{.Guild.Name}}" autocomplete="off">
+  </label>
+  <label>OpenRouter key
+    <input name="key" type="password" autocomplete="new-password" {{if .IsNew}}required{{end}} placeholder="{{if .IsNew}}sk-or-v1-...{{else}}Leave blank to keep {{.Guild.MaskedKey}}{{end}}">
+  </label>
+  {{if not .IsNew}}<p class="muted">Current key: <code>{{.Guild.MaskedKey}}</code></p>{{end}}
+  <label>Allowed role IDs
+    <textarea name="roles" rows="6" spellcheck="false" placeholder="One role ID per line">{{.RolesText}}</textarea>
+  </label>
+  <p class="muted">Comma, space, or newline separated. The guild owner and administrators always have access. With no roles, only they can use the bot.</p>
+  <div class="form-actions">
+    <button type="submit">Save</button>
+    <a class="button secondary" href="/admin/">Cancel</a>
+  </div>
+</form>
+{{template "footer" .}}
