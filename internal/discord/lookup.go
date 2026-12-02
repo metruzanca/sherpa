@@ -218,15 +218,20 @@ func interactionFromBot(i *discordgo.InteractionCreate) bool {
 }
 
 func itemEmbed(item kb.Item) *discordgo.MessageEmbed {
+	if item.Category == "Mods" && item.ImageURL != "" {
+		return &discordgo.MessageEmbed{
+			Title: item.Name,
+			URL:   item.WikiURL,
+			Color: itemColor(item),
+			Image: &discordgo.MessageEmbedImage{URL: item.ImageURL},
+		}
+	}
 	embed := &discordgo.MessageEmbed{
 		Title:       item.Name,
 		URL:         item.WikiURL,
 		Color:       itemColor(item),
 		Description: itemDescription(item),
 		Footer:      &discordgo.MessageEmbedFooter{Text: "WFCD item data"},
-	}
-	if item.Category == "Mods" && item.ImageURL != "" {
-		embed.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: item.ImageURL}
 	}
 	switch item.Category {
 	case "Mods":

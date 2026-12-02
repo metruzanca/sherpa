@@ -118,6 +118,9 @@ func TestItemEmbedWeapon(t *testing.T) {
 	if embed.Thumbnail != nil {
 		t.Fatalf("weapon cards should not use a thumbnail: %#v", embed.Thumbnail)
 	}
+	if embed.Image != nil {
+		t.Fatalf("weapon cards should not use an image: %#v", embed.Image)
+	}
 
 	want := map[string]string{
 		"Total Damage":  "12",
@@ -139,7 +142,7 @@ func TestItemEmbedWeapon(t *testing.T) {
 	}
 }
 
-func TestItemEmbedMod(t *testing.T) {
+func TestItemEmbedModImage(t *testing.T) {
 	item := kb.Item{
 		Name:     "Primed Convulsion",
 		Category: "Mods",
@@ -156,20 +159,49 @@ func TestItemEmbedMod(t *testing.T) {
 		Units: map[string]string{},
 	}
 	embed := itemEmbed(item)
-	if embed.Description != "Secondary Mod · Legendary · Tradable" {
+	if embed.Title != "Primed Convulsion" || embed.URL != item.WikiURL {
+		t.Fatalf("unexpected title or URL: %#v", embed)
+	}
+	if embed.Image == nil || embed.Image.URL != item.ImageURL {
+		t.Fatalf("unexpected image: %#v", embed.Image)
+	}
+	if embed.Thumbnail != nil {
+		t.Fatalf("image mods should not use a thumbnail: %#v", embed.Thumbnail)
+	}
+	if embed.Description != "" || len(embed.Fields) != 0 || embed.Footer != nil {
+		t.Fatalf("image mods should only show the title and image: %#v", embed)
+	}
+}
+
+func TestItemEmbedModWithoutImage(t *testing.T) {
+	item := kb.Item{
+		Name:     "Unfused Artifact",
+		Category: "Mods",
+		ItemType: "Plexus Mod",
+		Rarity:   "Common",
+		WikiURL:  "https://wiki.warframe.com/w/Unfused_Artifact",
+		Effects:  []string{"+10% Something"},
+		Stats: map[string]float64{
+			"max_rank":   3,
+			"base_drain": 4,
+		},
+		Units: map[string]string{},
+	}
+	embed := itemEmbed(item)
+	if embed.Description != "Plexus Mod · Common" {
 		t.Fatalf("unexpected description %q", embed.Description)
 	}
-	if embed.Thumbnail == nil || embed.Thumbnail.URL != item.ImageURL {
-		t.Fatalf("unexpected thumbnail: %#v", embed.Thumbnail)
-	}
-	if value, ok := embedField(embed, "At Max Rank"); !ok || value != "+165% Electricity" {
+	if value, ok := embedField(embed, "At Max Rank"); !ok || value != "+10% Something" {
 		t.Fatalf("unexpected effects field: %q, %v", value, ok)
 	}
-	if value, ok := embedField(embed, "Max Rank"); !ok || value != "10" {
+	if value, ok := embedField(embed, "Max Rank"); !ok || value != "3" {
 		t.Fatalf("unexpected max rank field: %q, %v", value, ok)
 	}
-	if value, ok := embedField(embed, "Base Drain"); !ok || value != "6" {
+	if value, ok := embedField(embed, "Base Drain"); !ok || value != "4" {
 		t.Fatalf("unexpected drain field: %q, %v", value, ok)
+	}
+	if embed.Image != nil || embed.Thumbnail != nil {
+		t.Fatalf("mod without an image should use the text card: %#v", embed)
 	}
 }
 

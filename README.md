@@ -17,7 +17,7 @@ Warframe is bad at teaching modding. New players stack additive damage mods, use
 - Citations are natural inline Markdown links, validated against retrieved facts.
 - Prices are live warframe.market lookups through a `get_price` tool. The bot does not store or guess prices. Prices come from online and in-game buy orders only; sell orders are ignored.
 - Item stats come from the WFCD `warframe-items` JSON, which is generated from Warframe's own data. A `query_item_stats` tool filters and ranks them by category, type, and stat. Item stats are never guessed from model memory.
-- The `/lookup` slash command autocompletes item names and posts a stat card from the same WFCD item tables. Mod cards include the wiki thumbnail when WFCD provides one. It does not call the model.
+- The `/lookup` slash command autocompletes item names and posts a stat card from the same WFCD item tables. Mod cards use the wiki mod image when WFCD provides one. It does not call the model.
 
 ## Writing a guide
 
@@ -159,7 +159,7 @@ The report is written to `eval/results.json` by default and is gitignored. It in
 
 ## Item stats data
 
-Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-items), MIT licensed, generated from Warframe's own data. The sync checks the current package version and a local parser data version, so a parser change that adds fields triggers one refresh even when the package version is unchanged. Mod thumbnails come from the WFCD `wikiaThumbnail` URL on `wiki.warframe.com`.
+Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-items), MIT licensed, generated from Warframe's own data. The sync checks the current package version and a local parser data version, so a parser change that adds fields triggers one refresh even when the package version is unchanged. Mod images come from the WFCD `wikiaThumbnail` URL on `wiki.warframe.com`.
 
 ## Design docs
 
