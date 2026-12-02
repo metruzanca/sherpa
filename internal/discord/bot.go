@@ -151,6 +151,12 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	if b.Profile != nil {
 		factType = b.Profile.DetectFactType(query)
 	}
+	resolvedPrompt := prompt
+	resolvedReply := replyText(referenced)
+	if b.Profile != nil {
+		resolvedPrompt = b.Profile.ExpandAbbreviations(resolvedPrompt)
+		resolvedReply = b.Profile.ExpandAbbreviations(resolvedReply)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), b.Config.Timeout)
 	defer cancel()
@@ -172,7 +178,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	agentStart := time.Now()
 	response, err := b.Agent.Ask(ctx, agent.Request{
-		Prompt:        prompt,
+		Prompt:        resolvedPrompt,
 		Author:        m.Author.Username,
 		History:       history,
 		Guidance:      result.Guidance,
@@ -181,7 +187,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		FactType:      factType,
 		AllowPrice:    factType == "prices",
 		ReplyToAuthor: replyAuthor(referenced),
-		ReplyToText:   replyText(referenced),
+		ReplyToText:   resolvedReply,
 		Now:           time.Now(),
 	})
 	agentDone := time.Now()

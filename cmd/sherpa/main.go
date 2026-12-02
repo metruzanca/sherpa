@@ -282,7 +282,7 @@ func runAsk(args []string) {
 	ai := newAgent(profile)
 	ai.Items = store
 	answer, err := ai.Ask(ctx, agent.Request{
-		Prompt:     *question,
+		Prompt:     query,
 		Author:     "cli",
 		Guidance:   retrieval.Guidance,
 		Facts:      retrieval.Facts,

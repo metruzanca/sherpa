@@ -163,7 +163,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 
 		if ai != nil {
 			response, err := ai.Ask(ctx, agent.Request{
-				Prompt:     question.Question,
+				Prompt:     query,
 				Author:     "eval",
 				Guidance:   retrieved.Guidance,
 				Facts:      retrieved.Facts,
