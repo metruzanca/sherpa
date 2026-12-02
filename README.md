@@ -79,13 +79,15 @@ Invite the bot with both the `bot` and `applications.commands` scopes. The invit
 
 ## Server access
 
-The bot only answers in guilds that are authorized and have their own OpenRouter key. Both are required for every entry point, including `/lookup`, which does not call the model.
+The bot only answers in guilds that are authorized, have their own OpenRouter key, and give the member an allowed role. All three are required for every entry point, including `/lookup`, which does not call the model.
+
+The guild owner and members with the Administrator permission always pass the role check. If no roles are configured, only they can use the bot.
 
 ```bash
 # Add a guild and store its key. Prefer the env var so the key stays out of shell history.
-SHERPA_GUILD_KEY=sk-or-v1-... ./sherpa guild add -guild <guild-id> -name "Server Name"
+SHERPA_GUILD_KEY=sk-or-v1-... ./sherpa guild add -guild <guild-id> -name "Server Name" -roles "<role-id>,<role-id>"
 
-# Rotate a key by running add again.
+# Rotate a key by running add again. Omit -roles to keep the current roles.
 SHERPA_GUILD_KEY=sk-or-v1-... ./sherpa guild add -guild <guild-id>
 
 # Show authorized guilds. Keys are masked.
@@ -95,11 +97,23 @@ SHERPA_GUILD_KEY=sk-or-v1-... ./sherpa guild add -guild <guild-id>
 ./sherpa guild remove -guild <guild-id>
 ```
 
-Unauthorized guilds, and authorized guilds without a key, get the same message: the server is not authorized, DM `ACCESS_CONTACT` on Discord to get it whitelisted. A guild with a key that OpenRouter rejects with 401, 402, or 403 gets a separate message telling the server owner to contact `ACCESS_CONTACT`. Mention denials are limited to one per guild per 60 seconds.
+Unauthorized guilds, and authorized guilds without a key, get the same message: the server is not authorized, DM `ACCESS_CONTACT` on Discord to get it whitelisted. A guild with a key that OpenRouter rejects with 401, 402, or 403 gets a separate message telling the server owner to contact `ACCESS_CONTACT`. Members without an allowed role get a message asking a server admin to add one of their roles. Mention denials are limited to one per guild per 60 seconds, and per-user rate limits still apply.
 
-Keys live in the SQLite database and are never logged. `sherpa backup` copies the database, so keep backups private. All authorized guilds share the same knowledge base and model. Only billing and rate limits are per guild.
+Keys live in the SQLite database and are never logged. `sherpa backup` copies the database, so keep backups private. All authorized guilds share the same knowledge base and model. Only billing, rate limits, and role access are per guild.
 
 The bot still joins a server when it is invited. Access is enforced when someone tries to use it, so the denial message can be delivered. Unauthorized joins and attempts are logged.
+
+## Admin UI
+
+Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` to enable a small web UI at `/admin/` on `HEALTH_ADDR`. Both values are required. The UI is disabled when either is empty.
+
+The UI lets you list guilds, add a guild and its OpenRouter key, rotate the key, configure allowed role IDs, and remove a guild. Keys are always shown masked. Sessions are signed HttpOnly cookies with CSRF protection.
+
+Use it over HTTPS in production. On Railway, the public domain already terminates TLS. The UI uses the same password for signing sessions, so changing the password logs out existing sessions.
+
+Role IDs are copied from Discord with Developer Mode enabled: Server Settings, Roles, right click the role, Copy Role ID. The bot does not fetch role names, so enter the numeric IDs separated by commas, spaces, or newlines.
+
+Existing guilds start with no roles after the migration. Only their owner and administrators can use the bot until at least one role is added.
 
 ## Discord commands
 
@@ -139,7 +153,7 @@ The bot still joins a server when it is invited. Access is enforced when someone
 ./sherpa backup
 
 # Authorize a guild and rotate its key
-./sherpa guild add -guild <guild-id> -name "Server Name"
+./sherpa guild add -guild <guild-id> -name "Server Name" -roles "<role-id>,<role-id>"
 ./sherpa guild list
 ./sherpa guild remove -guild <guild-id>
 ```
@@ -152,9 +166,10 @@ The report is written to `eval/results.json` by default and is gitignored. It in
 - Set `DB_PATH=/data/sherpa.db`.
 - Set `TOKEN` and `GAME_PROFILE=/app/config/warframe.yaml`.
 - Set `OPENROUTER_API_KEY` only for CLI ingestion and evaluation. The Discord bot uses each guild's key.
+- Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` to enable the admin UI at `/admin/` on the public domain. Use a long random password.
 - The health endpoint is `/healthz` on `HEALTH_ADDR`.
 - Run `sherpa ingest` inside the service after the first deploy.
-- Authorize guilds from the service shell: `railway ssh`, then `/sherpa guild add -guild <id>`. The bot reads the database on the next request, so no restart is needed.
+- Authorize guilds from the admin UI, or from the service shell: `railway ssh`, then `/sherpa guild add -guild <id>`. The bot reads the database on the next request, so no restart is needed.
 - The container syncs item stats on start, before the bot. The sync is version-checked, so restarts are cheap.
 
 ## Item stats data
@@ -171,3 +186,4 @@ Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-item
 - `docs/adr/0005-curated-guidance-drives-teaching.md`
 - `docs/adr/0006-refuse-ungrounded-game-answers.md`
 - `docs/adr/0007-guild-access-per-guild-keys.md`
+- `docs/adr/0008-admin-ui-and-role-access.md`
