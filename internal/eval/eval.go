@@ -105,13 +105,17 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 	}
 
 	for _, question := range questions {
+		query := question.Question
+		if profile != nil {
+			query = profile.ExpandAbbreviations(query)
+		}
 		factType := question.FactType
 		if factType == "" {
-			factType = profile.DetectFactType(question.Question)
+			factType = profile.DetectFactType(query)
 		}
 
 		retrieved, err := retriever.Retrieve(ctx, retrieve.Options{
-			Query:    question.Question,
+			Query:    query,
 			FactType: factType,
 		})
 		if err != nil {

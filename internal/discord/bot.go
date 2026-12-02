@@ -144,6 +144,9 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	_ = s.ChannelTyping(m.ChannelID)
 
 	query := retrievalQuery(prompt, referenced)
+	if b.Profile != nil {
+		query = b.Profile.ExpandAbbreviations(query)
+	}
 	factType := "mechanics"
 	if b.Profile != nil {
 		factType = b.Profile.DetectFactType(query)

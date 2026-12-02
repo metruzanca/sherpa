@@ -173,6 +173,13 @@ questions:
     expect_terms: [steel]
     max_chars: 500
 
+  - id: steel-path-unlock-sp
+    question: How to get SP?
+    fact_type: mechanics
+    expect_sources: [The Steel Path]
+    expect_terms: [node, teshin]
+    max_chars: 600
+
   - id: star-chart
     question: What is the Star Chart?
     fact_type: mechanics

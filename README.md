@@ -52,6 +52,18 @@ Raw source material lives in `docs/source/`. It is never ingested; the curated a
 
 Wiki coverage is controlled in `config/warframe.yaml` with `categories`, `max_pages`, and `exclude_patterns`. Start with `max_pages` low, run the eval, then raise it.
 
+## Abbreviations
+
+Common shorthand is expanded before retrieval, so the wiki search uses the full term. Add them to `config/warframe.yaml`:
+
+```yaml
+abbreviations:
+  SP: Steel Path
+  ESO: Elite Sanctuary Onslaught
+```
+
+Matching is case-insensitive and whole-word. `SP` will not expand inside `DPS` or `SPEAR`. Item stat shorthand such as `cd`, `cc`, and `sc` is handled by the item lookup tool, not this map.
+
 ## Setup
 
 ```bash

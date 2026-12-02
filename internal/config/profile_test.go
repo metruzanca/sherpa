@@ -8,6 +8,11 @@ game:
   display_name: Warframe
   default_platform: pc
   crossplay: true
+abbreviations:
+  SP: Steel Path
+  ESO: Elite Sanctuary Onslaught
+  SO: Sanctuary Onslaught
+  MR: Mastery Rank
 sources:
   - id: wiki
     name: Wiki
@@ -62,6 +67,28 @@ func TestParseProfile(t *testing.T) {
 	}
 	if profile.MaxAuthorityRank("builds") != 3 {
 		t.Fatalf("unexpected max rank %d", profile.MaxAuthorityRank("builds"))
+	}
+}
+
+func TestExpandAbbreviations(t *testing.T) {
+	profile, err := ParseProfile([]byte(testProfile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		"how to get SP?":         "how to get Steel Path?",
+		"sp farm":                "Steel Path farm",
+		"DPS":                    "DPS",
+		"SPEAR":                  "SPEAR",
+		"ESO":                    "Elite Sanctuary Onslaught",
+		"SO":                     "Sanctuary Onslaught",
+		"MR 10":                  "Mastery Rank 10",
+		"https://example.com/SP": "https://example.com/SP",
+	}
+	for input, want := range cases {
+		if got := profile.ExpandAbbreviations(input); got != want {
+			t.Errorf("ExpandAbbreviations(%q) = %q, want %q", input, got, want)
+		}
 	}
 }
 

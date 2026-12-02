@@ -40,6 +40,7 @@ go run ./cmd/sherpa eval
 - Live prices come only from the `get_price` tool. Never guess, cache in the prompt, or use model memory for a price. Price from buy orders only; sell orders are ignored.
 - Item stats come only from the WFCD `warframe-items` data and the `query_item_stats` tool. Never guess stats from model memory.
 - Item data syncs from WFCD on container start and is version-checked. Do not vendor a snapshot.
+- Common game abbreviations live in the game profile and are expanded before retrieval. Do not hardcode them in the core.
 - Validate every emitted link against retrieved fact URLs, or public guide URLs.
 - Link only `https://wiki.warframe.com`. The Fandom wiki is retired and banned, and video links are banned because the bot cannot cite them. `TestGuidesLinkToLiveWikiOnly` fails the build if either appears under `curated/`.
 - Chat triggers only on mentions and replies to the bot.

@@ -266,12 +266,13 @@ func runAsk(args []string) {
 	store := openStore(profile, *dbPath)
 	defer store.Close()
 
-	factType := profile.DetectFactType(*question)
+	query := profile.ExpandAbbreviations(*question)
+	factType := profile.DetectFactType(query)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(config.Int("CHAT_TIMEOUT_SECONDS"))*time.Second)
 	defer cancel()
 
 	start := time.Now()
-	retrieval, err := newRetriever(store).Retrieve(ctx, retrieve.Options{Query: *question, FactType: factType})
+	retrieval, err := newRetriever(store).Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
 	if err != nil {
 		log.Fatal("retrieval failed", "err", err)
 	}

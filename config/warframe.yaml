@@ -4,6 +4,19 @@ game:
   default_platform: pc
   crossplay: true
 
+# Common shorthand, expanded before retrieval. Keys are case-insensitive.
+abbreviations:
+  SP: Steel Path
+  ESO: Elite Sanctuary Onslaught
+  SO: Sanctuary Onslaught
+  NW: Nightwave
+  MR: Mastery Rank
+  TWW: The War Within
+  TNW: The New War
+  PoE: Plains of Eidolon
+  OV: Orb Vallis
+  RJ: Railjack
+
 sources:
   - id: warframe-wiki
     name: WARFRAME Wiki

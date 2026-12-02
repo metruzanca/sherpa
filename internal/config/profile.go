@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"os"
+	"regexp"
+	"sort"
 	"strings"
 	"unicode"
 
@@ -11,8 +13,15 @@ import (
 
 // Profile is the configuration for one game deployment.
 type Profile struct {
-	Game    GameConfig     `yaml:"game"`
-	Sources []SourceConfig `yaml:"sources"`
+	Game              GameConfig        `yaml:"game"`
+	Abbreviations     map[string]string `yaml:"abbreviations"`
+	Sources           []SourceConfig    `yaml:"sources"`
+	abbreviationRules []abbreviationRule
+}
+
+type abbreviationRule struct {
+	pattern   *regexp.Regexp
+	expansion string
 }
 
 // GameConfig names the game and its defaults.
@@ -113,7 +122,61 @@ func (p *Profile) Validate() error {
 			}
 		}
 	}
+	for key, value := range p.Abbreviations {
+		if strings.TrimSpace(key) == "" {
+			return fmt.Errorf("abbreviation has an empty key")
+		}
+		if strings.TrimSpace(value) == "" {
+			return fmt.Errorf("abbreviation %q has an empty expansion", key)
+		}
+	}
+	p.buildAbbreviations()
 	return nil
+}
+
+// buildAbbreviations compiles the profile's shorthand into whole-word,
+// case-insensitive replacements.
+func (p *Profile) buildAbbreviations() {
+	p.abbreviationRules = p.abbreviationRules[:0]
+	type entry struct {
+		key       string
+		expansion string
+	}
+	entries := make([]entry, 0, len(p.Abbreviations))
+	for key, expansion := range p.Abbreviations {
+		key = strings.TrimSpace(key)
+		expansion = strings.TrimSpace(expansion)
+		if key == "" || expansion == "" {
+			continue
+		}
+		entries = append(entries, entry{key: key, expansion: expansion})
+	}
+	sort.Slice(entries, func(i, j int) bool { return len(entries[i].key) > len(entries[j].key) })
+	for _, item := range entries {
+		p.abbreviationRules = append(p.abbreviationRules, abbreviationRule{
+			pattern:   regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(item.key) + `\b`),
+			expansion: item.expansion,
+		})
+	}
+}
+
+// ExpandAbbreviations replaces known shorthand with the full term. It works on
+// whole words and skips URL tokens, so links are not corrupted.
+func (p *Profile) ExpandAbbreviations(text string) string {
+	if p == nil || len(p.abbreviationRules) == 0 {
+		return text
+	}
+	fields := strings.Fields(text)
+	for i, field := range fields {
+		if strings.Contains(field, "://") {
+			continue
+		}
+		for _, rule := range p.abbreviationRules {
+			field = rule.pattern.ReplaceAllString(field, rule.expansion)
+		}
+		fields[i] = field
+	}
+	return strings.Join(fields, " ")
 }
 
 // Source finds a source by ID.
