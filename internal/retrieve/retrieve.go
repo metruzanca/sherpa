@@ -91,10 +91,11 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 	intent := detectQueryIntent(opts.Query)
 	useGuidance := isAdviceQuery(opts.Query, opts.FactType)
+	searchQuery := expandAcquisitionQuery(opts.Query, intent)
 
 	var queryVector []float32
 	if !e.Config.DisableVector {
-		queryVector = e.embed(ctx, opts.Query, &result)
+		queryVector = e.embed(ctx, searchQuery, &result)
 	}
 	if useGuidance {
 		guidanceLimit := e.Config.GuidanceLimit * 2
@@ -102,7 +103,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 			guidanceLimit = 4
 		}
 		guidanceHits, err := e.Store.Search(ctx, kb.SearchOptions{
-			Query:       opts.Query,
+			Query:       searchQuery,
 			Vector:      queryVector,
 			FactType:    opts.FactType,
 			Role:        "guidance",
@@ -153,7 +154,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{
-		Query:            opts.Query,
+		Query:            searchQuery,
 		Vector:           queryVector,
 		FactType:         opts.FactType,
 		Role:             "facts",
@@ -333,6 +334,28 @@ type queryIntent struct {
 	definition  bool
 	acquisition bool
 	subject     string
+}
+
+// expandAcquisitionQuery adds unlock and access synonyms to "how to get"
+// questions, so the overview that holds the unlock steps ranks above reward
+// sections. Where and farm questions are left alone because those are drop
+// lookups.
+func expandAcquisitionQuery(query string, intent queryIntent) string {
+	if !intent.acquisition {
+		return query
+	}
+	lower := strings.ToLower(query)
+	if strings.Contains(lower, "unlock") || strings.Contains(lower, "access") {
+		return query
+	}
+	for _, phrase := range []string{
+		"how to get", "how do i get", "how can i get", "how to obtain", "how to acquire",
+	} {
+		if strings.Contains(lower, phrase) {
+			return query + " unlock access"
+		}
+	}
+	return query
 }
 
 func detectQueryIntent(query string) queryIntent {

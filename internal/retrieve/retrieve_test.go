@@ -254,6 +254,21 @@ func TestIsAdviceQuery(t *testing.T) {
 	}
 }
 
+func TestExpandAcquisitionQuery(t *testing.T) {
+	cases := map[string]string{
+		"How to get Steel Path?":    "How to get Steel Path? unlock access",
+		"How do I get Kuva Lich?":   "How do I get Kuva Lich? unlock access",
+		"How to unlock Steel Path?": "How to unlock Steel Path?",
+		"Where do I farm Forma?":    "Where do I farm Forma?",
+		"Where do I get Forma?":     "Where do I get Forma?",
+	}
+	for input, want := range cases {
+		if got := expandAcquisitionQuery(input, detectQueryIntent(input)); got != want {
+			t.Errorf("expandAcquisitionQuery(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestRelatedTitles(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
