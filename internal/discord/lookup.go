@@ -40,7 +40,7 @@ func (b *Bot) registerCommands(s *discordgo.Session) {
 		return
 	}
 	guildID := strings.TrimSpace(b.Config.CommandGuildID)
-	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guildID, []*discordgo.ApplicationCommand{lookupCommand()}); err != nil {
+	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guildID, []*discordgo.ApplicationCommand{lookupCommand(), aboutCommand()}); err != nil {
 		log.Error("cannot register slash commands", "err", err, "guild", guildID)
 		return
 	}
@@ -79,6 +79,24 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 
+	command := ""
+	if i.Type == discordgo.InteractionApplicationCommand {
+		command = i.ApplicationCommandData().Name
+	}
+
+	// /about describes the bot without touching guild role data, so it skips the
+	// role allowlist. It still requires an authorized guild and key.
+	if command == aboutCommandName {
+		useCtx, cancelUse := context.WithTimeout(context.Background(), 2*time.Second)
+		notice := b.trackUse(useCtx, i.GuildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
+		cancelUse()
+		b.handleAbout(s, i)
+		if notice {
+			b.sendBetaNoticeEphemeral(s, i)
+		}
+		return
+	}
+
 	allowed, err := b.memberAllowed(i.GuildID, interactionUserID(i), i.Member, access.AllowedRoles)
 	if err != nil {
 		log.Error("cannot check member roles", "err", err, "guild", i.GuildID, "user", interactionUserID(i))
@@ -99,15 +117,22 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 
-	switch i.Type {
-	case discordgo.InteractionApplicationCommand:
-		if i.ApplicationCommandData().Name == lookupCommandName {
-			b.handleLookup(s, i)
-		}
-	case discordgo.InteractionApplicationCommandAutocomplete:
+	if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
 		if i.ApplicationCommandData().Name == lookupCommandName {
 			b.handleLookupAutocomplete(s, i)
 		}
+		return
+	}
+
+	if command != lookupCommandName {
+		return
+	}
+	useCtx, cancelUse := context.WithTimeout(context.Background(), 2*time.Second)
+	notice := b.trackUse(useCtx, i.GuildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
+	cancelUse()
+	b.handleLookup(s, i)
+	if notice {
+		b.sendBetaNoticeEphemeral(s, i)
 	}
 }
 
@@ -225,6 +250,31 @@ func interactionUserID(i *discordgo.InteractionCreate) string {
 		return i.User.ID
 	}
 	return ""
+}
+
+func interactionUserName(i *discordgo.InteractionCreate) string {
+	if i.Member != nil && i.Member.User != nil {
+		return i.Member.User.Username
+	}
+	if i.User != nil {
+		return i.User.Username
+	}
+	return ""
+}
+
+func interactionDisplayName(i *discordgo.InteractionCreate) string {
+	if i.Member != nil {
+		if name := strings.TrimSpace(i.Member.Nick); name != "" {
+			return name
+		}
+		if i.Member.User != nil && i.Member.User.GlobalName != "" {
+			return i.Member.User.GlobalName
+		}
+	}
+	if i.User != nil && i.User.GlobalName != "" {
+		return i.User.GlobalName
+	}
+	return interactionUserName(i)
 }
 
 func interactionFromBot(i *discordgo.InteractionCreate) bool {

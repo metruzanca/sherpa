@@ -21,6 +21,8 @@ func setDefaults() {
 	viper.SetDefault("COMMUNITY_NAME", "")
 	viper.SetDefault("LOG_FORMAT", "")
 	viper.SetDefault("STARTUP_MESSAGE", true)
+	viper.SetDefault("BETA_MODE", true)
+	viper.SetDefault("BETA_DISCLAIMER", "")
 
 	viper.SetDefault("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 	viper.SetDefault("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash-1017")

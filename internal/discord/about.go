@@ -1,0 +1,95 @@
+package discord
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/bwmarrin/discordgo"
+	"github.com/charmbracelet/log"
+	"github.com/metruzanca/sherpa/internal/config"
+)
+
+const (
+	aboutCommandName = "about"
+	aboutColor       = 0x5865f2
+)
+
+func aboutCommand() *discordgo.ApplicationCommand {
+	return &discordgo.ApplicationCommand{
+		Name:        aboutCommandName,
+		Description: "Show what the bot can do",
+	}
+}
+
+func (b *Bot) handleAbout(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Embeds: []*discordgo.MessageEmbed{aboutEmbed(b.Profile, b.Config.AccessContact, b.Config.BetaMode)},
+			AllowedMentions: &discordgo.MessageAllowedMentions{
+				Parse: []discordgo.AllowedMentionType{},
+			},
+		},
+	}); err != nil {
+		log.Error("cannot send about card", "err", err, "channel", i.ChannelID)
+	}
+}
+
+// aboutEmbed describes the bot's capabilities and its limits. The game name
+// comes from the profile so the core stays game-agnostic.
+func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.MessageEmbed {
+	name := config.BotName()
+	game := gameName(profile)
+
+	description := fmt.Sprintf("%s answers game questions from a curated knowledge base.", name)
+	if game != "" {
+		description = fmt.Sprintf("%s answers %s questions from a curated knowledge base.", name, game)
+	}
+
+	fields := []*discordgo.MessageEmbedField{
+		{
+			Name:  "Ask a question",
+			Value: "Mention the bot or reply to one of its messages in a channel. Answers cite the sources they use.",
+		},
+		{
+			Name:  "Item stats",
+			Value: "`/lookup item:<name>` shows a card with current stats, straight from item data. No model involved.",
+		},
+		{
+			Name:  "Limits",
+			Value: "Answers come only from curated sources, so a missing topic gets a refusal instead of a guess. Prices come from live buy orders only. Check anything you plan to trade.",
+		},
+	}
+
+	access := "This server needs an allowed role to use commands."
+	if trimmed := strings.TrimSpace(contact); trimmed != "" {
+		access = fmt.Sprintf("This server needs an allowed role to use commands. Ask a server admin, or contact %s.", trimmed)
+	}
+	fields = append(fields, &discordgo.MessageEmbedField{Name: "Access", Value: access})
+
+	footer := ""
+	if beta {
+		footer = "Beta build"
+	}
+
+	embed := &discordgo.MessageEmbed{
+		Title:       name,
+		Description: description,
+		Color:       aboutColor,
+		Fields:      fields,
+	}
+	if footer != "" {
+		embed.Footer = &discordgo.MessageEmbedFooter{Text: footer}
+	}
+	return embed
+}
+
+func gameName(profile *config.Profile) string {
+	if profile == nil {
+		return ""
+	}
+	if name := strings.TrimSpace(profile.Game.DisplayName); name != "" {
+		return name
+	}
+	return strings.TrimSpace(profile.Game.Name)
+}

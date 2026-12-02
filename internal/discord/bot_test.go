@@ -11,6 +11,11 @@ import (
 	"github.com/metruzanca/sherpa/internal/kb"
 )
 
+const (
+	testGuildID = "123456789012345678"
+	testUserID  = "423456789012345678"
+)
+
 func TestChunkText(t *testing.T) {
 	text := strings.Repeat("This is a long answer about damage scaling. ", 120)
 	chunks := chunkText(text, 100)
@@ -168,5 +173,113 @@ func TestDenialMessages(t *testing.T) {
 	keyError := bot.keyErrorMessage()
 	if !strings.Contains(keyError, "isn't working") || !strings.Contains(keyError, "helper") {
 		t.Fatalf("unexpected key error message %q", keyError)
+	}
+}
+
+type fakeTracker struct {
+	tracked  []kb.User
+	claims   int
+	claimed  bool
+	trackErr error
+	claimErr error
+}
+
+func (f *fakeTracker) TrackUser(_ context.Context, user kb.User) error {
+	f.tracked = append(f.tracked, user)
+	return f.trackErr
+}
+
+func (f *fakeTracker) ClaimDisclaimer(_ context.Context, _ string) (bool, error) {
+	f.claims++
+	return f.claimed, f.claimErr
+}
+
+func TestTrackUse(t *testing.T) {
+	tracker := &fakeTracker{claimed: true}
+	bot := &Bot{Users: tracker, Config: Config{BetaMode: true}}
+
+	notice := bot.trackUse(context.Background(), testGuildID, testUserID, "tester", "The Tester")
+	if !notice {
+		t.Fatal("expected the first use to claim the notice")
+	}
+	if len(tracker.tracked) != 1 {
+		t.Fatalf("expected one tracked user, got %d", len(tracker.tracked))
+	}
+	user := tracker.tracked[0]
+	if user.ID != testUserID || user.Username != "tester" || user.DisplayName != "The Tester" || user.GuildID != testGuildID {
+		t.Fatalf("unexpected tracked user: %#v", user)
+	}
+	if tracker.claims != 1 {
+		t.Fatalf("expected one claim, got %d", tracker.claims)
+	}
+
+	// A user who already saw the notice still gets tracked.
+	tracker.claimed = false
+	if bot.trackUse(context.Background(), testGuildID, testUserID, "tester", "") {
+		t.Fatal("expected the second use to skip the notice")
+	}
+	if len(tracker.tracked) != 2 {
+		t.Fatalf("expected the second use to be tracked, got %d", len(tracker.tracked))
+	}
+}
+
+func TestTrackUseWithoutBetaMode(t *testing.T) {
+	tracker := &fakeTracker{claimed: true}
+	bot := &Bot{Users: tracker, Config: Config{BetaMode: false}}
+
+	if bot.trackUse(context.Background(), testGuildID, testUserID, "tester", "") {
+		t.Fatal("beta mode is off, no notice should be sent")
+	}
+	if len(tracker.tracked) != 1 {
+		t.Fatal("tracking should run even when beta mode is off")
+	}
+	if tracker.claims != 0 {
+		t.Fatal("beta mode is off, the notice must not be claimed")
+	}
+}
+
+func TestTrackUseSkipsWithoutTracker(t *testing.T) {
+	bot := &Bot{Config: Config{BetaMode: true}}
+	if bot.trackUse(context.Background(), testGuildID, testUserID, "tester", "") {
+		t.Fatal("no tracker should mean no notice")
+	}
+}
+
+func TestTrackUseSkipsEmptyUser(t *testing.T) {
+	tracker := &fakeTracker{claimed: true}
+	bot := &Bot{Users: tracker, Config: Config{BetaMode: true}}
+	if bot.trackUse(context.Background(), testGuildID, "", "tester", "") {
+		t.Fatal("an empty user id should mean no notice")
+	}
+	if len(tracker.tracked) != 0 {
+		t.Fatal("an empty user id should not be tracked")
+	}
+}
+
+func TestTrackUseSurvivesStorageErrors(t *testing.T) {
+	tracker := &fakeTracker{claimed: true, trackErr: errors.New("db down")}
+	bot := &Bot{Users: tracker, Config: Config{BetaMode: true}}
+	if bot.trackUse(context.Background(), testGuildID, testUserID, "tester", "") {
+		t.Fatal("a tracking error should mean no notice")
+	}
+	if tracker.claims != 0 {
+		t.Fatal("a tracking error must not claim the notice")
+	}
+
+	tracker = &fakeTracker{claimErr: errors.New("db down")}
+	bot = &Bot{Users: tracker, Config: Config{BetaMode: true}}
+	if bot.trackUse(context.Background(), testGuildID, testUserID, "tester", "") {
+		t.Fatal("a claim error should mean no notice")
+	}
+}
+
+func TestBetaDisclaimer(t *testing.T) {
+	bot := &Bot{}
+	if got := bot.betaDisclaimer(); !strings.Contains(got, "beta") {
+		t.Fatalf("unexpected default notice %q", got)
+	}
+	bot = &Bot{Config: Config{BetaDisclaimer: " custom notice "}}
+	if got := bot.betaDisclaimer(); got != "custom notice" {
+		t.Fatalf("unexpected custom notice %q", got)
 	}
 }

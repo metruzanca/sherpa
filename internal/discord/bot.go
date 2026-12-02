@@ -30,11 +30,19 @@ type Config struct {
 	CommandGuildID  string
 	AccessContact   string
 	DenialCooldown  time.Duration
+	BetaMode        bool
+	BetaDisclaimer  string
 }
 
 // GuildAuthorizer resolves the access data for an authorized guild.
 type GuildAuthorizer interface {
 	GuildAccess(ctx context.Context, guildID string) (kb.GuildAccess, bool, error)
+}
+
+// UserTracker records a use and the one-time beta notice.
+type UserTracker interface {
+	TrackUser(ctx context.Context, user kb.User) error
+	ClaimDisclaimer(ctx context.Context, userID string) (bool, error)
 }
 
 // Bot owns the Discord session and the answer path.
@@ -46,6 +54,7 @@ type Bot struct {
 	Profile   *config.Profile
 	Config    Config
 	Access    GuildAuthorizer
+	Users     UserTracker
 	Admin     http.Handler
 
 	limiter    *rateLimiter
@@ -86,8 +95,10 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 	}
 
 	var access GuildAuthorizer
+	var users UserTracker
 	if store != nil {
 		access = store
+		users = store
 	}
 
 	return &Bot{
@@ -98,6 +109,7 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 		Profile:   profile,
 		Config:    cfg,
 		Access:    access,
+		Users:     users,
 		limiter:   newRateLimiter(cfg.RateLimit),
 		denial:    newRateLimiter(cfg.DenialCooldown),
 		sem:       make(chan struct{}, cfg.MaxConcurrent),
@@ -288,6 +300,65 @@ func (b *Bot) keyErrorMessage() string {
 	)
 }
 
+// betaDisclaimer returns the notice shown on a user's first authorized use.
+func (b *Bot) betaDisclaimer() string {
+	if text := strings.TrimSpace(b.Config.BetaDisclaimer); text != "" {
+		return text
+	}
+	return fmt.Sprintf(
+		"Heads up, %s is in beta. I answer from a curated knowledge base and can be wrong. Use /about to see what I can do.",
+		config.BotName(),
+	)
+}
+
+// trackUse records a use and reports whether this use should send the beta
+// notice. Storage failures are logged and never block the caller.
+func (b *Bot) trackUse(ctx context.Context, guildID, userID, username, displayName string) bool {
+	if b.Users == nil || strings.TrimSpace(userID) == "" {
+		return false
+	}
+	if err := b.Users.TrackUser(ctx, kb.User{
+		ID:          userID,
+		Username:    username,
+		DisplayName: displayName,
+		GuildID:     guildID,
+	}); err != nil {
+		log.Error("cannot track user", "err", err, "user", userID)
+		return false
+	}
+	if !b.Config.BetaMode {
+		return false
+	}
+	claimed, err := b.Users.ClaimDisclaimer(ctx, userID)
+	if err != nil {
+		log.Error("cannot claim beta notice", "err", err, "user", userID)
+		return false
+	}
+	return claimed
+}
+
+// sendBetaNoticeDM sends the notice to a user who used a mention or reply.
+func (b *Bot) sendBetaNoticeDM(s *discordgo.Session, userID string) {
+	channel, err := s.UserChannelCreate(userID)
+	if err != nil {
+		log.Debug("cannot open beta notice DM", "err", err, "user", userID)
+		return
+	}
+	if _, err := s.ChannelMessageSend(channel.ID, b.betaDisclaimer()); err != nil {
+		log.Debug("cannot send beta notice DM", "err", err, "user", userID)
+	}
+}
+
+// sendBetaNoticeEphemeral sends the notice as a follow-up to a slash command.
+func (b *Bot) sendBetaNoticeEphemeral(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	if _, err := s.FollowupMessageCreate(i.Interaction, true, &discordgo.WebhookParams{
+		Content: b.betaDisclaimer(),
+		Flags:   discordgo.MessageFlagsEphemeral,
+	}); err != nil {
+		log.Debug("cannot send beta notice", "err", err, "channel", i.ChannelID)
+	}
+}
+
 func guildName(s *discordgo.Session, guildID string) string {
 	if s == nil || s.State == nil {
 		return ""
@@ -346,6 +417,17 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		log.Info("denied member role", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID)
 		b.reply(s, m, roleDenialMessage)
 		return
+	}
+
+	useCtx, cancelUse := context.WithTimeout(context.Background(), 2*time.Second)
+	displayName := m.Author.GlobalName
+	if displayName == "" {
+		displayName = m.Author.Username
+	}
+	notice := b.trackUse(useCtx, m.GuildID, m.Author.ID, m.Author.Username, displayName)
+	cancelUse()
+	if notice {
+		go b.sendBetaNoticeDM(s, m.Author.ID)
 	}
 
 	select {

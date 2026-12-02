@@ -92,6 +92,8 @@ func runBot() {
 		CommandGuildID:  config.String("DISCORD_GUILD_ID"),
 		AccessContact:   config.String("ACCESS_CONTACT"),
 		DenialCooldown:  time.Duration(config.Int("ACCESS_DENIAL_COOLDOWN_SECONDS")) * time.Second,
+		BetaMode:        config.Bool("BETA_MODE"),
+		BetaDisclaimer:  config.String("BETA_DISCLAIMER"),
 	})
 	if err != nil {
 		log.Fatal("cannot create bot", "err", err)
