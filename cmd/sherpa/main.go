@@ -218,33 +218,6 @@ func runStartupIngest(profile *config.Profile) {
 		"chunks", result.Chunks,
 		"errors", result.Errors,
 	)
-	runStartupEval(ctx, profile, store, key)
-}
-
-// runStartupEval checks retrieval against the refreshed corpus. It does not
-// generate answers, so it does not spend chat tokens on every deploy.
-func runStartupEval(ctx context.Context, profile *config.Profile, store *kb.Store, key string) {
-	set, err := eval.Load("./eval/warframe.yaml")
-	if err != nil {
-		log.Warn("startup eval skipped", "err", err)
-		return
-	}
-	summary, err := eval.Run(ctx, newRetriever(store, key), profile, set, 0, nil)
-	if err != nil {
-		log.Warn("startup eval failed", "err", err)
-		return
-	}
-	log.Info("startup eval finished",
-		"questions", summary.Questions,
-		"source_hits", summary.SourceHits,
-		"guidance_questions", summary.GuidanceQuestions,
-		"guidance_hits", summary.GuidanceHits,
-		"terms_hit", summary.TermsHit,
-		"terms_total", summary.TermsTotal,
-	)
-	if summary.SourceHits < summary.Questions {
-		log.Warn("startup eval has source misses", "misses", summary.Questions-summary.SourceHits)
-	}
 }
 
 func runIngest(args []string) {
