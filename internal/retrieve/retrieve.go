@@ -43,6 +43,7 @@ type Options struct {
 type Result struct {
 	Guidance []kb.Guidance
 	Facts    []kb.Chunk
+	Items    []kb.Item
 	Weak     bool
 	Warnings []string
 }
@@ -170,6 +171,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		return result, err
 	}
 	result.Facts = facts
+
+	items, err := e.Store.FindItemMentions(ctx, opts.Query, 3)
+	if err != nil {
+		result.Warnings = append(result.Warnings, "item lookup failed: "+err.Error())
+	} else {
+		result.Items = items
+	}
 
 	result.Weak = len(result.Facts) == 0 || kb.TopRelevance(result.Facts) < e.Config.WeakScore
 	return result, nil

@@ -317,3 +317,28 @@ func TestEmbeddingTimeoutFallsBackToText(t *testing.T) {
 		t.Fatalf("expected an embedding timeout warning, got %#v", result.Warnings)
 	}
 }
+
+func TestRetrieveAttachesItemMentions(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.ReplaceItems(ctx, "test", 2, []kb.ItemRecord{
+		{ID: "primed-streamline", Name: "Primed Streamline", Category: "Mods", ItemType: "Warframe Mod", Unreleased: true},
+	}, "now"); err != nil {
+		t.Fatal(err)
+	}
+
+	engine := New(store, fakeEmbedder{}, Config{DisableVector: true})
+	result, err := engine.Retrieve(ctx, Options{
+		Query:    "How to get Primed Streamline?",
+		FactType: "items",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Items) != 1 {
+		t.Fatalf("expected one item match, got %#v", result.Items)
+	}
+	if result.Items[0].Name != "Primed Streamline" || !result.Items[0].Unreleased {
+		t.Fatalf("unexpected item match: %#v", result.Items[0])
+	}
+}
