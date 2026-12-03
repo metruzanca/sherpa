@@ -29,20 +29,44 @@ func TestChunkText(t *testing.T) {
 	}
 }
 
-func TestAnswerMessageUsesEmbed(t *testing.T) {
-	text := "Serration adds base damage. [Source](https://wiki.warframe.com/w/Serration)"
-	data := answerMessage(text)
-	if data.Content != "" {
-		t.Fatalf("answer must not use message content: %q", data.Content)
+func TestSuppressLinkPreviews(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "masked link",
+			in:   "Serration adds [base damage](https://wiki.warframe.com/w/Serration).",
+			want: "Serration adds [base damage](<https://wiki.warframe.com/w/Serration>).",
+		},
+		{
+			name: "link with parentheses",
+			in:   "[Vinquibus](https://wiki.warframe.com/w/Vinquibus_(Primary)) leads.",
+			want: "[Vinquibus](<https://wiki.warframe.com/w/Vinquibus_(Primary)>) leads.",
+		},
+		{
+			name: "multiple links",
+			in:   "[A](https://wiki.warframe.com/w/A) and [B](https://wiki.warframe.com/w/B)",
+			want: "[A](<https://wiki.warframe.com/w/A>) and [B](<https://wiki.warframe.com/w/B>)",
+		},
+		{
+			name: "already suppressed",
+			in:   "[Serration](<https://wiki.warframe.com/w/Serration>)",
+			want: "[Serration](<https://wiki.warframe.com/w/Serration>)",
+		},
+		{
+			name: "no links",
+			in:   "No links here.",
+			want: "No links here.",
+		},
 	}
-	if len(data.Embeds) != 1 {
-		t.Fatalf("expected one answer embed, got %d", len(data.Embeds))
-	}
-	if data.Embeds[0].Description != text {
-		t.Fatalf("unexpected embed description %q", data.Embeds[0].Description)
-	}
-	if data.AllowedMentions == nil || len(data.AllowedMentions.Parse) != 0 {
-		t.Fatal("answer embeds must not parse mentions")
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := suppressLinkPreviews(test.in); got != test.want {
+				t.Fatalf("suppressLinkPreviews(%q) = %q, want %q", test.in, got, test.want)
+			}
+		})
 	}
 }
 

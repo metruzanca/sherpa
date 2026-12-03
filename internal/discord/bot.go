@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"regexp"
 	"runtime/debug"
 	"sort"
 	"strings"
@@ -21,8 +22,9 @@ import (
 	"github.com/metruzanca/sherpa/internal/retrieve"
 )
 
-// answerColor is the accent stripe on answer embeds.
-const answerColor = 0x5865f2
+// answerMarkdownLink matches masked links whose destination is a URL. The
+// URL may contain one level of balanced parentheses, which wiki page names do.
+var answerMarkdownLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)`)
 
 // Config controls Discord behavior.
 type Config struct {
@@ -797,9 +799,15 @@ func (b *Bot) history(s *discordgo.Session, current *discordgo.MessageCreate, re
 }
 
 func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text string) {
-	chunks := chunkText(text, 4000)
+	chunks := chunkText(suppressLinkPreviews(text), 1990)
 	for index, chunk := range chunks {
-		data := answerMessage(chunk)
+		data := &discordgo.MessageSend{
+			Content: chunk,
+			AllowedMentions: &discordgo.MessageAllowedMentions{
+				Parse:       []discordgo.AllowedMentionType{discordgo.AllowedMentionTypeUsers},
+				RepliedUser: false,
+			},
+		}
 		if index == 0 {
 			data.Reference = &discordgo.MessageReference{
 				MessageID: m.ID,
@@ -814,18 +822,10 @@ func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text strin
 	}
 }
 
-// answerMessage wraps answer text in an embed. Links inside an embed do not
-// unfurl into preview cards, which keeps cited answers compact in a channel.
-func answerMessage(text string) *discordgo.MessageSend {
-	return &discordgo.MessageSend{
-		Embeds: []*discordgo.MessageEmbed{{
-			Description: text,
-			Color:       answerColor,
-		}},
-		AllowedMentions: &discordgo.MessageAllowedMentions{
-			Parse: []discordgo.AllowedMentionType{},
-		},
-	}
+// suppressLinkPreviews wraps each masked-link destination in angle brackets.
+// Discord still renders the masked link, but does not unfurl a preview card.
+func suppressLinkPreviews(text string) string {
+	return answerMarkdownLink.ReplaceAllString(text, `[$1](<$2>)`)
 }
 
 func (b *Bot) startHealth() {
