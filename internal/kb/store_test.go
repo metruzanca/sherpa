@@ -236,6 +236,39 @@ func TestGuildErrorsMigrationIsIdempotent(t *testing.T) {
 	defer store.Close()
 }
 
+func TestItemReleaseMigrationRepairsMissingColumn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	store, err := Open(path, 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`ALTER TABLE items DROP COLUMN unreleased`); err != nil {
+		store.Close()
+		t.Fatalf("cannot simulate old schema: %v", err)
+	}
+	if _, err := store.db.Exec(`DELETE FROM schema_migrations WHERE version = 10`); err != nil {
+		store.Close()
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err = Open(path, 3, nil)
+	if err != nil {
+		t.Fatalf("reopening with the missing item release column failed: %v", err)
+	}
+	defer store.Close()
+
+	var count int
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'unreleased'`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatal("item release migration did not restore the unreleased column")
+	}
+}
+
 func TestBackup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "test.db")
 	store, err := Open(path, 3, nil)

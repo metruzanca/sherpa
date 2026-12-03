@@ -163,6 +163,7 @@ func (s *Store) migrate() error {
 		{sql: schemaGuildRolesSQL},
 		{sql: schemaUsersSQL},
 		{apply: applyGuildErrorsMigration},
+		{apply: applyItemReleaseMigration},
 	}
 	for version := current; version < len(migrations); version++ {
 		tx, err := s.db.Begin()
@@ -199,6 +200,12 @@ func applyGuildErrorsMigration(tx *sql.Tx) error {
 		return err
 	}
 	return addColumnIfMissing(tx, "guilds", "last_error_kind", `ALTER TABLE guilds ADD COLUMN last_error_kind TEXT NOT NULL DEFAULT ''`)
+}
+
+// applyItemReleaseMigration repairs databases that recorded the item release
+// migration before it existed. It is a no-op on a current schema.
+func applyItemReleaseMigration(tx *sql.Tx) error {
+	return addColumnIfMissing(tx, "items", "unreleased", `ALTER TABLE items ADD COLUMN unreleased INTEGER NOT NULL DEFAULT 0`)
 }
 
 func addColumnIfMissing(tx *sql.Tx, table, column, statement string) error {
