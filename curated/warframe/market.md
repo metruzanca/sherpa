@@ -2,7 +2,7 @@
 title: Using warframe.market
 audience: new
 patch: current
-reviewed_at: 2026-12-01
+reviewed_at: 2026-12-03
 fact_type: prices
 priority: 10
 related_pages:
@@ -16,24 +16,40 @@ related_pages:
 
 warframe.market is a player-run trading board. It is not an auction house. Players post buy orders and sell orders, then meet in a Clan Dojo or at Maroo's Bazaar to trade platinum for items.
 
-## Sell orders are not the value
+## Two tabs, two prices
 
-Sell orders are listings from players who are selling. They are mostly used for cheap ducat parts and quick sales. The lowest sell listing often says more about someone trying to move an item fast than about what the item is worth. Do not use sell orders to price an item.
+The site has a Sellers tab and a Buyers tab. They are not the same market.
 
-## Buy orders are the value
+- The Sellers tab is sell orders: players listing what they have, at the price they want. This is the normal market. Most players buy here, and most sellers list here.
+- The Buyers tab is buy orders: players offering to buy, usually below the Sellers tab. Many of them are flippers trying to buy low. It is not the normal value.
 
-A buy order is what another player is willing to pay. Only count buy orders from players who are online or in game, because an offline player cannot trade.
+## Price from the Sellers tab
 
-Sort the reachable buy orders from highest to lowest. Take the top five. The average is the typical value. The highest buy is the best price a seller can accept right now.
+- The cheapest online or in-game sell listing is what a buyer can pay right now.
+- The top-five sell average is the typical asking price.
+- If you are selling, list near the top-five sell average and wait. The highest buy order is the fast-sale price, and it is usually lower.
+- The gap between the sell average and the buy average is the flip margin, not the item's value.
+
+## Ranked mods and arcanes
+
+A ranked mod or arcane is a different product at each rank. Unranked and max rank trade at very different prices. Always say which rank a price is for. Do not mix ranks in an average.
 
 ## How to read a price
 
-- The top-five average is the price to quote.
-- The highest reachable buy is the actionable price.
-- If the top few are close, the price is stable.
-- If the highest is far above the rest, call it an outlier and quote the average.
-- Never quote an offline or invisible buyer.
-- If there are no reachable buy orders, say there is no reachable buy order. Do not guess.
+- Quote the top-five sell average as the typical price.
+- The lowest reachable sell listing is the buy-now price.
+- If the top few sell listings are close, the price is stable.
+- If the cheapest listing is far below the rest, call it an outlier and quote the average.
+- Never quote an offline or invisible order.
+- If there are no reachable sell orders, say so. Do not guess.
+
+## Volume and trend
+
+Price alone does not tell you whether an item sells. Closed trades show real demand.
+
+- High 48-hour volume means the item moves quickly.
+- A high price with no volume is a listing, not a market.
+- Compare the recent median with the 90-day trend to see if the price is rising or falling.
 
 ## Platform and crossplay
 
@@ -42,7 +58,8 @@ Default to PC with crossplay. Crossplay orders are reachable when both players h
 ## How to talk about prices
 
 - Name warframe.market.
-- Say "the top-five average is about X platinum" and "the best reachable buy right now is Y".
+- Say "the cheapest sell listing is X platinum" and "the top-five sell average is about Y".
+- If you mention the Buyers tab, call it the instant-sale or flip price and say it is below the normal market.
 - Do not invent a price.
 - Link the item page only if the user asks where the price came from.
 

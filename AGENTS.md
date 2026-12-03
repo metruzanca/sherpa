@@ -48,7 +48,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 - Keep Warframe specifics in the profile, an adapter, or `internal/sources/warframe`, never in the core.
 - A matched guide drives structure, emphasis, and recommendation. Facts fill in current numbers, drops, and patches. Guidance never overrides facts.
 - Game facts come only from retrieved chunks or a live tool. If the corpus does not cover a fact, refuse. Model knowledge is not a source.
-- Live prices come only from `get_price`, from buy orders; ignore sell orders. Never guess, cache in the prompt, or use model memory.
+- Live prices come only from `get_price`, `get_price_history`, and `get_market_activity`. Sell orders (the Sellers tab) are the normal market value; buy orders are lower flip and instant-sale offers. Never guess, cache in the prompt, or use model memory.
 - Item stats come only from WFCD `warframe-items` via `query_item_stats`, and every named item gets its deterministic WFCD lookup before the model answers.
 - An item WFCD marks unreleased is not obtainable. Say so plainly, name no source, and never recommend it.
 - Item data syncs from WFCD at container start and is version-checked. Do not vendor a snapshot. Images come only from WFCD `wikiaThumbnail` URLs on `wiki.warframe.com`.

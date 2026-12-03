@@ -68,7 +68,7 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 		},
 		{
 			Name:  "Limits",
-			Value: "Answers come only from curated sources, so a missing topic gets a refusal instead of a guess. Prices come from live buy orders only. Check anything you plan to trade.",
+			Value: "Answers come only from curated sources, so a missing topic gets a refusal instead of a guess. Prices come from live warframe.market listings, with the Sellers tab as the normal value. Check anything you plan to trade.",
 		},
 	}
 
