@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"regexp"
 	"runtime/debug"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,7 +31,7 @@ var suppressedMarkdownLink = regexp.MustCompile(`\]\(<(https?://[^<>\s]+)>\)`)
 
 // Config controls Discord behavior.
 type Config struct {
-	ContextMessages int
+	ContextMessages int // maximum replies followed up a reply chain
 	MaxConcurrent   int
 	RateLimit       time.Duration
 	QueueWait       time.Duration
@@ -540,6 +539,11 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	if !mentioned && !replyToBot {
 		return
 	}
+	if mentioned {
+		// A mention answers from that message alone. Drop the reply target so
+		// no other message, image, or link leaks into the answer.
+		referenced = nil
+	}
 
 	kind := "mention"
 	if !mentioned {
@@ -651,8 +655,13 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	defer cancel()
 	ctx = llm.WithAPIKey(ctx, access.APIKey)
 
-	historyCh := make(chan []agent.Turn, 1)
-	go func() { historyCh <- b.history(s, m, referenced, botID) }()
+	var historyCh chan []agent.Turn
+	if replyToBot && !mentioned {
+		// Only a reply to the bot gets conversation context, and only along
+		// the reply chain.
+		historyCh = make(chan []agent.Turn, 1)
+		go func() { historyCh <- b.replyHistory(s, m, referenced, botID) }()
+	}
 
 	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
 	if err != nil {
@@ -677,7 +686,10 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"weak", result.Weak,
 	)
 	retrievalDone := time.Now()
-	history := <-historyCh
+	var history []agent.Turn
+	if historyCh != nil {
+		history = <-historyCh
+	}
 
 	agentStart := time.Now()
 	response, err := b.Agent.Ask(ctx, agent.Request{
@@ -762,33 +774,80 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	)
 }
 
-func (b *Bot) history(s *discordgo.Session, current *discordgo.MessageCreate, referenced *discordgo.Message, botID string) []agent.Turn {
+// replyHistory follows reply references up from the bot message being
+// answered. It never reads the surrounding channel, so the model sees only
+// the reply chain: the current reply, the bot message, and the messages above
+// it that were also replies.
+func (b *Bot) replyHistory(s *discordgo.Session, current *discordgo.MessageCreate, referenced *discordgo.Message, botID string) []agent.Turn {
+	if referenced == nil {
+		return nil
+	}
 	limit := b.Config.ContextMessages
-	messages, err := s.ChannelMessages(current.ChannelID, limit, current.ID, "", "")
-	if err != nil {
-		log.Warn("cannot fetch channel history", "err", err, "channel", current.ChannelID)
-		messages = nil
+	if limit <= 0 {
+		limit = 6
 	}
-
-	seen := make(map[string]bool)
-	collected := make([]*discordgo.Message, 0, len(messages))
-	if referenced != nil && referenced.ID != current.ID {
-		// The referenced message is sent separately as the reply target.
-		seen[referenced.ID] = true
-	}
-	for _, message := range messages {
-		if message.ID == current.ID || seen[message.ID] {
-			continue
-		}
-		seen[message.ID] = true
-		collected = append(collected, message)
-	}
-	sort.Slice(collected, func(i, j int) bool {
-		return collected[i].Timestamp.Before(collected[j].Timestamp)
+	messages := replyChain(referenced, current.ID, limit, func(channelID, messageID string) (*discordgo.Message, error) {
+		return s.ChannelMessage(channelID, messageID)
 	})
+	return replyTurns(messages, botID)
+}
 
-	turns := make([]agent.Turn, 0, len(collected))
-	for _, message := range collected {
+// replyChain returns the messages above start, oldest first, by following
+// reply references only. It stops at the limit, a missing reference, a fetch
+// error, or a reference that loops back on itself.
+func replyChain(start *discordgo.Message, stopID string, limit int, fetch func(channelID, messageID string) (*discordgo.Message, error)) []*discordgo.Message {
+	if start == nil || limit <= 0 {
+		return nil
+	}
+	seen := map[string]bool{start.ID: true}
+	if stopID != "" {
+		seen[stopID] = true
+	}
+	out := make([]*discordgo.Message, 0, limit)
+	parent := replyParent(start)
+	if parent == nil && start.MessageReference == nil && start.ChannelID != "" && start.ID != "" {
+		// Gateway reply targets are sometimes partial. Fetch the full message
+		// so its own reference is available.
+		if full, err := fetch(start.ChannelID, start.ID); err == nil {
+			parent = replyParent(full)
+		}
+	}
+	for parent != nil && len(out) < limit {
+		if seen[parent.MessageID] {
+			break
+		}
+		seen[parent.MessageID] = true
+		channelID := parent.ChannelID
+		if channelID == "" {
+			channelID = start.ChannelID
+		}
+		message, err := fetch(channelID, parent.MessageID)
+		if err != nil || message == nil {
+			break
+		}
+		out = append(out, message)
+		parent = replyParent(message)
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+func replyParent(message *discordgo.Message) *discordgo.MessageReference {
+	if message == nil || message.MessageReference == nil {
+		return nil
+	}
+	reference := message.MessageReference
+	if reference.MessageID == "" || reference.MessageID == message.ID {
+		return nil
+	}
+	return reference
+}
+
+func replyTurns(messages []*discordgo.Message, botID string) []agent.Turn {
+	turns := make([]agent.Turn, 0, len(messages))
+	for _, message := range messages {
 		if message.Author == nil || strings.TrimSpace(message.Content) == "" {
 			continue
 		}
@@ -924,11 +983,13 @@ func cleanPrompt(content, botID string) string {
 }
 
 func retrievalQuery(prompt string, referenced *discordgo.Message) string {
+	// The current prompt goes first so a long reply target cannot push the
+	// actual question past the query cap.
 	parts := make([]string, 0, 2)
+	parts = append(parts, prompt)
 	if referenced != nil && strings.TrimSpace(referenced.Content) != "" {
 		parts = append(parts, normalizeChatLinks(referenced.Content))
 	}
-	parts = append(parts, prompt)
 	query := strings.Join(parts, "\n")
 	const maxQuery = 1000
 	if len([]rune(query)) > maxQuery {

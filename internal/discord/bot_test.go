@@ -109,6 +109,196 @@ func TestReplyTextNormalizesChatLinks(t *testing.T) {
 	}
 }
 
+func TestReplyChainFollowsReferencesOldestFirst(t *testing.T) {
+	botID := "bot"
+	start := &discordgo.Message{
+		ID:        "3",
+		ChannelID: "chan",
+		Author:    &discordgo.User{ID: botID, Username: "sherpa"},
+		MessageReference: &discordgo.MessageReference{
+			MessageID: "2",
+			ChannelID: "chan",
+		},
+	}
+	messages := map[string]*discordgo.Message{
+		"2": {
+			ID:        "2",
+			ChannelID: "chan",
+			Content:   "and on shotguns?",
+			Author:    &discordgo.User{ID: "user", Username: "tester"},
+			MessageReference: &discordgo.MessageReference{
+				MessageID: "1",
+				ChannelID: "chan",
+			},
+		},
+		"1": {
+			ID:        "1",
+			ChannelID: "chan",
+			Content:   "what does Serration do?",
+			Author:    &discordgo.User{ID: "user", Username: "tester"},
+		},
+	}
+	fetch := func(channelID, messageID string) (*discordgo.Message, error) {
+		message, ok := messages[messageID]
+		if !ok {
+			return nil, errors.New("not found")
+		}
+		return message, nil
+	}
+
+	chain := replyChain(start, "4", 6, fetch)
+	if len(chain) != 2 || chain[0].ID != "1" || chain[1].ID != "2" {
+		t.Fatalf("unexpected chain order: %+v", chain)
+	}
+	turns := replyTurns(chain, botID)
+	if len(turns) != 2 {
+		t.Fatalf("expected 2 turns, got %d", len(turns))
+	}
+	if turns[0].Content != "what does Serration do?" || turns[0].Role != "user" {
+		t.Fatalf("unexpected first turn: %+v", turns[0])
+	}
+	if turns[1].Content != "and on shotguns?" || turns[1].Role != "user" {
+		t.Fatalf("unexpected second turn: %+v", turns[1])
+	}
+}
+
+func TestReplyChainIncludesAssistantTurns(t *testing.T) {
+	botID := "bot"
+	start := &discordgo.Message{
+		ID:        "4",
+		ChannelID: "chan",
+		MessageReference: &discordgo.MessageReference{
+			MessageID: "3",
+			ChannelID: "chan",
+		},
+	}
+	messages := map[string]*discordgo.Message{
+		"3": {
+			ID:        "3",
+			ChannelID: "chan",
+			Content:   "Serration adds base damage.",
+			Author:    &discordgo.User{ID: botID, Username: "sherpa"},
+			MessageReference: &discordgo.MessageReference{
+				MessageID: "2",
+				ChannelID: "chan",
+			},
+		},
+		"2": {
+			ID:        "2",
+			ChannelID: "chan",
+			Content:   "what does Serration do?",
+			Author:    &discordgo.User{ID: "user", Username: "tester"},
+		},
+	}
+	fetch := func(channelID, messageID string) (*discordgo.Message, error) {
+		return messages[messageID], nil
+	}
+
+	turns := replyTurns(replyChain(start, "5", 6, fetch), botID)
+	if len(turns) != 2 {
+		t.Fatalf("expected 2 turns, got %d", len(turns))
+	}
+	if turns[0].Role != "user" || turns[1].Role != "assistant" {
+		t.Fatalf("unexpected roles: %q, %q", turns[0].Role, turns[1].Role)
+	}
+}
+
+func TestReplyChainStopsAtLimit(t *testing.T) {
+	start := &discordgo.Message{
+		ID:        "4",
+		ChannelID: "chan",
+		MessageReference: &discordgo.MessageReference{
+			MessageID: "3",
+			ChannelID: "chan",
+		},
+	}
+	messages := map[string]*discordgo.Message{
+		"3": {
+			ID:        "3",
+			ChannelID: "chan",
+			MessageReference: &discordgo.MessageReference{
+				MessageID: "2",
+				ChannelID: "chan",
+			},
+		},
+		"2": {
+			ID:        "2",
+			ChannelID: "chan",
+			MessageReference: &discordgo.MessageReference{
+				MessageID: "1",
+				ChannelID: "chan",
+			},
+		},
+	}
+	fetched := 0
+	fetch := func(channelID, messageID string) (*discordgo.Message, error) {
+		fetched++
+		return messages[messageID], nil
+	}
+
+	chain := replyChain(start, "5", 1, fetch)
+	if len(chain) != 1 || chain[0].ID != "3" {
+		t.Fatalf("unexpected chain: %+v", chain)
+	}
+	if fetched != 1 {
+		t.Fatalf("expected 1 fetch, got %d", fetched)
+	}
+}
+
+func TestReplyChainStopsOnFetchError(t *testing.T) {
+	start := &discordgo.Message{
+		ID:        "2",
+		ChannelID: "chan",
+		MessageReference: &discordgo.MessageReference{
+			MessageID: "1",
+			ChannelID: "chan",
+		},
+	}
+	fetch := func(channelID, messageID string) (*discordgo.Message, error) {
+		return nil, errors.New("gone")
+	}
+	if chain := replyChain(start, "3", 6, fetch); len(chain) != 0 {
+		t.Fatalf("expected empty chain, got %+v", chain)
+	}
+}
+
+func TestReplyChainStopsOnLoop(t *testing.T) {
+	start := &discordgo.Message{
+		ID:        "2",
+		ChannelID: "chan",
+		MessageReference: &discordgo.MessageReference{
+			MessageID: "1",
+			ChannelID: "chan",
+		},
+	}
+	loop := &discordgo.Message{
+		ID:        "1",
+		ChannelID: "chan",
+		MessageReference: &discordgo.MessageReference{
+			MessageID: "1",
+			ChannelID: "chan",
+		},
+	}
+	fetch := func(channelID, messageID string) (*discordgo.Message, error) {
+		return loop, nil
+	}
+	chain := replyChain(start, "3", 6, fetch)
+	if len(chain) != 1 {
+		t.Fatalf("expected the loop to stop, got %+v", chain)
+	}
+}
+
+func TestRetrievalQueryKeepsPromptFirst(t *testing.T) {
+	referenced := &discordgo.Message{Content: strings.Repeat("long answer about weapon stats. ", 100)}
+	query := retrievalQuery("what about shotguns?", referenced)
+	if !strings.HasPrefix(query, "what about shotguns?") {
+		t.Fatalf("prompt should lead the query: %q", query[:60])
+	}
+	if len([]rune(query)) > 1000 {
+		t.Fatalf("query too long: %d", len([]rune(query)))
+	}
+}
+
 func TestCleanPrompt(t *testing.T) {
 	got := cleanPrompt("<@123> what does <@!123> Serration do?", "123")
 	if got != "what does  Serration do?" {
