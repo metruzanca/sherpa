@@ -20,7 +20,7 @@ go run ./cmd/sherpa eval
 - When a wiki source sets `seed_from_guidance: true`, every `related_pages` entry in a curated guide becomes a wiki seed automatically.
 - Manual fallback: `railway ssh -s sherpa /sherpa ingest`.
 - Run `/sherpa eval -answers -strict` after prompt or guide changes.
-- Do not deploy if ingestion reports errors or the eval fails.
+- After deploy, check the startup ingest and eval logs. Roll back if ingestion reports errors or the eval fails.
 
 ## Architecture
 
