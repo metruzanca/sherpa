@@ -246,3 +246,24 @@ func TestPromptAddsScreenshotRulesOnlyWithImages(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatItemsMarksUnreleased(t *testing.T) {
+	out := formatItems([]kb.Item{{
+		Name:       "Primed Streamline",
+		Category:   "Mods",
+		ItemType:   "Warframe Mod",
+		Unreleased: true,
+	}}, kb.ItemQuery{})
+	if len(out) != 1 || out[0]["unreleased"] != true {
+		t.Fatalf("expected the unreleased flag: %#v", out)
+	}
+
+	released := formatItems([]kb.Item{{
+		Name:     "Streamline",
+		Category: "Mods",
+		ItemType: "Warframe Mod",
+	}}, kb.ItemQuery{})
+	if _, ok := released[0]["unreleased"]; ok {
+		t.Fatalf("released items should not carry the flag: %#v", released)
+	}
+}

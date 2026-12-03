@@ -371,6 +371,9 @@ func formatItems(items []kb.Item, query kb.ItemQuery) []map[string]any {
 		if item.WikiURL != "" {
 			entry["url"] = item.WikiURL
 		}
+		if item.Unreleased {
+			entry["unreleased"] = true
+		}
 		stats := make(map[string]any)
 		units := make(map[string]string)
 		for key := range keys {
@@ -494,6 +497,7 @@ Item stats rules:
 - When the facts do not fully answer a question about a named item, mod, weapon, or warframe, call query_item_stats with that name before refusing. Do not wait for the user to ask for the lookup. Strip brackets and punctuation from the name.
 - Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed. For mods, use mod_ keys such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, and mod_damage.
 - Do not guess stats. If the tool returns no items, say so.
+- If an item has "unreleased": true, it is not obtainable in game. Say that plainly in the first sentence, give its effect only if asked, and never recommend it or quote a price for it.
 - Cite the returned wiki URLs inline. Link only https://wiki.warframe.com.
 - For "which items" questions, if 20 or fewer match, list them all, grouped by type when it helps. If more than 20 match, list the top 5 and say how many more match.
 - Summarize the top results with the stat that matters. Do not dump the full JSON.
