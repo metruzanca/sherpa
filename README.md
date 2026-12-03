@@ -109,7 +109,13 @@ Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` to enable a small web UI at `/admin/` 
 
 The UI lets you list guilds, add a guild and its OpenRouter key, rotate the key, configure allowed role IDs, and remove a guild. Keys are always shown masked. Sessions are signed HttpOnly cookies with CSRF protection.
 
+- **Guilds** shows users, last use, and the last answer error for each server. The edit page has a **Test OpenRouter key** button and links to that server's users.
+- **Usage** shows the tracked roster: total users and uses, active counts, per-guild usage, search, CSV export, and a **Forget** action that deletes one user record.
+- **Status** shows database and Discord health, uptime, answer/error/denial/queue counters, corpus and item data freshness, recent ingestion runs, backups with an age warning and a **Back up now** button, and the deployed version, commit, and model.
+
 Use it over HTTPS in production. On Railway, the public domain already terminates TLS. The UI uses the same password for signing sessions, so changing the password logs out existing sessions.
+
+The bot also exposes `/readyz` on `HEALTH_ADDR`. It fails when the database is down, the Discord gateway is not ready, or item data has not been synced. `/healthz` stays a simple database liveness check, so Railway restarts are not triggered by a short gateway reconnect.
 
 Role IDs are copied from Discord with Developer Mode enabled: Server Settings, Roles, right click the role, Copy Role ID. The bot does not fetch role names, so enter the numeric IDs separated by commas, spaces, or newlines.
 
@@ -127,6 +133,8 @@ While `BETA_MODE` is on, the bot records every authorized use in the `users` tab
 A user sees the notice once. Mentions and replies get it by DM, because Discord only allows ephemeral messages in slash command responses. Slash commands get it as an ephemeral follow-up after the normal reply. If a user has DMs closed, the mention notice is skipped silently.
 
 Set `BETA_DISCLAIMER` to override the built-in text. Set `BETA_MODE=false` to stop the notices without losing the tracked roster.
+
+The roster stores Discord IDs, usernames, display names, guild IDs, and use counts. It is never logged and never leaves the database. Delete one user from **Usage**, or keep the roster only as long as the beta needs it.
 
 ## CLI commands
 
@@ -186,7 +194,8 @@ Mentions share `CHAT_MAX_CONCURRENT` answer slots. A mention waits `CHAT_QUEUE_W
 - Set `TOKEN` and `GAME_PROFILE=/app/config/warframe.yaml`.
 - Set `OPENROUTER_API_KEY` only for CLI ingestion and evaluation. The Discord bot uses each guild's key.
 - Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` to enable the admin UI at `/admin/` on the public domain. Use a long random password.
-- The health endpoint is `/healthz` on `HEALTH_ADDR`.
+- The health endpoint is `/healthz` on `HEALTH_ADDR`. Use `/readyz` for an external monitor that should also catch a lost Discord gateway or missing item data.
+- The admin status page shows the deployed commit. Railway supplies `RAILWAY_GIT_COMMIT_SHA`; local builds fall back to `-ldflags "-X main.commit=..."` or the Go VCS stamp.
 - Run `sherpa ingest` inside the service after the first deploy.
 - Authorize guilds from the admin UI, or from the service shell: `railway ssh`, then `/sherpa guild add -guild <id>`. The bot reads the database on the next request, so no restart is needed.
 - The container syncs item stats on start, before the bot. The sync is version-checked, so restarts are cheap.
