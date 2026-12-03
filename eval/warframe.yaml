@@ -260,3 +260,18 @@ questions:
     expect_sources: ["Update 36: Jade Shadows"]
     expect_terms: [jade]
     max_chars: 500
+
+  - id: arbitrations-prebuff
+    question: How do you prebuff in Arbitrations?
+    fact_type: builds
+    expect_guidance: [Arbitrations]
+    forbid_terms: [madurai, super mote, arbucep, specter, rejoin]
+    max_chars: 500
+
+  - id: arbitrations-meta
+    question: What frames are used in the Arbitrations meta squad?
+    fact_type: builds
+    expect_guidance: [Arbitrations]
+    expect_terms: [wisp]
+    forbid_terms: [madurai, super mote, arbucep, rejoin]
+    max_chars: 700
