@@ -257,3 +257,18 @@ func TestCleanEffects(t *testing.T) {
 		t.Fatalf("cleanEffects = %q, want %q", got, want)
 	}
 }
+
+func TestItemEmbedUnreleased(t *testing.T) {
+	item := kb.Item{
+		Name:       "Primed Streamline",
+		Category:   "Mods",
+		ItemType:   "Warframe Mod",
+		WikiURL:    "https://wiki.warframe.com/w/Primed_Streamline",
+		ImageURL:   "https://wiki.warframe.com/images/PrimedStreamlineMod.png",
+		Unreleased: true,
+	}
+	embed := itemEmbed(item)
+	if embed.Footer == nil || !strings.Contains(embed.Footer.Text, "not obtainable") {
+		t.Fatalf("expected an unreleased footer: %#v", embed.Footer)
+	}
+}

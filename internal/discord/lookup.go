@@ -321,10 +321,11 @@ func interactionFromBot(i *discordgo.InteractionCreate) bool {
 func itemEmbed(item kb.Item) *discordgo.MessageEmbed {
 	if item.Category == "Mods" && item.ImageURL != "" {
 		return &discordgo.MessageEmbed{
-			Title: item.Name,
-			URL:   item.WikiURL,
-			Color: itemColor(item),
-			Image: &discordgo.MessageEmbedImage{URL: item.ImageURL},
+			Title:  item.Name,
+			URL:    item.WikiURL,
+			Color:  itemColor(item),
+			Image:  &discordgo.MessageEmbedImage{URL: item.ImageURL},
+			Footer: itemFooter(item),
 		}
 	}
 	embed := &discordgo.MessageEmbed{
@@ -332,7 +333,7 @@ func itemEmbed(item kb.Item) *discordgo.MessageEmbed {
 		URL:         item.WikiURL,
 		Color:       itemColor(item),
 		Description: itemDescription(item),
-		Footer:      &discordgo.MessageEmbedFooter{Text: "WFCD item data"},
+		Footer:      &discordgo.MessageEmbedFooter{Text: itemFooterText(item)},
 	}
 	switch item.Category {
 	case "Mods":
@@ -349,6 +350,22 @@ func itemEmbed(item kb.Item) *discordgo.MessageEmbed {
 		embed.Description += "No stats available for this item."
 	}
 	return embed
+}
+
+// itemFooter labels unreleased items on image-only cards. Released image mods
+// keep their plain card with no footer.
+func itemFooter(item kb.Item) *discordgo.MessageEmbedFooter {
+	if !item.Unreleased {
+		return nil
+	}
+	return &discordgo.MessageEmbedFooter{Text: itemFooterText(item)}
+}
+
+func itemFooterText(item kb.Item) string {
+	if item.Unreleased {
+		return "WFCD item data · Unreleased, not obtainable in game"
+	}
+	return "WFCD item data"
 }
 
 func itemDescription(item kb.Item) string {
