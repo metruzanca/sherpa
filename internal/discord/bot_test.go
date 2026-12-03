@@ -70,6 +70,45 @@ func TestSuppressLinkPreviews(t *testing.T) {
 	}
 }
 
+func TestNormalizeChatLinks(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "suppressed link",
+			in:   "[Vinquibus](<https://wiki.warframe.com/w/Vinquibus_(Primary)>)",
+			want: "[Vinquibus](https://wiki.warframe.com/w/Vinquibus_(Primary))",
+		},
+		{
+			name: "plain link",
+			in:   "[Serration](https://wiki.warframe.com/w/Serration)",
+			want: "[Serration](https://wiki.warframe.com/w/Serration)",
+		},
+		{
+			name: "no link",
+			in:   "No links here.",
+			want: "No links here.",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := normalizeChatLinks(test.in); got != test.want {
+				t.Fatalf("normalizeChatLinks(%q) = %q, want %q", test.in, got, test.want)
+			}
+		})
+	}
+}
+
+func TestReplyTextNormalizesChatLinks(t *testing.T) {
+	message := &discordgo.Message{Content: "[Serration](<https://wiki.warframe.com/w/Serration>)"}
+	want := "[Serration](https://wiki.warframe.com/w/Serration)"
+	if got := replyText(message); got != want {
+		t.Fatalf("replyText() = %q, want %q", got, want)
+	}
+}
+
 func TestCleanPrompt(t *testing.T) {
 	got := cleanPrompt("<@123> what does <@!123> Serration do?", "123")
 	if got != "what does  Serration do?" {

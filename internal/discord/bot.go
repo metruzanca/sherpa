@@ -26,6 +26,10 @@ import (
 // URL may contain one level of balanced parentheses, which wiki page names do.
 var answerMarkdownLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)`)
 
+// suppressedMarkdownLink matches links whose destination is wrapped in angle
+// brackets, the form used to stop Discord from unfurling a preview.
+var suppressedMarkdownLink = regexp.MustCompile(`\]\(<(https?://[^<>\s]+)>\)`)
+
 // Config controls Discord behavior.
 type Config struct {
 	ContextMessages int
@@ -569,7 +573,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	}
 
 	images := b.visionImages(m, referenced)
-	prompt := cleanPrompt(m.Content, botID)
+	prompt := normalizeChatLinks(cleanPrompt(m.Content, botID))
 	if strings.TrimSpace(prompt) == "" && len(images) == 0 {
 		log.Debug("empty prompt", "guild", m.GuildID, "channel", m.ChannelID, "user", m.Author.ID, "message", m.ID, "link", link)
 		return
@@ -792,7 +796,7 @@ func (b *Bot) history(s *discordgo.Session, current *discordgo.MessageCreate, re
 		turns = append(turns, agent.Turn{
 			Role:    role,
 			Author:  message.Author.Username,
-			Content: message.Content,
+			Content: normalizeChatLinks(message.Content),
 		})
 	}
 	return turns
@@ -826,6 +830,12 @@ func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text strin
 // Discord still renders the masked link, but does not unfurl a preview card.
 func suppressLinkPreviews(text string) string {
 	return answerMarkdownLink.ReplaceAllString(text, `[$1](<$2>)`)
+}
+
+// normalizeChatLinks removes Discord's preview-suppression brackets before
+// text is used as model context, so the model sees the plain link form.
+func normalizeChatLinks(text string) string {
+	return suppressedMarkdownLink.ReplaceAllString(text, `]($1)`)
 }
 
 func (b *Bot) startHealth() {
@@ -913,7 +923,7 @@ func cleanPrompt(content, botID string) string {
 func retrievalQuery(prompt string, referenced *discordgo.Message) string {
 	parts := make([]string, 0, 2)
 	if referenced != nil && strings.TrimSpace(referenced.Content) != "" {
-		parts = append(parts, referenced.Content)
+		parts = append(parts, normalizeChatLinks(referenced.Content))
 	}
 	parts = append(parts, prompt)
 	query := strings.Join(parts, "\n")
@@ -936,7 +946,7 @@ func replyText(message *discordgo.Message) string {
 	if message == nil {
 		return ""
 	}
-	return message.Content
+	return normalizeChatLinks(message.Content)
 }
 
 func chunkText(text string, max int) []string {

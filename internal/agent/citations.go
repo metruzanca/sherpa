@@ -8,10 +8,12 @@ import (
 const maxDistinctLinks = 3
 
 var (
-	markdownLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)`)
-	bareURL      = regexp.MustCompile(`https?://[^\s<>()]+`)
-	footerLink   = regexp.MustCompile(`(?is)\s+(?:See|More detail(?:s)?(?: on| about)?|Read more(?: about)?|Full details?(?: in| on)?)\s+\[[^\]]+\]\([^)]+\)\.?\s*$`)
-	bareFooter   = regexp.MustCompile(`(?is)(^|[.!?]\s+)\[[^\]]+\]\([^)]+\)\.?\s*$`)
+	angleMarkdownLink = regexp.MustCompile(`\[([^\]]+)\]\(<(https?://[^<>\s]+)>\)`)
+	emptyMarkdownLink = regexp.MustCompile(`\[([^\]]+)\]\(\s*(?:<>)?\s*\)`)
+	markdownLink      = regexp.MustCompile(`\[([^\]]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)`)
+	bareURL           = regexp.MustCompile(`https?://[^\s<>()]+`)
+	footerLink        = regexp.MustCompile(`(?is)\s+(?:See|More detail(?:s)?(?: on| about)?|Read more(?: about)?|Full details?(?: in| on)?)\s+\[[^\]]+\]\([^)]+\)\.?\s*$`)
+	bareFooter        = regexp.MustCompile(`(?is)(^|[.!?]\s+)\[[^\]]+\]\([^)]+\)\.?\s*$`)
 )
 
 // CitationResult is the cleaned text and its citation counts.
@@ -33,6 +35,12 @@ func ValidateCitations(text string, allowed map[string]bool) CitationResult {
 	links := 0
 	invalid := 0
 
+	// Discord preview suppression wraps a masked-link destination in angle
+	// brackets. Normalize it before validation so the URL is not mistaken for
+	// a bare URL and stripped, which would leave an empty link behind.
+	text = emptyMarkdownLink.ReplaceAllString(text, "$1")
+	text = angleMarkdownLink.ReplaceAllString(text, "[$1]($2)")
+
 	text = markdownLink.ReplaceAllStringFunc(text, func(match string) string {
 		parts := markdownLink.FindStringSubmatch(match)
 		if len(parts) != 3 {
@@ -53,6 +61,7 @@ func ValidateCitations(text string, allowed map[string]bool) CitationResult {
 	})
 
 	text = stripBareURLs(text)
+	text = emptyMarkdownLink.ReplaceAllString(text, "$1")
 	text = footerLink.ReplaceAllString(text, "")
 	text = bareFooter.ReplaceAllString(text, "$1")
 	text = strings.TrimSpace(text)
@@ -77,6 +86,11 @@ func stripBareURLs(text string) string {
 	for _, match := range matches {
 		start, end := match[0], match[1]
 		if start >= 2 && text[start-2:start] == "](" {
+			continue
+		}
+		if start > 0 && end < len(text) && text[start-1] == '<' && text[end] == '>' {
+			b.WriteString(text[last : start-1])
+			last = end + 1
 			continue
 		}
 		b.WriteString(text[last:start])

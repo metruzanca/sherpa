@@ -118,3 +118,49 @@ func TestValidateCitationsStripsBareURLs(t *testing.T) {
 		t.Fatalf("bare URL survived: %q", result.Text)
 	}
 }
+
+func TestValidateCitationsNormalizesPreviewSuppressedLink(t *testing.T) {
+	allowed := map[string]bool{"https://wiki.warframe.com/w/Melee_Influence": true}
+	text := "Use [Melee Influence](<https://wiki.warframe.com/w/Melee_Influence>) to spread status."
+	result := ValidateCitations(text, allowed)
+
+	if result.Links != 1 || result.Invalid != 0 {
+		t.Fatalf("expected one valid link, got links=%d invalid=%d: %q", result.Links, result.Invalid, result.Text)
+	}
+	if !strings.Contains(result.Text, "[Melee Influence](https://wiki.warframe.com/w/Melee_Influence)") {
+		t.Fatalf("preview-suppressed link was not normalized: %q", result.Text)
+	}
+	if strings.Contains(result.Text, "<https://") {
+		t.Fatalf("angle brackets survived validation: %q", result.Text)
+	}
+}
+
+func TestValidateCitationsDropsDisallowedPreviewSuppressedLink(t *testing.T) {
+	result := ValidateCitations("Use [a made up page](<https://example.com/fake>) here.", nil)
+
+	if result.Invalid != 1 {
+		t.Fatalf("expected one invalid link, got %d: %q", result.Invalid, result.Text)
+	}
+	if strings.Contains(result.Text, "example.com") || strings.Contains(result.Text, "<>") {
+		t.Fatalf("disallowed link was not removed cleanly: %q", result.Text)
+	}
+	if !strings.Contains(result.Text, "a made up page") {
+		t.Fatalf("link label was removed: %q", result.Text)
+	}
+}
+
+func TestValidateCitationsRemovesBareAngleURL(t *testing.T) {
+	result := ValidateCitations("See <https://example.com/fake> now.", nil)
+
+	if strings.Contains(result.Text, "https://") || strings.Contains(result.Text, "<>") {
+		t.Fatalf("bare angle URL left a fragment behind: %q", result.Text)
+	}
+}
+
+func TestValidateCitationsStripsEmptyLink(t *testing.T) {
+	result := ValidateCitations("Use [Melee Influence]() here.", nil)
+
+	if strings.Contains(result.Text, "](") || !strings.Contains(result.Text, "Melee Influence") {
+		t.Fatalf("empty link was not reduced to its label: %q", result.Text)
+	}
+}
