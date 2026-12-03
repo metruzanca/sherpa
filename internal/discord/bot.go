@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bwmarrin/discordgo"
@@ -47,6 +48,20 @@ type UserTracker interface {
 	ClaimDisclaimer(ctx context.Context, userID string) (bool, error)
 }
 
+// GuildErrorRecorder stores the last answer failure for a guild.
+type GuildErrorRecorder interface {
+	RecordGuildError(ctx context.Context, guildID, kind string) error
+	ClearGuildError(ctx context.Context, guildID string) error
+}
+
+// Stats is a point-in-time snapshot of the bot counters.
+type Stats struct {
+	Answered   uint64
+	Errors     uint64
+	Denied     uint64
+	QueueDrops uint64
+}
+
 // Bot owns the Discord session and the answer path.
 type Bot struct {
 	Session   *discordgo.Session
@@ -57,6 +72,7 @@ type Bot struct {
 	Config    Config
 	Access    GuildAuthorizer
 	Users     UserTracker
+	Errors    GuildErrorRecorder
 	Admin     http.Handler
 
 	limiter      *rateLimiter
@@ -68,6 +84,12 @@ type Bot struct {
 	health       *http.Server
 	commandMu    sync.Mutex
 	commandsOK   bool
+
+	ready      atomic.Bool
+	answered   atomic.Uint64
+	errors     atomic.Uint64
+	denied     atomic.Uint64
+	queueDrops atomic.Uint64
 }
 
 // New creates a bot.
@@ -104,9 +126,11 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 
 	var access GuildAuthorizer
 	var users UserTracker
+	var recorder GuildErrorRecorder
 	if store != nil {
 		access = store
 		users = store
+		recorder = store
 	}
 
 	return &Bot{
@@ -118,6 +142,7 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 		Config:       cfg,
 		Access:       access,
 		Users:        users,
+		Errors:       recorder,
 		limiter:      newRateLimiter(cfg.RateLimit),
 		denial:       newRateLimiter(cfg.DenialCooldown),
 		busy:         newRateLimiter(30 * time.Second),
@@ -155,6 +180,7 @@ func allow(limiter *rateLimiter, key string) bool {
 // Start opens the session and registers handlers.
 func (b *Bot) Start() error {
 	b.Session.AddHandler(guard("ready", b.onReady))
+	b.Session.AddHandler(guard("disconnect", b.onDisconnect))
 	b.Session.AddHandler(guard("guild_create", b.onGuildCreate))
 	b.Session.AddHandler(guard("message", b.onMessage))
 	b.Session.AddHandler(guard("interaction", b.onInteraction))
@@ -167,6 +193,7 @@ func (b *Bot) Start() error {
 
 // Stop closes the session and health server.
 func (b *Bot) Stop() {
+	b.ready.Store(false)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if b.health != nil {
@@ -177,7 +204,31 @@ func (b *Bot) Stop() {
 	}
 }
 
+// Connected reports whether the Discord gateway is currently ready.
+func (b *Bot) Connected() bool {
+	return b != nil && b.ready.Load()
+}
+
+// Stats returns the in-memory counters shown in the admin UI.
+func (b *Bot) Stats() Stats {
+	if b == nil {
+		return Stats{}
+	}
+	return Stats{
+		Answered:   b.answered.Load(),
+		Errors:     b.errors.Load(),
+		Denied:     b.denied.Load(),
+		QueueDrops: b.queueDrops.Load(),
+	}
+}
+
+func (b *Bot) onDisconnect(*discordgo.Session, *discordgo.Disconnect) {
+	b.ready.Store(false)
+	log.Warn("discord gateway disconnected")
+}
+
 func (b *Bot) onReady(s *discordgo.Session, _ *discordgo.Ready) {
+	b.ready.Store(true)
 	log.Info("logged in", "username", s.State.User.Username, "bot_id", s.State.User.ID)
 	b.registerCommands(s)
 	if b.Config.StartupMessage {
@@ -307,7 +358,39 @@ func hasAdministrator(guild *discordgo.Guild, roles []string) bool {
 	return false
 }
 
+// recordGuildError stores an answer failure for the admin status page. It runs
+// in the background so a database write never delays the reply.
+func (b *Bot) recordGuildError(guildID string, err error) {
+	if b.Errors == nil || strings.TrimSpace(guildID) == "" {
+		return
+	}
+	kind := "other"
+	if llm.IsKeyError(err) {
+		kind = "key"
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if recordErr := b.Errors.RecordGuildError(ctx, guildID, kind); recordErr != nil {
+			log.Error("cannot record guild error", "err", recordErr, "guild", guildID)
+		}
+	}()
+}
+
+// clearGuildError removes a stored failure after a successful answer.
+func (b *Bot) clearGuildError(guildID string) {
+	if b.Errors == nil || strings.TrimSpace(guildID) == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := b.Errors.ClearGuildError(ctx, guildID); err != nil {
+		log.Error("cannot clear guild error", "err", err, "guild", guildID)
+	}
+}
+
 func (b *Bot) denyGuild(s *discordgo.Session, m *discordgo.MessageCreate, kind string) {
+	b.denied.Add(1)
 	if !b.denial.Allow(m.GuildID) {
 		log.Debug("denial reply throttled", "guild", m.GuildID)
 		return
@@ -481,6 +564,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 	if !allowed {
+		b.denied.Add(1)
 		log.Info("denied member role", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
 		b.reply(s, m, roleDenialMessage)
 		return
@@ -501,6 +585,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	case b.sem <- struct{}{}:
 		defer func() { <-b.sem }()
 	case <-time.After(b.Config.QueueWait):
+		b.queueDrops.Add(1)
 		log.Warn("answer queue full",
 			"guild", m.GuildID,
 			"user", m.Author.ID,
@@ -541,6 +626,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
 	if err != nil {
+		b.errors.Add(1)
+		b.recordGuildError(m.GuildID, err)
 		log.Error("retrieval failed", "err", err, "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
 		b.reply(s, m, "I hit a problem looking that up. Try again in a moment.")
 		return
@@ -577,6 +664,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	})
 	agentDone := time.Now()
 	if err != nil {
+		b.errors.Add(1)
+		b.recordGuildError(m.GuildID, err)
 		log.Error("answer failed",
 			"err", err,
 			"guild", m.GuildID,
@@ -597,6 +686,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	}
 
 	if strings.TrimSpace(response.Text) == "" {
+		b.errors.Add(1)
 		log.Warn("empty answer",
 			"guild", m.GuildID,
 			"user", m.Author.ID,
@@ -611,6 +701,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 	b.reply(s, m, response.Text)
+	b.answered.Add(1)
+	b.clearGuildError(m.GuildID)
 
 	log.Info("answered",
 		"guild", m.GuildID,
@@ -710,9 +802,36 @@ func (b *Bot) startHealth() {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
-		if err := b.Store.Ping(ctx); err != nil {
+		if b.Store == nil || b.Store.Ping(ctx) != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte("database unavailable"))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		if b.Store == nil || b.Store.Ping(ctx) != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("database unavailable"))
+			return
+		}
+		if !b.Connected() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("discord gateway not ready"))
+			return
+		}
+		info, err := b.Store.ItemSnapshot(ctx)
+		if err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("item data unavailable"))
+			return
+		}
+		if info.Version == "" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("item data not synced"))
 			return
 		}
 		w.WriteHeader(http.StatusOK)

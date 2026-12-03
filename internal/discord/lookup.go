@@ -69,6 +69,7 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 			b.respondAutocomplete(s, i, nil)
 			return
 		}
+		b.denied.Add(1)
 		log.Info("denied unauthorized guild command",
 			"guild", i.GuildID,
 			"name", guildName(s, i.GuildID),
@@ -108,6 +109,7 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 			b.respondAutocomplete(s, i, nil)
 			return
 		}
+		b.denied.Add(1)
 		log.Info("denied member role command",
 			"guild", i.GuildID,
 			"name", guildName(s, i.GuildID),
@@ -206,6 +208,7 @@ func (b *Bot) handleLookup(s *discordgo.Session, i *discordgo.InteractionCreate)
 
 	item, found, err := b.Store.LookupItemByName(ctx, name)
 	if err != nil {
+		b.errors.Add(1)
 		log.Error("item lookup failed", "err", err, "guild", i.GuildID, "channel", i.ChannelID, "user", interactionUserID(i), "item", name)
 		b.respondInteractionError(s, i, "I hit a problem looking that up. Try again in a moment.")
 		return
