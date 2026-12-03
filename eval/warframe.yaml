@@ -43,6 +43,30 @@ questions:
     expect_tool: true
     max_chars: 600
 
+  - id: volt-shock-damage
+    question: How much damage does Volt's Shock deal?
+    fact_type: mechanics
+    expect_sources: [Shock]
+    expect_terms: [200]
+    answer_terms: [200]
+    max_chars: 500
+
+  - id: volt-discharge-base-range
+    question: What is the base range of Volt's Discharge?
+    fact_type: mechanics
+    expect_sources: [Discharge]
+    expect_terms: [20]
+    answer_terms: [20]
+    max_chars: 500
+
+  - id: volt-discharge-max-range
+    question: What's the max range possible for Volt's Discharge?
+    fact_type: mechanics
+    expect_sources: [Discharge, Maximization]
+    expect_terms: [20]
+    answer_terms: [56, 76]
+    max_chars: 800
+
   - id: critical-deceleration-max
     question: What does Critical Deceleration do at max rank?
     fact_type: items

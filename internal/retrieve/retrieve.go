@@ -148,6 +148,12 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		anchors, warnings = e.relatedTitles(ctx, result.Guidance)
 		result.Warnings = append(result.Warnings, warnings...)
 	}
+	mentioned, err := e.Store.TitlesMentioned(ctx, searchQuery)
+	if err != nil {
+		result.Warnings = append(result.Warnings, "title lookup failed: "+err.Error())
+	} else {
+		anchors = mergeTitles(anchors, mentioned)
+	}
 
 	factLimit := e.Config.FactLimit
 	if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
@@ -248,6 +254,22 @@ func (e *Engine) relatedTitles(ctx context.Context, guidance []kb.Guidance) ([]s
 		}
 	}
 	return out, warnings
+}
+
+func mergeTitles(first, second []string) []string {
+	out := make([]string, 0, len(first)+len(second))
+	seen := make(map[string]bool, len(first)+len(second))
+	for _, list := range [][]string{first, second} {
+		for _, title := range list {
+			key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(title), "_", " "))
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, title)
+		}
+	}
+	return out
 }
 
 func buildGuidance(chunks []kb.Chunk, matched kb.Chunk, maxChars int) kb.Guidance {

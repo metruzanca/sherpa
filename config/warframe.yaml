@@ -4,7 +4,8 @@ game:
   default_platform: pc
   crossplay: true
 
-# Common shorthand, expanded before retrieval. Keys are case-insensitive.
+# Common shorthand and retrieval phrases, expanded before retrieval. Keys are
+# case-insensitive; multi-word keys match across the whole question.
 abbreviations:
   SP: Steel Path
   ESO: Elite Sanctuary Onslaught
@@ -16,6 +17,10 @@ abbreviations:
   PoE: Plains of Eidolon
   OV: Orb Vallis
   RJ: Railjack
+  # Multi-word hints steer retrieval toward the pages that hold stat caps.
+  max range: max range Maximization Ability Range
+  maximum range: maximum range Maximization Ability Range
+  max ability range: max ability range Maximization Ability Range
 
 sources:
   - id: warframe-wiki
@@ -85,6 +90,7 @@ sources:
       - Angels_of_the_Zariman
     categories:
       - Warframes
+      - Warframe Abilities
       - Prime Weapons
       - Primed Mods
       - Corrupted Mods
@@ -101,7 +107,7 @@ sources:
       - Riven Mod
       - Incarnon
       - Updates
-    max_pages: 1500
+    max_pages: 2200
     exclude_patterns:
       - /Main
       - Animation Set

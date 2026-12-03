@@ -13,6 +13,7 @@ abbreviations:
   ESO: Elite Sanctuary Onslaught
   SO: Sanctuary Onslaught
   MR: Mastery Rank
+  max range: max range Maximization Ability Range
 sources:
   - id: wiki
     name: Wiki
@@ -90,6 +91,9 @@ func TestExpandAbbreviations(t *testing.T) {
 		"SO":                     "Sanctuary Onslaught",
 		"MR 10":                  "Mastery Rank 10",
 		"https://example.com/SP": "https://example.com/SP",
+		"what is the max range?": "what is the max range Maximization Ability Range?",
+		"max range":              "max range Maximization Ability Range",
+		"max ranges":             "max ranges",
 	}
 	for input, want := range cases {
 		if got := profile.ExpandAbbreviations(input); got != want {

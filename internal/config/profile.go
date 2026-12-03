@@ -22,6 +22,9 @@ type Profile struct {
 type abbreviationRule struct {
 	pattern   *regexp.Regexp
 	expansion string
+	// phrase is true when the key contains whitespace and must be matched
+	// across the whole query rather than one word at a time.
+	phrase bool
 }
 
 // GameConfig names the game and its defaults.
@@ -142,7 +145,7 @@ func (p *Profile) Validate() error {
 }
 
 // buildAbbreviations compiles the profile's shorthand into whole-word,
-// case-insensitive replacements.
+// case-insensitive replacements. Keys with spaces match across the query.
 func (p *Profile) buildAbbreviations() {
 	p.abbreviationRules = p.abbreviationRules[:0]
 	type entry struct {
@@ -163,15 +166,23 @@ func (p *Profile) buildAbbreviations() {
 		p.abbreviationRules = append(p.abbreviationRules, abbreviationRule{
 			pattern:   regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(item.key) + `\b`),
 			expansion: item.expansion,
+			phrase:    strings.ContainsAny(item.key, " \t"),
 		})
 	}
 }
 
 // ExpandAbbreviations replaces known shorthand with the full term. It works on
-// whole words and skips URL tokens, so links are not corrupted.
+// whole words and skips URL tokens, so links are not corrupted. Multi-word keys
+// are matched across the whole query, which lets the profile steer retrieval
+// without changing single-word shorthand behavior.
 func (p *Profile) ExpandAbbreviations(text string) string {
 	if p == nil || len(p.abbreviationRules) == 0 {
 		return text
+	}
+	for _, rule := range p.abbreviationRules {
+		if rule.phrase {
+			text = rule.pattern.ReplaceAllString(text, rule.expansion)
+		}
 	}
 	fields := strings.Fields(text)
 	for i, field := range fields {
@@ -179,7 +190,9 @@ func (p *Profile) ExpandAbbreviations(text string) string {
 			continue
 		}
 		for _, rule := range p.abbreviationRules {
-			field = rule.pattern.ReplaceAllString(field, rule.expansion)
+			if !rule.phrase {
+				field = rule.pattern.ReplaceAllString(field, rule.expansion)
+			}
 		}
 		fields[i] = field
 	}

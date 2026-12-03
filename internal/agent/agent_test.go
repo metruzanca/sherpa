@@ -114,6 +114,7 @@ func TestPromptKeepsAnswersShort(t *testing.T) {
 		"about 350 characters",
 		"max-rank total",
 		`Never say "per rank"`,
+		"computed maximum from FACTS",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)
