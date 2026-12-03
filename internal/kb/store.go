@@ -135,6 +135,11 @@ func Open(path string, dims int, profile *config.Profile) (*Store, error) {
 	return store, nil
 }
 
+type migration struct {
+	sql   string
+	apply func(*sql.Tx) error
+}
+
 func (s *Store) migrate() error {
 	if _, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
 		version INTEGER PRIMARY KEY,
@@ -148,13 +153,29 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("cannot read schema version: %w", err)
 	}
 
-	migrations := []string{schemaSQL(s.dims), schemaRoleSQL, schemaItemsSQL, schemaItemImagesSQL, schemaItemReleaseSQL, schemaGuildsSQL, schemaGuildRolesSQL, schemaUsersSQL, schemaGuildErrorsSQL}
+	migrations := []migration{
+		{sql: schemaSQL(s.dims)},
+		{sql: schemaRoleSQL},
+		{sql: schemaItemsSQL},
+		{sql: schemaItemImagesSQL},
+		{sql: schemaItemReleaseSQL},
+		{sql: schemaGuildsSQL},
+		{sql: schemaGuildRolesSQL},
+		{sql: schemaUsersSQL},
+		{apply: applyGuildErrorsMigration},
+	}
 	for version := current; version < len(migrations); version++ {
 		tx, err := s.db.Begin()
 		if err != nil {
 			return fmt.Errorf("cannot begin migration: %w", err)
 		}
-		if _, err := tx.Exec(migrations[version]); err != nil {
+		migration := migrations[version]
+		if migration.apply != nil {
+			err = migration.apply(tx)
+		} else {
+			_, err = tx.Exec(migration.sql)
+		}
+		if err != nil {
 			tx.Rollback()
 			return fmt.Errorf("migration %d failed: %w", version+1, err)
 		}
@@ -168,6 +189,48 @@ func (s *Store) migrate() error {
 		}
 	}
 	return nil
+}
+
+// applyGuildErrorsMigration adds the guild error columns. Columns are checked
+// first because a previous deploy can leave the schema changed without the
+// migration version being recorded.
+func applyGuildErrorsMigration(tx *sql.Tx) error {
+	if err := addColumnIfMissing(tx, "guilds", "last_error_at", `ALTER TABLE guilds ADD COLUMN last_error_at TEXT NOT NULL DEFAULT ''`); err != nil {
+		return err
+	}
+	return addColumnIfMissing(tx, "guilds", "last_error_kind", `ALTER TABLE guilds ADD COLUMN last_error_kind TEXT NOT NULL DEFAULT ''`)
+}
+
+func addColumnIfMissing(tx *sql.Tx, table, column, statement string) error {
+	rows, err := tx.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return err
+	}
+	found := false
+	for rows.Next() {
+		var cid, notNull, pk int
+		var name, columnType string
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == column {
+			found = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if found {
+		return nil
+	}
+	_, err = tx.Exec(statement)
+	return err
 }
 
 func schemaSQL(dims int) string {

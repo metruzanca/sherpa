@@ -215,6 +215,27 @@ func TestDocumentChunks(t *testing.T) {
 	}
 }
 
+func TestGuildErrorsMigrationIsIdempotent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	store, err := Open(path, 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`DELETE FROM schema_migrations WHERE version = 9`); err != nil {
+		store.Close()
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err = Open(path, 3, nil)
+	if err != nil {
+		t.Fatalf("reopening with existing guild error columns failed: %v", err)
+	}
+	defer store.Close()
+}
+
 func TestBackup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "test.db")
 	store, err := Open(path, 3, nil)
