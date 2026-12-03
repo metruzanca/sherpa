@@ -30,6 +30,7 @@ sources:
       - Amalgam_Serration
       - Heavy_Caliber
       - Critical_Deceleration
+      - Primed_Streamline
       - Damage
       - Mod
       - Warframes
@@ -112,6 +113,7 @@ sources:
       Amalgam_Serration: items
       Heavy_Caliber: items
       Critical_Deceleration: items
+      Primed_Streamline: items
       Damage: mechanics
       Mod: items
       Warframes: mechanics
