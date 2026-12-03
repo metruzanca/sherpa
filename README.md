@@ -13,7 +13,13 @@ This README is for anyone who wants to help with the project. You do not need to
 
 In Discord you can mention it or reply to one of its messages, use `/lookup item:<name>` for a stat card, and use `/about` for the short version of the above.
 
-## Where help is most useful
+## Contributing
+
+The best thing you can do is write a guide. The bot's answers are shaped by the Markdown files in [`curated/warframe/`](curated/warframe), so a clear guide there improves every question it touches. If you know how a system works and can explain it simply, that knowledge is more valuable to this project than code.
+
+You do not need permission to start, and you do not need to be an expert. A correction to one section is a real contribution.
+
+Here is where effort pays off, roughly in order:
 
 1. **Write or fix a guide.** Most of what the bot teaches comes from `curated/warframe/`. One clear guide can improve a whole category of answers, which makes this the best place to spend an hour.
 2. **Report an answer that was wrong or unhelpful.** Include the question, the reply, and the guide you think should have covered it. A question that reproduces is the most useful kind of report.
@@ -84,6 +90,8 @@ Link only to `https://wiki.warframe.com`. The old Fandom wiki is retired and ban
 ### Submit it
 
 Open a pull request or an issue at <https://github.com/metruzanca/sherpa> with the new or edited file, or just paste the text. Review is mostly about the advice itself, so edits and disagreements are welcome, not just polished writing.
+
+If GitHub is unfamiliar, that is not a problem. DM **metruzanca** on Discord with the guide or the change and it will get added.
 
 ## Credit and license
 
