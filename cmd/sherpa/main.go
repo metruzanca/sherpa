@@ -612,8 +612,17 @@ func logStartupWarnings(store *kb.Store) {
 	if noRoles > 0 {
 		log.Warn("guilds without roles", "count", noRoles, "note", "only owners and admins can use the bot")
 	}
-	if items, err := store.ItemSnapshot(context.Background()); err == nil && items.Version == "" {
-		log.Warn("item data is not synced", "note", "/lookup will fail until sherpa sync-items runs")
+	if snapshot, err := store.ItemSnapshot(context.Background()); err == nil {
+		switch {
+		case snapshot.Version == "":
+			log.Warn("item data is not synced", "note", "/lookup will fail until sherpa sync-items runs")
+		case snapshot.DataVersion < items.ItemDataVersion:
+			log.Warn("item data is stale",
+				"data_version", snapshot.DataVersion,
+				"want", items.ItemDataVersion,
+				"note", "run sherpa sync-items",
+			)
+		}
 	}
 }
 
