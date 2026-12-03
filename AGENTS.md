@@ -10,9 +10,16 @@ go test ./...
 go vet ./...
 go run ./cmd/sherpa help
 go run ./cmd/sherpa ingest -limit 10
+go run ./cmd/sherpa ingest
 go run ./cmd/sherpa sync-items
 go run ./cmd/sherpa eval
 ```
+
+## Before deploy
+
+- Always run a full ingest before a deploy: `go run ./cmd/sherpa ingest`.
+- Always run the golden set before a deploy: `go run ./cmd/sherpa eval`.
+- Do not deploy if either command fails or if ingestion reports errors.
 
 ## Architecture
 
