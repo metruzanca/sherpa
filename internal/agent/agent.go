@@ -426,7 +426,9 @@ var unreleasedPhrases = []string{
 	"not obtainable", "unobtainable", "not available", "unavailable",
 	"cannot be obtained", "can't be obtained", "can't get", "cannot get",
 	"isn't obtainable", "isnt obtainable", "isn't available", "isnt available",
-	"never released", "not released", "unreleased", "removed from the game",
+	"not currently available", "not currently obtainable", "currently unavailable",
+	"currently unobtainable", "never released", "not released", "unreleased",
+	"removed from the game",
 }
 
 // unreleasedSourceTerms are acquisition claims that are always wrong for an

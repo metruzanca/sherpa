@@ -353,6 +353,12 @@ func TestGuardUnreleased(t *testing.T) {
 		t.Fatalf("compliant comparison was rewritten: %q", got)
 	}
 
+	current := "Primed Streamline is not currently available in the game."
+	got, replaced = guardUnreleased(current, []kb.Item{item})
+	if replaced || got != current {
+		t.Fatalf("compliant current-status answer was rewritten: %q", got)
+	}
+
 	plain := "Primed Streamline gives +55% Ability Efficiency."
 	got, replaced = guardUnreleased(plain, []kb.Item{item})
 	if !replaced {
