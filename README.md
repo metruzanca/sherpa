@@ -124,7 +124,7 @@ Existing guilds start with no roles after the migration. Only their owner and ad
 ## Discord commands
 
 - `/lookup item:<name>`: autocomplete the synced item list, then post a stat card. No model call.
-- `/about`: post an embed with what the bot can do, its limits, and how to get access.
+- `/about`: post an embed with what the bot can do, its limits, and how to get access. It states plainly that the bot is strong on facts and weak on opinions, and that curated clan guides are where the opinions come from.
 
 ## Beta notices
 

@@ -48,9 +48,9 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 	name := config.BotName()
 	game := gameName(profile)
 
-	description := fmt.Sprintf("%s answers game questions from a curated knowledge base.", name)
+	description := fmt.Sprintf("%s is a wiki bot: strong on facts, weak on opinions. Niche gear that is secretly great may not get its due.", name)
 	if game != "" {
-		description = fmt.Sprintf("%s answers %s questions from a curated knowledge base.", name, game)
+		description = fmt.Sprintf("%s is a %s wiki bot: strong on facts, weak on opinions. Niche gear that is secretly great may not get its due.", name, game)
 	}
 
 	fields := []*discordgo.MessageEmbedField{
@@ -61,6 +61,10 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 		{
 			Name:  "Item stats",
 			Value: "`/lookup item:<name>` shows a card with current stats, straight from item data. No model involved.",
+		},
+		{
+			Name:  "Opinions",
+			Value: "Curated clan guides are where opinions come from. Where a guide covers a piece of gear, the bot gives a recommendation instead of a generic summary, and that list grows as guides are added.",
 		},
 		{
 			Name:  "Limits",

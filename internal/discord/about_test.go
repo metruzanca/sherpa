@@ -31,13 +31,19 @@ func TestAboutEmbed(t *testing.T) {
 	if embed.Title == "" {
 		t.Fatal("expected a title")
 	}
-	if !strings.Contains(embed.Description, "Warframe questions") {
-		t.Fatalf("unexpected description %q", embed.Description)
+	if !strings.Contains(embed.Description, "wiki bot") {
+		t.Fatalf("description should say what the bot is: %q", embed.Description)
 	}
-	for _, name := range []string{"Ask a question", "Item stats", "Limits", "Access"} {
+	if !strings.Contains(embed.Description, "facts") || !strings.Contains(embed.Description, "opinions") {
+		t.Fatalf("description should set the facts and opinions expectation: %q", embed.Description)
+	}
+	for _, name := range []string{"Ask a question", "Item stats", "Opinions", "Limits", "Access"} {
 		if _, ok := embedField(embed, name); !ok {
 			t.Errorf("missing %q field", name)
 		}
+	}
+	if value, _ := embedField(embed, "Opinions"); !strings.Contains(value, "Curated clan guides") {
+		t.Fatalf("opinions field should name curated guides: %q", value)
 	}
 	if value, _ := embedField(embed, "Access"); !strings.Contains(value, "helper") {
 		t.Fatalf("access field should name the contact: %q", value)
@@ -49,8 +55,11 @@ func TestAboutEmbed(t *testing.T) {
 
 func TestAboutEmbedFallbacks(t *testing.T) {
 	embed := aboutEmbed(nil, "", false)
-	if !strings.Contains(embed.Description, "game questions") {
+	if !strings.Contains(embed.Description, "wiki bot") {
 		t.Fatalf("unexpected description %q", embed.Description)
+	}
+	if strings.Contains(embed.Description, "Warframe") {
+		t.Fatalf("no profile should mean no game name: %q", embed.Description)
 	}
 	if embed.Title == "" {
 		t.Fatal("expected a title without a profile")
@@ -66,7 +75,7 @@ func TestAboutEmbedFallbacks(t *testing.T) {
 func TestAboutEmbedUsesGameNameFallback(t *testing.T) {
 	profile := &config.Profile{Game: config.GameConfig{Name: "warframe"}}
 	embed := aboutEmbed(profile, "", false)
-	if !strings.Contains(embed.Description, "warframe questions") {
+	if !strings.Contains(embed.Description, "warframe wiki bot") {
 		t.Fatalf("expected the game name fallback, got %q", embed.Description)
 	}
 }

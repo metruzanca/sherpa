@@ -8,4 +8,6 @@ The notice goes out once per user. `ClaimDisclaimer` is a single conditional `UP
 
 `/about` is a slash command that posts an embed with capabilities, limits, and access contact. It requires an authorized guild and key but skips the role allowlist. It uses no model, no key, and no guild data, so role-less members and members who were just denied a command can read it. The `Access` field names `ACCESS_CONTACT`.
 
+The description sets expectations in one line: the bot is a wiki bot, strong on facts and weak on opinions, so a niche pick that is secretly great may not get its due. The `Opinions` field explains the exception. Curated clan guides supply the recommendations, and coverage grows as guides are added. That keeps the promise honest: opinions exist only where a guide exists.
+
 The game name in the embed comes from the active profile, so the core stays game-agnostic. Unauthorized guilds still get the normal access message, and `/about` reaches them only when commands are registered globally.
