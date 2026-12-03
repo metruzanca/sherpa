@@ -162,6 +162,7 @@ func runBot() {
 		"game", profile.Game.Name,
 		"model", config.String("OPENROUTER_MODEL"),
 		"embedding_model", config.String("EMBEDDING_MODEL"),
+		"ingest_on_start", config.Bool("INGEST_ON_START"),
 	)
 	if err := bot.Start(); err != nil {
 		log.Fatal("cannot start bot", "err", err)
