@@ -13,6 +13,12 @@ This README is for anyone who wants to help with the project. You do not need to
 
 In Discord you can mention it or reply to one of its messages, use `/lookup item:<name>` for a stat card, and use `/about` for the short version of the above.
 
+## Screenshots
+
+Sherpa's model can read images, so you can mention it with a screenshot of your build and ask it what it thinks. Treat the answer as early advice. The model can see the mods and stats on screen, but the guides are not written for screenshot critique yet, so it may miss context or give a rough read.
+
+Critiquing a build from a screenshot alone is something we want to get good at. For now it is a useful second opinion, not a verdict.
+
 ## Contributing
 
 The best thing you can do is write a guide. The bot's answers are shaped by the Markdown files in [`curated/warframe/`](curated/warframe), so a clear guide there improves every question it touches. If you know how a system works and can explain it simply, that knowledge is more valuable to this project than code.

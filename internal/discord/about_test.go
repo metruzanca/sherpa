@@ -37,7 +37,7 @@ func TestAboutEmbed(t *testing.T) {
 	if !strings.Contains(embed.Description, "facts") || !strings.Contains(embed.Description, "opinions") {
 		t.Fatalf("description should set the facts and opinions expectation: %q", embed.Description)
 	}
-	for _, name := range []string{"Ask a question", "Item stats", "Opinions", "Limits", "Access", "Contributing"} {
+	for _, name := range []string{"Ask a question", "Item stats", "Opinions", "Limits", "Access", "Contributing", "Screenshots"} {
 		if _, ok := embedField(embed, name); !ok {
 			t.Errorf("missing %q field", name)
 		}
