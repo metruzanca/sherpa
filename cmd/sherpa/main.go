@@ -485,6 +485,7 @@ func runAsk(args []string) {
 		Author:     "cli",
 		Guidance:   retrieval.Guidance,
 		Facts:      retrieval.Facts,
+		Items:      retrieval.Items,
 		Weak:       retrieval.Weak,
 		FactType:   factType,
 		AllowPrice: factType == "prices",
