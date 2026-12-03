@@ -125,6 +125,7 @@ func runBot() {
 			BuildTime: builtAt,
 			StartedAt: started,
 			Discord:   bot.Connected,
+			InviteURL: bot.InviteLink,
 			Stats: func() admin.Stats {
 				stats := bot.Stats()
 				return admin.Stats{

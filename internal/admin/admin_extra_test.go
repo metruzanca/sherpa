@@ -13,6 +13,31 @@ import (
 	"github.com/metruzanca/sherpa/internal/kb"
 )
 
+func TestAdminListShowsInviteLink(t *testing.T) {
+	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	invite := "https://discord.com/oauth2/authorize?client_id=123456789012345678"
+	server := New(Config{
+		Store:      store,
+		Username:   "admin",
+		Password:   "correct horse battery staple",
+		SessionTTL: time.Hour,
+		Runtime:    &Runtime{InviteURL: func() string { return invite }},
+	})
+	cookie, _ := login(t, server)
+
+	rec := doRequest(t, server, http.MethodGet, "/admin/", nil, cookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list status = %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), invite) {
+		t.Fatal("list page does not show the invite link")
+	}
+}
+
 func TestAdminStatusPage(t *testing.T) {
 	server, store := newTestAdmin(t)
 	cookie, _ := login(t, server)

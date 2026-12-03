@@ -1,7 +1,10 @@
 {{template "header" .}}
 <div class="page-head">
   <h1>Guilds</h1>
-  <a class="button" href="/admin/guilds/new">Add guild</a>
+  <div class="actions">
+    {{if .InviteURL}}<a class="button" href="{{.InviteURL}}" target="_blank" rel="noopener">Invite bot</a>{{end}}
+    <a class="button" href="/admin/guilds/new">Add guild</a>
+  </div>
 </div>
 {{if .Guilds}}
 <table>

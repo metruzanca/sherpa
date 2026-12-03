@@ -44,6 +44,7 @@ type Runtime struct {
 	BuildTime string
 	StartedAt time.Time
 	Discord   func() bool
+	InviteURL func() string
 	Stats     func() Stats
 }
 
@@ -265,9 +266,19 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request, sess session
 		views = append(views, guildViewFrom(guild).withUsage(usage[guild.ID]))
 	}
 	s.render(w, "list.html", listData{
-		baseData: baseData{CSRF: sess.CSRF, Flash: flashFor(r)},
-		Guilds:   views,
+		baseData:  baseData{CSRF: sess.CSRF, Flash: flashFor(r)},
+		Guilds:    views,
+		InviteURL: s.inviteURL(),
 	}, http.StatusOK)
+}
+
+// inviteURL asks the running bot for its invite link. It is empty until the
+// gateway has reported the bot user ID.
+func (s *Server) inviteURL() string {
+	if s.runtime == nil || s.runtime.InviteURL == nil {
+		return ""
+	}
+	return s.runtime.InviteURL()
 }
 
 func (s *Server) handleNewForm(w http.ResponseWriter, r *http.Request, sess session) {
@@ -446,7 +457,8 @@ type loginData struct {
 
 type listData struct {
 	baseData
-	Guilds []guildView
+	Guilds    []guildView
+	InviteURL string
 }
 
 type formData struct {

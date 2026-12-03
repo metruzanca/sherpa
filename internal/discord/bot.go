@@ -209,6 +209,15 @@ func (b *Bot) Connected() bool {
 	return b != nil && b.ready.Load()
 }
 
+// InviteLink returns the bot's OAuth2 invite URL, or an empty string before
+// the gateway has reported the bot's user ID.
+func (b *Bot) InviteLink() string {
+	if b == nil || b.Session == nil || b.Session.State == nil || b.Session.State.User == nil {
+		return ""
+	}
+	return inviteLink(b.Session.State.User.ID)
+}
+
 // Stats returns the in-memory counters shown in the admin UI.
 func (b *Bot) Stats() Stats {
 	if b == nil {
