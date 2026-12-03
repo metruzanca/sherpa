@@ -128,8 +128,8 @@ func Open(path string, dims int, profile *config.Profile) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot open database: %w", err)
 	}
-	// One writer connection keeps SQLite honest. Reads are fast enough for a
-	// Discord bot, and ingestion is a separate process.
+	// One writer connection keeps SQLite honest. Startup ingestion opens its
+	// own store so it does not serialize the bot's reads behind a bulk write.
 	db.SetMaxOpenConns(1)
 
 	store := &Store{db: db, profile: profile, dims: dims}
