@@ -192,3 +192,55 @@ func TestParseItemSkipsHiddenWithoutWiki(t *testing.T) {
 		t.Fatal("expected a hidden item with a wiki page to parse")
 	}
 }
+
+func TestParseUnreleasedMod(t *testing.T) {
+	record, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Upgrades/Mods/Warframe/Expert/AvatarAbilityEfficiencyModExpert",
+		"name": "Primed Streamline",
+		"category": "Mods",
+		"type": "Warframe Mod",
+		"rarity": "Legendary",
+		"codexSecret": true,
+		"baseDrain": 4,
+		"fusionLimit": 10,
+		"tradable": true,
+		"transmutable": false,
+		"releaseDate": "0000-00-00",
+		"introduced": {"name": "TBA", "date": "0000-00-00"},
+		"wikiaUrl": "https://wiki.warframe.com/w/Primed_Streamline",
+		"wikiaThumbnail": "https://wiki.warframe.com/images/PrimedStreamlineMod.png?6706a",
+		"levelStats": [
+			{"stats":["+5% Ability Efficiency"]},
+			{"stats":["+55% Ability Efficiency"]}
+		]
+	}`))
+	if !ok {
+		t.Fatal("expected the mod to parse")
+	}
+	if !record.Unreleased {
+		t.Fatal("expected Primed Streamline to be marked unreleased")
+	}
+	if value, ok := statValue(record, "", "mod_ability_efficiency"); !ok || value != 55 {
+		t.Fatalf("unexpected ability efficiency: %v %v", value, ok)
+	}
+}
+
+func TestUnreleasedItem(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want bool
+	}{
+		{"zero release date", `{"releaseDate":"0000-00-00"}`, true},
+		{"tba introduction", `{"introduced":{"name":"TBA"}}`, true},
+		{"released", `{"releaseDate":"2012-10-25","introduced":{"name":"Vanilla","date":"2012-10-25"}}`, false},
+		{"no release data", `{}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := unreleasedItem(decodeItem(t, tc.raw)); got != tc.want {
+				t.Fatalf("unreleasedItem = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

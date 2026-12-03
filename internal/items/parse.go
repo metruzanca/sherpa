@@ -24,14 +24,15 @@ func parseItem(raw map[string]any) (kb.ItemRecord, bool) {
 		return kb.ItemRecord{}, false
 	}
 	record := kb.ItemRecord{
-		ID:       id,
-		Name:     name,
-		Category: str(raw, "category"),
-		ItemType: str(raw, "type"),
-		Rarity:   str(raw, "rarity"),
-		Tradable: boolean(raw, "tradable"),
-		WikiURL:  wikiURL(raw),
-		ImageURL: wikiThumbnail(raw),
+		ID:         id,
+		Name:       name,
+		Category:   str(raw, "category"),
+		ItemType:   str(raw, "type"),
+		Rarity:     str(raw, "rarity"),
+		Tradable:   boolean(raw, "tradable"),
+		WikiURL:    wikiURL(raw),
+		ImageURL:   wikiThumbnail(raw),
+		Unreleased: unreleasedItem(raw),
 	}
 	if rank, ok := num(raw, "masteryReq"); ok {
 		value := int(rank)
@@ -238,6 +239,21 @@ func uniqueStats(stats []kb.ItemStat) []kb.ItemStat {
 		out = append(out, stat)
 	}
 	return out
+}
+
+// unreleasedItem reports whether WFCD marks the item as never released. WFCD
+// has no obtainability flag, so the only signal is a TBA introduction, which
+// carries a zero release date. Examples are Primed Streamline and Primed
+// Electrified Barrel, both China-only mods that never shipped globally.
+func unreleasedItem(raw map[string]any) bool {
+	if str(raw, "releaseDate") == "0000-00-00" {
+		return true
+	}
+	introduced, ok := raw["introduced"].(map[string]any)
+	if !ok {
+		return false
+	}
+	return strings.EqualFold(str(introduced, "name"), "TBA")
 }
 
 func wikiURL(raw map[string]any) string {

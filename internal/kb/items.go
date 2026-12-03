@@ -28,6 +28,7 @@ type ItemRecord struct {
 	Tradable    bool
 	WikiURL     string
 	ImageURL    string
+	Unreleased  bool
 	Effects     []string
 	Stats       []ItemStat
 }
@@ -43,6 +44,7 @@ type Item struct {
 	Tradable    bool
 	WikiURL     string
 	ImageURL    string
+	Unreleased  bool
 	Effects     []string
 	Stats       map[string]float64
 	Units       map[string]string
@@ -113,10 +115,14 @@ func (s *Store) ReplaceItems(ctx context.Context, version string, dataVersion in
 		if record.Tradable {
 			tradable = 1
 		}
+		unreleased := 0
+		if record.Unreleased {
+			unreleased = 1
+		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO items(id, name, category, item_type, mastery_rank, rarity, tradable, wiki_url, image_url, effects_json, fetched_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		`, record.ID, record.Name, record.Category, record.ItemType, record.MasteryRank, record.Rarity, tradable, record.WikiURL, record.ImageURL, string(effects), fetchedAt); err != nil {
+			INSERT INTO items(id, name, category, item_type, mastery_rank, rarity, tradable, wiki_url, image_url, unreleased, effects_json, fetched_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, record.ID, record.Name, record.Category, record.ItemType, record.MasteryRank, record.Rarity, tradable, record.WikiURL, record.ImageURL, unreleased, string(effects), fetchedAt); err != nil {
 			return fmt.Errorf("cannot insert item %q: %w", record.Name, err)
 		}
 		for _, stat := range record.Stats {
@@ -170,7 +176,7 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	}
 
 	query := fmt.Sprintf(`
-		SELECT i.id, i.name, i.category, i.item_type, i.mastery_rank, i.rarity, i.tradable, i.wiki_url, i.image_url, i.effects_json
+		SELECT i.id, i.name, i.category, i.item_type, i.mastery_rank, i.rarity, i.tradable, i.wiki_url, i.image_url, i.unreleased, i.effects_json
 		FROM items i
 		WHERE %s
 		ORDER BY %s
@@ -188,12 +194,13 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	for rows.Next() {
 		var item Item
 		var mastery sql.NullInt64
-		var tradable int
+		var tradable, unreleased int
 		var effectsJSON string
-		if err := rows.Scan(&item.ID, &item.Name, &item.Category, &item.ItemType, &mastery, &item.Rarity, &tradable, &item.WikiURL, &item.ImageURL, &effectsJSON); err != nil {
+		if err := rows.Scan(&item.ID, &item.Name, &item.Category, &item.ItemType, &mastery, &item.Rarity, &tradable, &item.WikiURL, &item.ImageURL, &unreleased, &effectsJSON); err != nil {
 			return nil, fmt.Errorf("cannot scan item: %w", err)
 		}
 		item.Tradable = tradable != 0
+		item.Unreleased = unreleased != 0
 		if mastery.Valid {
 			rank := int(mastery.Int64)
 			item.MasteryRank = &rank
@@ -262,10 +269,10 @@ func (s *Store) LookupItemByName(ctx context.Context, name string) (Item, bool, 
 	}
 	var item Item
 	var mastery sql.NullInt64
-	var tradable int
+	var tradable, unreleased int
 	var effectsJSON string
 	err := s.db.QueryRowContext(ctx, `
-		SELECT i.id, i.name, i.category, i.item_type, i.mastery_rank, i.rarity, i.tradable, i.wiki_url, i.image_url, i.effects_json
+		SELECT i.id, i.name, i.category, i.item_type, i.mastery_rank, i.rarity, i.tradable, i.wiki_url, i.image_url, i.unreleased, i.effects_json
 		FROM items i
 		WHERE lower(i.name) = lower(?)
 		ORDER BY
@@ -274,7 +281,7 @@ func (s *Store) LookupItemByName(ctx context.Context, name string) (Item, bool, 
 			LENGTH(i.effects_json) DESC,
 			i.id
 		LIMIT 1
-	`, name).Scan(&item.ID, &item.Name, &item.Category, &item.ItemType, &mastery, &item.Rarity, &tradable, &item.WikiURL, &item.ImageURL, &effectsJSON)
+	`, name).Scan(&item.ID, &item.Name, &item.Category, &item.ItemType, &mastery, &item.Rarity, &tradable, &item.WikiURL, &item.ImageURL, &unreleased, &effectsJSON)
 	if err == sql.ErrNoRows {
 		return Item{}, false, nil
 	}
@@ -282,6 +289,7 @@ func (s *Store) LookupItemByName(ctx context.Context, name string) (Item, bool, 
 		return Item{}, false, fmt.Errorf("item lookup failed: %w", err)
 	}
 	item.Tradable = tradable != 0
+	item.Unreleased = unreleased != 0
 	if mastery.Valid {
 		rank := int(mastery.Int64)
 		item.MasteryRank = &rank

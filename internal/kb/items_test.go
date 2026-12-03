@@ -252,3 +252,47 @@ func TestLookupItemByName(t *testing.T) {
 		t.Fatal("expected a missing item")
 	}
 }
+
+func TestItemUnreleasedRoundTrip(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "items.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+
+	records := []ItemRecord{
+		{ID: "streamline", Name: "Streamline", Category: "Mods", ItemType: "Warframe Mod"},
+		{
+			ID: "primed-streamline", Name: "Primed Streamline", Category: "Mods", ItemType: "Warframe Mod",
+			Unreleased: true,
+		},
+	}
+	if err := store.ReplaceItems(ctx, "test", 2, records, "now"); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := store.QueryItems(ctx, ItemQuery{Name: "Primed Streamline"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || !items[0].Unreleased {
+		t.Fatalf("expected the unreleased flag in the query: %#v", items)
+	}
+
+	item, ok, err := store.LookupItemByName(ctx, "Primed Streamline")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok || !item.Unreleased {
+		t.Fatalf("expected the unreleased flag in the lookup: %#v", item)
+	}
+
+	item, ok, err = store.LookupItemByName(ctx, "Streamline")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok || item.Unreleased {
+		t.Fatalf("released items must not be flagged: %#v", item)
+	}
+}
