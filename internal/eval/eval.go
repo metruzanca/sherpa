@@ -144,12 +144,16 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 			}
 		}
 
-		combined := make([]string, 0, len(retrieved.Facts))
+		combined := make([]string, 0, len(retrieved.Facts)+len(retrieved.Items))
 		for _, chunk := range retrieved.Facts {
 			combined = append(combined, chunk.Text)
 			if len(result.TopTitles) < 3 {
 				result.TopTitles = append(result.TopTitles, chunk.Title)
 			}
+		}
+		for _, item := range retrieved.Items {
+			combined = append(combined, item.Name)
+			combined = append(combined, item.Effects...)
 		}
 		for _, guide := range retrieved.Guidance {
 			result.GuidanceTitles = append(result.GuidanceTitles, guide.Title)
