@@ -107,6 +107,9 @@ sources:
       - Animation Set
       - /Quotes
       - Alert (Old)
+      # Tab-only or data-only pages with no extractable prose sections.
+      - "Buff & Debuff"
+      - "Warframes Comparison/Release Dates"
     table_pages:
       - Condition_Overload_(Mechanic)
     seed_from_guidance: true
