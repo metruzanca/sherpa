@@ -20,6 +20,7 @@ sources:
     role: facts
     base_url: https://wiki.warframe.com
     seed_pages: [Serration]
+    table_pages: [Condition_Overload_(Mechanic)]
     authority:
       items:
         rank: 1
@@ -51,6 +52,8 @@ func TestParseProfile(t *testing.T) {
 	}
 	if source, _ := profile.Source("wiki"); source.Role != "facts" {
 		t.Fatalf("unexpected wiki role %q", source.Role)
+	} else if len(source.TablePages) != 1 || source.TablePages[0] != "Condition_Overload_(Mechanic)" {
+		t.Fatalf("unexpected table pages %#v", source.TablePages)
 	}
 	if source, _ := profile.Source("clan"); source.Role != "guidance" {
 		t.Fatalf("unexpected clan role %q", source.Role)

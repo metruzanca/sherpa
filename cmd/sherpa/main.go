@@ -637,6 +637,7 @@ func adapterFor(src config.SourceConfig) (source.Adapter, error) {
 		client.Categories = src.Categories
 		client.MaxPages = src.MaxPages
 		client.ExcludePatterns = src.ExcludePatterns
+		client.TablePages = src.TablePages
 		client.FactTypes = src.FactTypes
 		client.DefaultFactType = src.DefaultFactType
 		return client, nil

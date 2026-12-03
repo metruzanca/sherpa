@@ -45,6 +45,7 @@ type SourceConfig struct {
 	Categories      []string             `yaml:"categories"`
 	MaxPages        int                  `yaml:"max_pages"`
 	ExcludePatterns []string             `yaml:"exclude_patterns"`
+	TablePages      []string             `yaml:"table_pages"`
 	FactTypes       map[string]string    `yaml:"fact_types"`
 	DefaultFactType string               `yaml:"default_fact_type"`
 	Live            bool                 `yaml:"live"`
@@ -112,6 +113,11 @@ func (p *Profile) Validate() error {
 		}
 		if s.Role != "facts" && s.Role != "guidance" {
 			return fmt.Errorf("source %q has unknown role %q", s.ID, s.Role)
+		}
+		for _, page := range s.TablePages {
+			if strings.TrimSpace(page) == "" {
+				return fmt.Errorf("source %q has an empty table page", s.ID)
+			}
 		}
 		for factType, authority := range s.Authority {
 			if strings.TrimSpace(factType) == "" {

@@ -7,17 +7,31 @@ import (
 	"golang.org/x/net/html"
 )
 
+// ExtractOptions controls optional extraction behavior.
+type ExtractOptions struct {
+	// TablesAsRecords turns wiki tables into one section per first-column
+	// value, with each cell labeled by its column header. It is used for
+	// pages whose tables carry per-item facts that must stay self-contained.
+	TablesAsRecords bool
+}
+
 // ExtractSections turns rendered wiki HTML into headed text sections. The
 // intro before the first heading becomes the Overview section, with infobox
 // stats appended so exact numbers are always retrieved with the intro.
 // Navigation boxes, edit links, and scripts are skipped.
 func ExtractSections(pageHTML string) []source.Section {
+	return ExtractSectionsWithOptions(pageHTML, ExtractOptions{})
+}
+
+// ExtractSectionsWithOptions is ExtractSections with per-page extraction
+// options.
+func ExtractSectionsWithOptions(pageHTML string, opts ExtractOptions) []source.Section {
 	root, err := html.Parse(strings.NewReader(pageHTML))
 	if err != nil {
 		return nil
 	}
 	stats := extractInfobox(root)
-	e := &extractor{}
+	e := &extractor{tablesAsRecords: opts.TablesAsRecords}
 	e.walk(root)
 	e.flush()
 	sections := e.sections
@@ -170,10 +184,11 @@ func stripURLs(text string) string {
 }
 
 type extractor struct {
-	sections []source.Section
-	path     []string
-	buf      strings.Builder
-	started  bool
+	sections        []source.Section
+	path            []string
+	buf             strings.Builder
+	started         bool
+	tablesAsRecords bool
 }
 
 func (e *extractor) walk(n *html.Node) {
@@ -185,6 +200,12 @@ func (e *extractor) walk(n *html.Node) {
 			e.flush()
 			e.updatePath(level(n.Data), headingText(n))
 			return
+		}
+		if n.Data == "table" && e.tablesAsRecords && hasClass(n, "wikitable") {
+			note := e.takeProse()
+			if e.emitTable(n, note) {
+				return
+			}
 		}
 		if isBlock(n.Data) {
 			e.newline()
@@ -257,16 +278,23 @@ func (e *extractor) updatePath(headingLevel int, heading string) {
 }
 
 func (e *extractor) flush() {
+	e.takeProse()
+}
+
+// takeProse flushes the current buffer and returns its normalized text. Table
+// extraction uses it to reuse the paragraph above a table as table context.
+func (e *extractor) takeProse() string {
 	text := normalize(e.buf.String())
 	e.buf.Reset()
 	if len([]rune(text)) < 40 {
-		return
+		return text
 	}
 	heading := strings.Join(nonEmpty(e.path), " > ")
 	if heading == "" {
 		heading = "Overview"
 	}
 	e.sections = append(e.sections, source.Section{Heading: heading, Text: text})
+	return text
 }
 
 func headingText(n *html.Node) string {

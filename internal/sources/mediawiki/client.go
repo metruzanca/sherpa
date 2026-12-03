@@ -25,6 +25,7 @@ type Client struct {
 	Categories      []string
 	MaxPages        int
 	ExcludePatterns []string
+	TablePages      []string
 	FactTypes       map[string]string
 	DefaultFactType string
 	HTTP            *http.Client
@@ -234,8 +235,29 @@ func (c *Client) Fetch(ctx context.Context, ref string) (source.Document, error)
 		Title:      title,
 		Revision:   strconv.Itoa(parsed.Parse.RevID),
 		FactType:   c.factType(ref, title),
-		Sections:   ExtractSections(parsed.Parse.Text),
+		Sections: ExtractSectionsWithOptions(parsed.Parse.Text, ExtractOptions{
+			TablesAsRecords: c.tablePage(ref, title),
+		}),
 	}, nil
+}
+
+func (c *Client) tablePage(ref, title string) bool {
+	for _, page := range c.TablePages {
+		if samePage(page, ref) || samePage(page, title) {
+			return true
+		}
+	}
+	return false
+}
+
+func samePage(a, b string) bool {
+	return normalizePage(a) == normalizePage(b)
+}
+
+func normalizePage(title string) string {
+	title = strings.ToLower(strings.TrimSpace(title))
+	title = strings.ReplaceAll(title, "_", " ")
+	return strings.Join(strings.Fields(title), " ")
 }
 
 func (c *Client) factType(ref, title string) string {
