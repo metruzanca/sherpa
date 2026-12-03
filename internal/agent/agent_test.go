@@ -347,6 +347,21 @@ func TestGuardUnreleased(t *testing.T) {
 		t.Fatalf("replacement kept the later source claim: %q", got)
 	}
 
+	comparison := "Primed Continuity is the better pick for duration, but Primed Streamline is unreleased."
+	got, replaced = guardUnreleased(comparison, []kb.Item{item})
+	if replaced || got != comparison {
+		t.Fatalf("compliant comparison was rewritten: %q", got)
+	}
+
+	plain := "Primed Streamline gives +55% Ability Efficiency."
+	got, replaced = guardUnreleased(plain, []kb.Item{item})
+	if !replaced {
+		t.Fatalf("an answer with no obtainability fact was not supplemented: %q", got)
+	}
+	if !strings.Contains(got, "not obtainable in game") || !strings.Contains(got, plain) {
+		t.Fatalf("supplemented answer is missing content: %q", got)
+	}
+
 	released := kb.Item{Name: "Streamline"}
 	got, replaced = guardUnreleased("Streamline gives +30% Ability Efficiency.", []kb.Item{released})
 	if replaced || got != "Streamline gives +30% Ability Efficiency." {

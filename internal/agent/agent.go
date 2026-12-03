@@ -421,7 +421,6 @@ func toolError(message string) string {
 }
 
 var itemMarkupPattern = regexp.MustCompile(`<[^>]+>`)
-var markdownLinkPattern = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
 
 var unreleasedPhrases = []string{
 	"not obtainable", "unobtainable", "not available", "unavailable",
@@ -438,9 +437,10 @@ var unreleasedSourceTerms = []string{
 	"reward from", "available from", "vendor",
 }
 
-// guardUnreleased replaces an answer that invents a source for an unreleased
-// item. A compliant first sentence is left alone. The bool reports whether the
-// answer was replaced.
+// guardUnreleased keeps the model from inventing a source for an unreleased
+// item. A source claim is replaced outright. An answer with no source claim but
+// no statement of non-obtainability gets the WFCD fact prepended. The bool
+// reports whether the text changed.
 func guardUnreleased(text string, items []kb.Item) (string, bool) {
 	var unreleased *kb.Item
 	for i := range items {
@@ -452,23 +452,14 @@ func guardUnreleased(text string, items []kb.Item) (string, bool) {
 	if unreleased == nil {
 		return text, false
 	}
-	first := strings.ToLower(firstSentence(text))
-	if first != "" && hasAny(first, unreleasedPhrases) && !hasAny(strings.ToLower(text), unreleasedSourceTerms) {
+	lower := strings.ToLower(text)
+	if hasAny(lower, unreleasedSourceTerms) {
+		return unreleasedAnswer(*unreleased), true
+	}
+	if hasAny(lower, unreleasedPhrases) {
 		return text, false
 	}
-	return unreleasedAnswer(*unreleased), true
-}
-
-func firstSentence(text string) string {
-	text = markdownLinkPattern.ReplaceAllString(text, "$1")
-	text = strings.TrimSpace(text)
-	for i, r := range text {
-		switch r {
-		case '.', '!', '?', '\n':
-			return strings.TrimSpace(text[:i])
-		}
-	}
-	return text
+	return unreleasedAnswer(*unreleased) + " " + strings.TrimSpace(text), true
 }
 
 func hasAny(text string, terms []string) bool {
