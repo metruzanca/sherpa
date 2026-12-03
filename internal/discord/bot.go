@@ -21,6 +21,9 @@ import (
 	"github.com/metruzanca/sherpa/internal/retrieve"
 )
 
+// answerColor is the accent stripe on answer embeds.
+const answerColor = 0x5865f2
+
 // Config controls Discord behavior.
 type Config struct {
 	ContextMessages int
@@ -794,15 +797,9 @@ func (b *Bot) history(s *discordgo.Session, current *discordgo.MessageCreate, re
 }
 
 func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text string) {
-	chunks := chunkText(text, 1990)
+	chunks := chunkText(text, 4000)
 	for index, chunk := range chunks {
-		data := &discordgo.MessageSend{
-			Content: chunk,
-			AllowedMentions: &discordgo.MessageAllowedMentions{
-				Parse:       []discordgo.AllowedMentionType{discordgo.AllowedMentionTypeUsers},
-				RepliedUser: false,
-			},
-		}
+		data := answerMessage(chunk)
 		if index == 0 {
 			data.Reference = &discordgo.MessageReference{
 				MessageID: m.ID,
@@ -814,6 +811,20 @@ func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text strin
 			log.Error("cannot send reply", "err", err, "guild", m.GuildID, "channel", m.ChannelID, "message", m.ID, "link", messageLink(m.GuildID, m.ChannelID, m.ID))
 			return
 		}
+	}
+}
+
+// answerMessage wraps answer text in an embed. Links inside an embed do not
+// unfurl into preview cards, which keeps cited answers compact in a channel.
+func answerMessage(text string) *discordgo.MessageSend {
+	return &discordgo.MessageSend{
+		Embeds: []*discordgo.MessageEmbed{{
+			Description: text,
+			Color:       answerColor,
+		}},
+		AllowedMentions: &discordgo.MessageAllowedMentions{
+			Parse: []discordgo.AllowedMentionType{},
+		},
 	}
 }
 

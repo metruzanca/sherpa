@@ -29,6 +29,23 @@ func TestChunkText(t *testing.T) {
 	}
 }
 
+func TestAnswerMessageUsesEmbed(t *testing.T) {
+	text := "Serration adds base damage. [Source](https://wiki.warframe.com/w/Serration)"
+	data := answerMessage(text)
+	if data.Content != "" {
+		t.Fatalf("answer must not use message content: %q", data.Content)
+	}
+	if len(data.Embeds) != 1 {
+		t.Fatalf("expected one answer embed, got %d", len(data.Embeds))
+	}
+	if data.Embeds[0].Description != text {
+		t.Fatalf("unexpected embed description %q", data.Embeds[0].Description)
+	}
+	if data.AllowedMentions == nil || len(data.AllowedMentions.Parse) != 0 {
+		t.Fatal("answer embeds must not parse mentions")
+	}
+}
+
 func TestCleanPrompt(t *testing.T) {
 	got := cleanPrompt("<@123> what does <@!123> Serration do?", "123")
 	if got != "what does  Serration do?" {
