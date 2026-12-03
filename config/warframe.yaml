@@ -109,6 +109,7 @@ sources:
       - Alert (Old)
     table_pages:
       - Condition_Overload_(Mechanic)
+    seed_from_guidance: true
     default_fact_type: mechanics
     fact_types:
       Mirage_Prime: items

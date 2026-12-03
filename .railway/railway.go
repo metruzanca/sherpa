@@ -35,6 +35,7 @@ func Railway(ctx railway.Context) railway.Project {
 			"EMBEDDING_MODEL":             railway.Preserve(),
 			"GAME_PROFILE":                railway.Preserve(),
 			"HEALTH_ADDR":                 railway.Preserve(),
+			"INGEST_ON_START":             "true",
 			"ITEMS_BASE_URL":              "https://cdn.jsdelivr.net/npm/@wfcd/items",
 			"ITEMS_REGISTRY_URL":          "https://registry.npmjs.org/@wfcd/items/latest",
 			"ITEMS_SYNC_ENABLED":          "true",

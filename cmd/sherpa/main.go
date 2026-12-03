@@ -166,12 +166,84 @@ func runBot() {
 	if err := bot.Start(); err != nil {
 		log.Fatal("cannot start bot", "err", err)
 	}
+	if config.Bool("INGEST_ON_START") {
+		go runStartupIngest(profile)
+	}
 
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, os.Interrupt)
 	<-signals
 	log.Info("shutting down")
 	bot.Stop()
+}
+
+// runStartupIngest refreshes the corpus after the health server is up, so a
+// deploy does not fail its healthcheck while wiki pages are being fetched.
+func runStartupIngest(profile *config.Profile) {
+	key := config.String("OPENROUTER_API_KEY")
+	if key == "" {
+		log.Warn("startup ingest skipped", "reason", "OPENROUTER_API_KEY is not set")
+		return
+	}
+	lock, err := ingest.AcquireLock(config.String("DB_PATH"))
+	if err != nil {
+		log.Warn("startup ingest skipped", "err", err)
+		return
+	}
+	defer lock.Release()
+
+	// Use a separate connection so the bot's reads are not serialized behind
+	// ingestion, matching the old manual ingest-over-SSH setup.
+	store, err := kb.Open(config.String("DB_PATH"), config.Int("EMBEDDING_DIMENSIONS"), profile)
+	if err != nil {
+		log.Error("startup ingest cannot open database", "err", err)
+		return
+	}
+	defer store.Close()
+
+	ctx := context.Background()
+	embedder := newEmbedder(key)
+	log.Info("startup ingest starting")
+	result, err := ingestAll(ctx, profile, store, embedder, "", config.Int("INGEST_LIMIT"))
+	if err != nil {
+		log.Error("startup ingest failed", "err", err)
+		return
+	}
+	log.Info("startup ingest finished",
+		"sources", result.Ran,
+		"seen", result.Seen,
+		"skipped", result.Skipped,
+		"changed", result.Changed,
+		"chunks", result.Chunks,
+		"errors", result.Errors,
+	)
+	runStartupEval(ctx, profile, store, key)
+}
+
+// runStartupEval checks retrieval against the refreshed corpus. It does not
+// generate answers, so it does not spend chat tokens on every deploy.
+func runStartupEval(ctx context.Context, profile *config.Profile, store *kb.Store, key string) {
+	set, err := eval.Load("./eval/warframe.yaml")
+	if err != nil {
+		log.Warn("startup eval skipped", "err", err)
+		return
+	}
+	summary, err := eval.Run(ctx, newRetriever(store, key), profile, set, 0, nil)
+	if err != nil {
+		log.Warn("startup eval failed", "err", err)
+		return
+	}
+	log.Info("startup eval finished",
+		"questions", summary.Questions,
+		"source_hits", summary.SourceHits,
+		"guidance_questions", summary.GuidanceQuestions,
+		"guidance_hits", summary.GuidanceHits,
+		"terms_hit", summary.TermsHit,
+		"terms_total", summary.TermsTotal,
+	)
+	if summary.SourceHits < summary.Questions {
+		log.Warn("startup eval has source misses", "misses", summary.Questions-summary.SourceHits)
+	}
 }
 
 func runIngest(args []string) {
@@ -188,22 +260,61 @@ func runIngest(args []string) {
 	embedder := newEmbedder(requireOpenRouterKey())
 	ctx := context.Background()
 
-	ran := 0
+	lock, err := ingest.AcquireLock(*dbPath)
+	if err != nil {
+		log.Fatal("another ingestion is already running", "err", err)
+	}
+	defer lock.Release()
+
+	result, err := ingestAll(ctx, profile, store, embedder, *sourceID, *limit)
+	if err != nil {
+		log.Error("ingestion failed", "err", err)
+	}
+	if result.Ran == 0 {
+		log.Fatal("no ingestable sources found")
+	}
+	if result.Errors > 0 {
+		log.Warn("ingestion finished with errors", "errors", result.Errors)
+	}
+}
+
+type ingestResult struct {
+	Ran     int
+	Seen    int
+	Skipped int
+	Changed int
+	Chunks  int
+	Errors  int
+}
+
+// ingestAll runs every configured non-live source. Guide related pages are
+// merged into wiki seeds so new guidance pulls in the pages it depends on.
+func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, embedder llm.Embedder, sourceID string, limit int) (ingestResult, error) {
+	var result ingestResult
+	related, err := collectRelatedPages(ctx, profile)
+	if err != nil {
+		log.Warn("cannot collect guide related pages", "err", err)
+	}
+
 	for _, src := range profile.Sources {
-		if *sourceID != "" && src.ID != *sourceID {
+		if sourceID != "" && src.ID != sourceID {
 			continue
 		}
 		if src.Live {
 			log.Info("skipping live source", "source", src.ID, "kind", src.Kind)
 			continue
 		}
-		adapter, err := adapterFor(src)
+		var extraSeeds []string
+		if src.SeedFromGuidance {
+			extraSeeds = related
+		}
+		adapter, err := adapterFor(src, extraSeeds)
 		if err != nil {
 			log.Warn("skipping source", "source", src.ID, "err", err)
 			continue
 		}
-		ran++
-		log.Info("ingesting source", "source", src.ID, "kind", src.Kind, "limit", *limit)
+		result.Ran++
+		log.Info("ingesting source", "source", src.ID, "kind", src.Kind, "limit", limit)
 		ingester := &ingest.Ingester{
 			Store:    store,
 			Embedder: embedder,
@@ -211,25 +322,84 @@ func runIngest(args []string) {
 			SourceID: src.ID,
 			Source:   src,
 			MaxChars: config.Int("INGEST_MAX_CHARS"),
-			Limit:    *limit,
+			Limit:    limit,
 			FactType: "mechanics",
 		}
 		stats, err := ingester.Run(ctx)
+		result.Seen += stats.Seen
+		result.Skipped += stats.Skipped
+		result.Changed += stats.Changed
+		result.Chunks += stats.Chunks
+		result.Errors += stats.Errors
 		if err != nil {
+			result.Errors++
 			log.Error("ingestion failed", "source", src.ID, "err", err)
 			continue
 		}
 		log.Info("ingestion finished",
 			"source", src.ID,
 			"seen", stats.Seen,
+			"skipped", stats.Skipped,
 			"changed", stats.Changed,
 			"chunks", stats.Chunks,
 			"errors", stats.Errors,
 		)
 	}
-	if ran == 0 {
-		log.Fatal("no ingestable sources found")
+	return result, nil
+}
+
+func collectRelatedPages(ctx context.Context, profile *config.Profile) ([]string, error) {
+	seen := make(map[string]bool)
+	var out []string
+	for _, src := range profile.Sources {
+		if src.Role != "guidance" {
+			continue
+		}
+		adapter, err := adapterFor(src, nil)
+		if err != nil {
+			log.Warn("cannot read guidance related pages", "source", src.ID, "err", err)
+			continue
+		}
+		provider, ok := adapter.(source.RelatedPageProvider)
+		if !ok {
+			continue
+		}
+		pages, err := provider.RelatedPages(ctx)
+		if err != nil {
+			return out, err
+		}
+		for _, page := range pages {
+			key := pageKey(page)
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, page)
+		}
 	}
+	return out, nil
+}
+
+func mergeSeeds(seeds, extra []string) []string {
+	out := make([]string, 0, len(seeds)+len(extra))
+	seen := make(map[string]bool, len(seeds)+len(extra))
+	for _, list := range [][]string{seeds, extra} {
+		for _, page := range list {
+			key := pageKey(page)
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, strings.TrimSpace(page))
+		}
+	}
+	return out
+}
+
+func pageKey(page string) string {
+	page = strings.ToLower(strings.TrimSpace(page))
+	page = strings.ReplaceAll(page, "_", " ")
+	return strings.Join(strings.Fields(page), " ")
 }
 
 func runSyncItems(args []string) {
@@ -627,13 +797,14 @@ func logStartupWarnings(store *kb.Store) {
 	}
 }
 
-func adapterFor(src config.SourceConfig) (source.Adapter, error) {
+func adapterFor(src config.SourceConfig, extraSeeds []string) (source.Adapter, error) {
 	switch src.Kind {
 	case "mediawiki":
-		if len(src.SeedPages) == 0 {
-			return nil, fmt.Errorf("mediawiki source has no seed_pages")
+		seeds := mergeSeeds(src.SeedPages, extraSeeds)
+		if len(seeds) == 0 && len(src.Categories) == 0 {
+			return nil, fmt.Errorf("mediawiki source has no seed pages or categories")
 		}
-		client := mediawiki.New(src.BaseURL, src.UserAgent, src.SeedPages)
+		client := mediawiki.New(src.BaseURL, src.UserAgent, seeds)
 		client.Categories = src.Categories
 		client.MaxPages = src.MaxPages
 		client.ExcludePatterns = src.ExcludePatterns

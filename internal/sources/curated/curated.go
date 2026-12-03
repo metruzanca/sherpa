@@ -54,6 +54,33 @@ func (c *Client) List(context.Context) ([]string, error) {
 	return files, nil
 }
 
+// RelatedPages returns every wiki page referenced by the guides' frontmatter.
+// It lets the wiki adapter ingest pages that new guidance depends on.
+func (c *Client) RelatedPages(ctx context.Context) ([]string, error) {
+	files, err := c.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool)
+	var out []string
+	for _, ref := range files {
+		doc, err := c.Fetch(ctx, ref)
+		if err != nil {
+			return nil, err
+		}
+		for _, page := range doc.RelatedPages {
+			page = strings.TrimSpace(page)
+			key := strings.ToLower(strings.ReplaceAll(page, "_", " "))
+			if page == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, page)
+		}
+	}
+	return out, nil
+}
+
 // Fetch reads one Markdown file.
 func (c *Client) Fetch(_ context.Context, ref string) (source.Document, error) {
 	path := filepath.Join(c.Dir, ref)

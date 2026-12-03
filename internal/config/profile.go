@@ -34,22 +34,23 @@ type GameConfig struct {
 
 // SourceConfig describes one upstream source and its authority.
 type SourceConfig struct {
-	ID              string               `yaml:"id"`
-	Name            string               `yaml:"name"`
-	Kind            string               `yaml:"kind"`
-	Role            string               `yaml:"role"`
-	BaseURL         string               `yaml:"base_url"`
-	UserAgent       string               `yaml:"user_agent"`
-	Path            string               `yaml:"path"`
-	SeedPages       []string             `yaml:"seed_pages"`
-	Categories      []string             `yaml:"categories"`
-	MaxPages        int                  `yaml:"max_pages"`
-	ExcludePatterns []string             `yaml:"exclude_patterns"`
-	TablePages      []string             `yaml:"table_pages"`
-	FactTypes       map[string]string    `yaml:"fact_types"`
-	DefaultFactType string               `yaml:"default_fact_type"`
-	Live            bool                 `yaml:"live"`
-	Authority       map[string]Authority `yaml:"authority"`
+	ID               string               `yaml:"id"`
+	Name             string               `yaml:"name"`
+	Kind             string               `yaml:"kind"`
+	Role             string               `yaml:"role"`
+	BaseURL          string               `yaml:"base_url"`
+	UserAgent        string               `yaml:"user_agent"`
+	Path             string               `yaml:"path"`
+	SeedPages        []string             `yaml:"seed_pages"`
+	Categories       []string             `yaml:"categories"`
+	MaxPages         int                  `yaml:"max_pages"`
+	ExcludePatterns  []string             `yaml:"exclude_patterns"`
+	TablePages       []string             `yaml:"table_pages"`
+	SeedFromGuidance bool                 `yaml:"seed_from_guidance"`
+	FactTypes        map[string]string    `yaml:"fact_types"`
+	DefaultFactType  string               `yaml:"default_fact_type"`
+	Live             bool                 `yaml:"live"`
+	Authority        map[string]Authority `yaml:"authority"`
 }
 
 // Authority is a source's rank inside one fact type. Rank 1 is best.

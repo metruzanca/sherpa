@@ -8,6 +8,50 @@ import (
 	"testing"
 )
 
+func TestRelatedPagesDedupesAcrossGuides(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"one.md": `---
+title: One
+related_pages:
+  - Serration
+  - Heavy_Caliber
+---
+
+# One
+
+Serration and Heavy Caliber are additive with each other in a way that matters.
+`,
+		"two.md": `---
+title: Two
+related_pages:
+  - serration
+  - Galvanized_Aptitude
+---
+
+# Two
+
+Galvanized Aptitude is a gun version of the same status-scaling bonus.
+`,
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	pages, err := New(dir).RelatedPages(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 3 {
+		t.Fatalf("expected 3 unique pages, got %#v", pages)
+	}
+	if pages[0] != "Serration" || pages[1] != "Heavy_Caliber" || pages[2] != "Galvanized_Aptitude" {
+		t.Fatalf("unexpected pages: %#v", pages)
+	}
+}
+
 func TestFetchMarkdown(t *testing.T) {
 	dir := t.TempDir()
 	content := `---

@@ -9,17 +9,18 @@ go build ./...
 go test ./...
 go vet ./...
 go run ./cmd/sherpa help
-go run ./cmd/sherpa ingest -limit 10
-go run ./cmd/sherpa ingest
 go run ./cmd/sherpa sync-items
 go run ./cmd/sherpa eval
 ```
 
-## Before deploy
+## Deploys
 
-- Always run a full ingest before a deploy: `go run ./cmd/sherpa ingest`.
-- Always run the golden set before a deploy: `go run ./cmd/sherpa eval`.
-- Do not deploy if either command fails or if ingestion reports errors.
+- Sherpa runs on Railway. Never run `sherpa ingest` against a local database.
+- The Railway service ingests incrementally on startup when `INGEST_ON_START=true`. It checks page revisions and only re-fetches changed pages.
+- When a wiki source sets `seed_from_guidance: true`, every `related_pages` entry in a curated guide becomes a wiki seed automatically.
+- Manual fallback: `railway ssh -s sherpa /sherpa ingest`.
+- Run `/sherpa eval -answers -strict` after prompt or guide changes.
+- Do not deploy if ingestion reports errors or the eval fails.
 
 ## Architecture
 

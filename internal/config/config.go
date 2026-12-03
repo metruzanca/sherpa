@@ -79,6 +79,7 @@ func setDefaults() {
 
 	viper.SetDefault("INGEST_LIMIT", 0)
 	viper.SetDefault("INGEST_MAX_CHARS", 2200)
+	viper.SetDefault("INGEST_ON_START", false)
 
 	viper.SetDefault("BACKUP_DIR", "./data/backups")
 	viper.SetDefault("BACKUP_KEEP", 7)
