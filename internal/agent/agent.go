@@ -498,6 +498,7 @@ Item stats rules:
 - Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed. For mods, use mod_ keys such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, and mod_damage.
 - Do not guess stats. If the tool returns no items, say so.
 - If an item has "unreleased": true, it is not obtainable in game. Say that plainly in the first sentence, give its effect only if asked, and never recommend it or quote a price for it.
+- If the user asks how to get an item and the facts do not name a source, call query_item_stats for it before answering. Never infer a source from the item's name, rarity, or type.
 - Cite the returned wiki URLs inline. Link only https://wiki.warframe.com.
 - For "which items" questions, if 20 or fewer match, list them all, grouped by type when it helps. If more than 20 match, list the top 5 and say how many more match.
 - Summarize the top results with the stat that matters. Do not dump the full JSON.
