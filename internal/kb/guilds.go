@@ -16,12 +16,14 @@ var ErrGuildNotFound = errors.New("guild not found")
 
 // Guild is a Discord server that is allowed to use the bot.
 type Guild struct {
-	ID           string
-	Name         string
-	APIKey       string
-	AllowedRoles []string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID            string
+	Name          string
+	APIKey        string
+	AllowedRoles  []string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	LastErrorAt   time.Time
+	LastErrorKind string
 }
 
 // GuildAccess is the access data the bot needs for one guild.
@@ -77,11 +79,13 @@ func (s *Store) Guild(ctx context.Context, guildID string) (Guild, bool, error) 
 		return Guild{}, false, nil
 	}
 	var guild Guild
-	var rawRoles, createdAt, updatedAt string
+	var rawRoles, createdAt, updatedAt, lastErrorAt string
 	err := s.db.QueryRowContext(ctx, `
-		SELECT guild_id, name, openrouter_api_key, allowed_roles, created_at, updated_at
+		SELECT guild_id, name, openrouter_api_key, allowed_roles, created_at, updated_at,
+			last_error_at, last_error_kind
 		FROM guilds WHERE guild_id = ?
-	`, guildID).Scan(&guild.ID, &guild.Name, &guild.APIKey, &rawRoles, &createdAt, &updatedAt)
+	`, guildID).Scan(&guild.ID, &guild.Name, &guild.APIKey, &rawRoles, &createdAt, &updatedAt,
+		&lastErrorAt, &guild.LastErrorKind)
 	if err == sql.ErrNoRows {
 		return Guild{}, false, nil
 	}
@@ -98,6 +102,9 @@ func (s *Store) Guild(ctx context.Context, guildID string) (Guild, bool, error) 
 	}
 	if parsed, err := time.Parse(time.RFC3339, updatedAt); err == nil {
 		guild.UpdatedAt = parsed
+	}
+	if parsed, err := time.Parse(time.RFC3339, lastErrorAt); err == nil {
+		guild.LastErrorAt = parsed
 	}
 	return guild, true, nil
 }
@@ -196,10 +203,46 @@ func (s *Store) RotateGuildKey(ctx context.Context, guildID, apiKey string) erro
 	return nil
 }
 
+// RecordGuildError stores the last answer failure for a guild, so the admin UI
+// can show a key that stopped working without waiting for a user report.
+func (s *Store) RecordGuildError(ctx context.Context, guildID, kind string) error {
+	guildID = strings.TrimSpace(guildID)
+	if guildID == "" {
+		return nil
+	}
+	kind = strings.TrimSpace(kind)
+	if kind == "" {
+		kind = "other"
+	}
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE guilds SET last_error_at = ?, last_error_kind = ? WHERE guild_id = ?
+	`, time.Now().UTC().Format(time.RFC3339), kind, guildID)
+	if err != nil {
+		return fmt.Errorf("cannot record guild error: %w", err)
+	}
+	return nil
+}
+
+// ClearGuildError removes the stored failure after a successful answer.
+func (s *Store) ClearGuildError(ctx context.Context, guildID string) error {
+	guildID = strings.TrimSpace(guildID)
+	if guildID == "" {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE guilds SET last_error_at = '', last_error_kind = '' WHERE guild_id = ?
+	`, guildID)
+	if err != nil {
+		return fmt.Errorf("cannot clear guild error: %w", err)
+	}
+	return nil
+}
+
 // ListGuilds returns every authorized guild.
 func (s *Store) ListGuilds(ctx context.Context) ([]Guild, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT guild_id, name, openrouter_api_key, allowed_roles, created_at, updated_at
+		SELECT guild_id, name, openrouter_api_key, allowed_roles, created_at, updated_at,
+			last_error_at, last_error_kind
 		FROM guilds
 		ORDER BY name, guild_id
 	`)
@@ -211,8 +254,9 @@ func (s *Store) ListGuilds(ctx context.Context) ([]Guild, error) {
 	var guilds []Guild
 	for rows.Next() {
 		var guild Guild
-		var rawRoles, createdAt, updatedAt string
-		if err := rows.Scan(&guild.ID, &guild.Name, &guild.APIKey, &rawRoles, &createdAt, &updatedAt); err != nil {
+		var rawRoles, createdAt, updatedAt, lastErrorAt string
+		if err := rows.Scan(&guild.ID, &guild.Name, &guild.APIKey, &rawRoles, &createdAt, &updatedAt,
+			&lastErrorAt, &guild.LastErrorKind); err != nil {
 			return nil, fmt.Errorf("cannot read guild: %w", err)
 		}
 		roles, err := parseRoles(rawRoles)
@@ -225,6 +269,9 @@ func (s *Store) ListGuilds(ctx context.Context) ([]Guild, error) {
 		}
 		if parsed, err := time.Parse(time.RFC3339, updatedAt); err == nil {
 			guild.UpdatedAt = parsed
+		}
+		if parsed, err := time.Parse(time.RFC3339, lastErrorAt); err == nil {
+			guild.LastErrorAt = parsed
 		}
 		guilds = append(guilds, guild)
 	}
