@@ -235,3 +235,65 @@ button.danger {
 
 .login-card h1 { margin-bottom: 20px; }
 .login-card button { width: 100%; margin-top: 4px; }
+
+.card.wide { max-width: none; }
+.card + .card { margin-top: 18px; }
+
+h2 { font-size: 16px; margin: 0 0 14px; }
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.stat {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.stat .value { font-size: 24px; font-weight: 700; }
+.stat .label { color: var(--muted); font-size: 13px; }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.facts div { margin: 0; }
+.facts dt { color: var(--muted); font-size: 13px; }
+.facts dd { margin: 2px 0 0; font-weight: 600; }
+
+.badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.badge.danger { color: var(--danger); border-color: var(--danger); }
+.badge.ok { color: #2f9e44; border-color: #2f9e44; }
+
+.notice {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.warnings { list-style: none; padding: 0; margin: 0; }
+.warnings li { padding: 10px 12px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-text); margin-bottom: 8px; }
+.warnings li:last-child { margin-bottom: 0; }
+
+.table-wrap { overflow-x: auto; }
+.search { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; }
+.search input { flex: 1; margin: 0; }
+.search button { flex: none; }

@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sort"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/log"
 	"github.com/metruzanca/sherpa/internal/admin"
 	"github.com/metruzanca/sherpa/internal/agent"
+	"github.com/metruzanca/sherpa/internal/backup"
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/discord"
 	"github.com/metruzanca/sherpa/internal/eval"
@@ -27,6 +28,14 @@ import (
 	"github.com/metruzanca/sherpa/internal/source"
 	"github.com/metruzanca/sherpa/internal/sources/curated"
 	"github.com/metruzanca/sherpa/internal/sources/mediawiki"
+)
+
+// These can be set at build time with
+// -ldflags "-X main.version=... -X main.commit=... -X main.buildTime=...".
+var (
+	version   = "dev"
+	commit    = ""
+	buildTime = ""
 )
 
 func main() {
@@ -100,11 +109,39 @@ func runBot() {
 		log.Fatal("cannot create bot", "err", err)
 	}
 
+	started := time.Now()
+	buildVersion, buildCommit, builtAt := buildInfo()
 	adminServer := admin.New(admin.Config{
-		Store:      store,
-		Username:   config.String("ADMIN_USERNAME"),
-		Password:   config.String("ADMIN_PASSWORD"),
-		SessionTTL: time.Duration(config.Int("ADMIN_SESSION_HOURS")) * time.Hour,
+		Store:             store,
+		Username:          config.String("ADMIN_USERNAME"),
+		Password:          config.String("ADMIN_PASSWORD"),
+		SessionTTL:        time.Duration(config.Int("ADMIN_SESSION_HOURS")) * time.Hour,
+		BackupDir:         config.String("BACKUP_DIR"),
+		BackupKeep:        config.Int("BACKUP_KEEP"),
+		OpenRouterBaseURL: config.String("OPENROUTER_BASE_URL"),
+		Runtime: &admin.Runtime{
+			Version:   buildVersion,
+			Commit:    buildCommit,
+			BuildTime: builtAt,
+			StartedAt: started,
+			Discord:   bot.Connected,
+			Stats: func() admin.Stats {
+				stats := bot.Stats()
+				return admin.Stats{
+					Answered:   stats.Answered,
+					Errors:     stats.Errors,
+					Denied:     stats.Denied,
+					QueueDrops: stats.QueueDrops,
+				}
+			},
+		},
+		Environment: admin.Environment{
+			BetaMode:       config.Bool("BETA_MODE"),
+			VectorSearch:   config.Bool("RETRIEVAL_VECTOR"),
+			ItemsSync:      config.Bool("ITEMS_SYNC_ENABLED"),
+			Model:          config.String("OPENROUTER_MODEL"),
+			EmbeddingModel: config.String("EMBEDDING_MODEL"),
+		},
 	})
 	if adminServer.Enabled() {
 		bot.Admin = adminServer.Handler()
@@ -112,8 +149,11 @@ func runBot() {
 	} else {
 		log.Info("admin UI disabled", "reason", "ADMIN_USERNAME and ADMIN_PASSWORD are not set")
 	}
+	logStartupWarnings(store)
 
 	log.Info("starting Sherpa",
+		"version", buildVersion,
+		"commit", buildCommit,
 		"game", profile.Game.Name,
 		"model", config.String("OPENROUTER_MODEL"),
 		"embedding_model", config.String("EMBEDDING_MODEL"),
@@ -469,12 +509,14 @@ func runBackup(args []string) {
 	}
 	defer store.Close()
 
-	path := filepath.Join(*dir, "sherpa-"+time.Now().UTC().Format("20060102-150405")+".db")
-	if err := store.Backup(context.Background(), path); err != nil {
+	info, err := backup.Create(context.Background(), store, *dir)
+	if err != nil {
 		log.Fatal("backup failed", "err", err)
 	}
-	log.Info("backup written", "path", path)
-	pruneBackups(*dir, config.Int("BACKUP_KEEP"))
+	log.Info("backup written", "path", info.Path)
+	if err := backup.Prune(*dir, config.Int("BACKUP_KEEP")); err != nil {
+		log.Warn("cannot prune backups", "err", err)
+	}
 }
 
 func startBackups(ctx context.Context, store *kb.Store) {
@@ -491,44 +533,82 @@ func startBackups(ctx context.Context, store *kb.Store) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				path := filepath.Join(dir, "sherpa-"+time.Now().UTC().Format("20060102-150405")+".db")
-				if err := store.Backup(ctx, path); err != nil {
+				info, err := backup.Create(ctx, store, dir)
+				if err != nil {
 					log.Error("scheduled backup failed", "err", err)
 					continue
 				}
-				log.Info("scheduled backup written", "path", path)
-				pruneBackups(dir, keep)
+				log.Info("scheduled backup written", "path", info.Path)
+				if err := backup.Prune(dir, keep); err != nil {
+					log.Warn("cannot prune backups", "err", err)
+				}
 			}
 		}
 	}()
 }
 
-func pruneBackups(dir string, keep int) {
-	if keep <= 0 {
-		return
+// buildInfo resolves the deployed version from ldflags, Railway, and the Go
+// build metadata, in that order.
+func buildInfo() (string, string, string) {
+	v := strings.TrimSpace(version)
+	if v == "" {
+		v = "dev"
 	}
-	entries, err := os.ReadDir(dir)
+	c := strings.TrimSpace(commit)
+	t := strings.TrimSpace(buildTime)
+
+	if sha := strings.TrimSpace(os.Getenv("RAILWAY_GIT_COMMIT_SHA")); sha != "" {
+		c = sha
+	}
+	if t == "" {
+		if info, ok := debug.ReadBuildInfo(); ok {
+			for _, setting := range info.Settings {
+				switch setting.Key {
+				case "vcs.revision":
+					if c == "" {
+						c = setting.Value
+					}
+				case "vcs.time":
+					if t == "" {
+						t = setting.Value
+					}
+				}
+			}
+		}
+	}
+	if len(c) > 12 {
+		c = c[:12]
+	}
+	return v, c, t
+}
+
+func logStartupWarnings(store *kb.Store) {
+	if config.String("BACKUP_DIR") == "" {
+		log.Warn("backups are disabled", "reason", "BACKUP_DIR is empty")
+	}
+	if config.Bool("BETA_MODE") {
+		log.Info("beta mode is on", "note", "new users get the one-time notice")
+	}
+	guilds, err := store.ListGuilds(context.Background())
 	if err != nil {
-		log.Warn("cannot list backups", "err", err)
+		log.Warn("cannot list guilds at startup", "err", err)
 		return
 	}
-	var names []string
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if strings.HasPrefix(name, "sherpa-") && strings.HasSuffix(name, ".db") {
-			names = append(names, name)
+	if len(guilds) == 0 {
+		log.Warn("no guilds are authorized", "note", "use /admin/ or sherpa guild add")
+		return
+	}
+	var noRoles int
+	for _, guild := range guilds {
+		if len(guild.AllowedRoles) == 0 {
+			noRoles++
 		}
 	}
-	sort.Strings(names)
-	for len(names) > keep {
-		path := filepath.Join(dir, names[0])
-		if err := os.Remove(path); err != nil {
-			log.Warn("cannot remove old backup", "path", path, "err", err)
-		}
-		names = names[1:]
+	if noRoles > 0 {
+		log.Warn("guilds without roles", "count", noRoles, "note", "only owners and admins can use the bot")
+	}
+	if items, err := store.ItemSnapshot(context.Background()); err == nil && items.Version == "" {
+		log.Warn("item data is not synced", "note", "/lookup will fail until sherpa sync-items runs")
 	}
 }
 

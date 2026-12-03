@@ -11,6 +11,8 @@
       <th>Name</th>
       <th>Key</th>
       <th>Roles</th>
+      <th>Users</th>
+      <th>Last use</th>
       <th>Updated</th>
       <th></th>
     </tr>
@@ -19,7 +21,10 @@
     {{range .Guilds}}
     <tr>
       <td><code>{{.ID}}</code></td>
-      <td>{{.Name}}</td>
+      <td>
+        {{.Name}}
+        {{if .HasError}}<span class="badge danger" title="{{kind .LastErrorKind}} at {{.LastErrorAt}}">{{kind .LastErrorKind}}</span>{{end}}
+      </td>
       <td><code>{{.MaskedKey}}</code></td>
       <td>
         {{if .NoRoles}}
@@ -28,6 +33,8 @@
         {{range .Roles}}<code class="chip">{{.}}</code> {{end}}
         {{end}}
       </td>
+      <td>{{.Users}}</td>
+      <td>{{if .LastSeen}}{{.LastSeen}}{{else}}<span class="muted">never</span>{{end}}</td>
       <td>{{.Updated}}</td>
       <td class="actions">
         <a href="/admin/guilds/{{.ID}}">Edit</a>
