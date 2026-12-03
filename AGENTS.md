@@ -9,18 +9,37 @@ go build ./...
 go test ./...
 go vet ./...
 go run ./cmd/sherpa help
+go run ./cmd/sherpa ingest
+go run ./cmd/sherpa eval -answers -strict
 go run ./cmd/sherpa sync-items
-go run ./cmd/sherpa eval
 ```
 
-## Deploys
+## Pipeline
 
-- Sherpa runs on Railway. Never run `sherpa ingest` against a local database.
-- The Railway service ingests incrementally on startup when `INGEST_ON_START=true`. It checks page revisions and only re-fetches changed pages.
+**Local**
+1. `gofmt -w` the files you touched.
+2. `go build ./...`, `go test ./...`, `go vet ./...`.
+3. Refresh the local corpus: `go run ./cmd/sherpa ingest`.
+4. Run the golden set locally: `go run ./cmd/sherpa eval -answers -strict`.
+5. Review `eval/results.json`. Do not push with source or guidance failures.
+6. Commit with a conventional commit.
+
+**Deploy**
+1. Push or merge to the branch Railway watches, normally `main`. GitHub triggers the Railway build and deploy.
+2. Wait for the deployment for that commit to reach `SUCCESS`.
+3. Check the startup ingest logs: `railway logs -s sherpa --lines 100`.
+4. Confirm `startup ingest finished` and review `seen`, `skipped`, `changed`, and `errors`.
+5. If startup ingest fails, run `railway ssh -s sherpa /sherpa ingest`, or roll back to the previous successful deployment.
+
+## Ingestion
+
+- Local ingestion is for development and evals. It writes the local database, normally `./data/sherpa.db`.
+- Railway ingestion is automatic after deploy when `INGEST_ON_START=true`.
+- Railway ingestion is incremental: it checks page revisions and only re-fetches changed pages.
+- Evals run locally only. They do not run on Railway.
 - When a wiki source sets `seed_from_guidance: true`, every `related_pages` entry in a curated guide becomes a wiki seed automatically.
-- Manual fallback: `railway ssh -s sherpa /sherpa ingest`.
-- Run `/sherpa eval -answers -strict` after prompt or guide changes.
-- After deploy, check the startup ingest and eval logs. Roll back if ingestion reports errors or the eval fails.
+- Railway volumes are not mounted during pre-deploy, so ingest cannot run in a pre-deploy command.
+- Never run `railway up`. Deployments come from the connected GitHub branch. `railway up` uploads the local working tree and bypasses the commit and build path.
 
 ## Architecture
 
