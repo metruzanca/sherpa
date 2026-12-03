@@ -267,3 +267,89 @@ func TestFormatItemsMarksUnreleased(t *testing.T) {
 		t.Fatalf("released items should not carry the flag: %#v", released)
 	}
 }
+
+func TestItemDataBlockIncludesUnreleased(t *testing.T) {
+	a := &Agent{}
+	block := a.itemDataBlock(Request{Items: []kb.Item{{
+		Name:       "Primed Streamline",
+		Category:   "Mods",
+		ItemType:   "Warframe Mod",
+		Unreleased: true,
+		WikiURL:    "https://wiki.warframe.com/w/Primed_Streamline",
+		Effects:    []string{"+55% Ability Efficiency"},
+	}}})
+	for _, want := range []string{`<item_data source="WFCD">`, `"unreleased":true`, "+55% Ability Efficiency", "https://wiki.warframe.com/w/Primed_Streamline"} {
+		if !strings.Contains(block, want) {
+			t.Fatalf("item block is missing %q: %q", want, block)
+		}
+	}
+}
+
+func TestPromptIncludesItemData(t *testing.T) {
+	a := &Agent{
+		MaxChars: 4000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{
+		Prompt: "How to get Primed Streamline?",
+		Now:    time.Now(),
+		Items: []kb.Item{{
+			Name:       "Primed Streamline",
+			Category:   "Mods",
+			Unreleased: true,
+			WikiURL:    "https://wiki.warframe.com/w/Primed_Streamline",
+		}},
+	})
+	for _, want := range []string{"<item_data", "Item data rules", "not obtainable in game"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q", want)
+		}
+	}
+}
+
+func TestGuardUnreleased(t *testing.T) {
+	item := kb.Item{
+		Name:       "Primed Streamline",
+		Unreleased: true,
+		WikiURL:    "https://wiki.warframe.com/w/Primed_Streamline",
+		Effects:    []string{"+55% Ability Efficiency"},
+	}
+	bad := "Primed Streamline comes from Baro Ki'Teer when it's in his rotation. Most Primed mods are his stock."
+	got, replaced := guardUnreleased(bad, []kb.Item{item})
+	if !replaced {
+		t.Fatal("expected the model answer to be replaced")
+	}
+	if strings.Contains(strings.ToLower(got), "baro") {
+		t.Fatalf("replacement kept the invented source: %q", got)
+	}
+	if !strings.Contains(got, "not obtainable in game") || !strings.Contains(got, "+55% Ability Efficiency") {
+		t.Fatalf("replacement is missing the WFCD facts: %q", got)
+	}
+
+	good := "Primed Streamline is not obtainable in game. It gives +55% Ability Efficiency at max rank."
+	got, replaced = guardUnreleased(good, []kb.Item{item})
+	if replaced || got != good {
+		t.Fatalf("compliant answer was rewritten: %q", got)
+	}
+
+	linked := "[Primed Streamline](https://wiki.warframe.com/w/Primed_Streamline) is not obtainable in game."
+	got, replaced = guardUnreleased(linked, []kb.Item{item})
+	if replaced || got != linked {
+		t.Fatalf("compliant linked answer was rewritten: %q", got)
+	}
+
+	sneaky := "Primed Streamline is not obtainable in game. You used to get it from Baro Ki'Teer."
+	got, replaced = guardUnreleased(sneaky, []kb.Item{item})
+	if !replaced {
+		t.Fatalf("a later source claim was not replaced: %q", got)
+	}
+	if strings.Contains(strings.ToLower(got), "baro") {
+		t.Fatalf("replacement kept the later source claim: %q", got)
+	}
+
+	released := kb.Item{Name: "Streamline"}
+	got, replaced = guardUnreleased("Streamline gives +30% Ability Efficiency.", []kb.Item{released})
+	if replaced || got != "Streamline gives +30% Ability Efficiency." {
+		t.Fatalf("released item was rewritten: %q", got)
+	}
+}

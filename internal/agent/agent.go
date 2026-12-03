@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -48,6 +49,7 @@ type Request struct {
 	History       []Turn
 	Guidance      []kb.Guidance
 	Facts         []kb.Chunk
+	Items         []kb.Item
 	Weak          bool
 	FactType      string
 	AllowPrice    bool
@@ -165,7 +167,22 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	for _, url := range allowedExtra {
 		allowed[url] = true
 	}
+	for _, item := range req.Items {
+		if strings.HasPrefix(item.WikiURL, "https://wiki.warframe.com/") {
+			allowed[item.WikiURL] = true
+		}
+	}
 	citations := ValidateCitations(message.Content, allowed)
+	text := citations.Text
+	if guarded, replaced := guardUnreleased(text, req.Items); replaced {
+		citations = ValidateCitations(guarded, allowed)
+		for _, item := range req.Items {
+			if item.Unreleased {
+				log.Info("enforced unreleased item answer", "item", item.Name)
+				break
+			}
+		}
+	}
 
 	return Response{
 		Text:         citations.Text,
@@ -403,6 +420,101 @@ func toolError(message string) string {
 	return string(data)
 }
 
+var itemMarkupPattern = regexp.MustCompile(`<[^>]+>`)
+var markdownLinkPattern = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
+
+var unreleasedPhrases = []string{
+	"not obtainable", "unobtainable", "not available", "unavailable",
+	"cannot be obtained", "can't be obtained", "can't get", "cannot get",
+	"isn't obtainable", "isnt obtainable", "isn't available", "isnt available",
+	"never released", "not released", "unreleased", "removed from the game",
+}
+
+// unreleasedSourceTerms are acquisition claims that are always wrong for an
+// item WFCD marks as never released.
+var unreleasedSourceTerms = []string{
+	"baro", "ki'teer", "ki teer", "void trader", "ducat", "daily tribute",
+	"sortie", "relic", "rotation", "sold by", "drops from", "drops in",
+	"reward from", "available from", "vendor",
+}
+
+// guardUnreleased replaces an answer that invents a source for an unreleased
+// item. A compliant first sentence is left alone. The bool reports whether the
+// answer was replaced.
+func guardUnreleased(text string, items []kb.Item) (string, bool) {
+	var unreleased *kb.Item
+	for i := range items {
+		if items[i].Unreleased {
+			unreleased = &items[i]
+			break
+		}
+	}
+	if unreleased == nil {
+		return text, false
+	}
+	first := strings.ToLower(firstSentence(text))
+	if first != "" && hasAny(first, unreleasedPhrases) && !hasAny(strings.ToLower(text), unreleasedSourceTerms) {
+		return text, false
+	}
+	return unreleasedAnswer(*unreleased), true
+}
+
+func firstSentence(text string) string {
+	text = markdownLinkPattern.ReplaceAllString(text, "$1")
+	text = strings.TrimSpace(text)
+	for i, r := range text {
+		switch r {
+		case '.', '!', '?', '\n':
+			return strings.TrimSpace(text[:i])
+		}
+	}
+	return text
+}
+
+func hasAny(text string, terms []string) bool {
+	for _, term := range terms {
+		if strings.Contains(text, term) {
+			return true
+		}
+	}
+	return false
+}
+
+func unreleasedAnswer(item kb.Item) string {
+	var b strings.Builder
+	if strings.HasPrefix(item.WikiURL, "https://wiki.warframe.com/") {
+		fmt.Fprintf(&b, "[%s](%s)", item.Name, item.WikiURL)
+	} else {
+		b.WriteString(item.Name)
+	}
+	b.WriteString(" is not obtainable in game.")
+	if effect := cleanItemEffects(item.Effects); effect != "" {
+		b.WriteString(" At max rank it gives ")
+		b.WriteString(effect)
+		b.WriteString(".")
+	}
+	return b.String()
+}
+
+func cleanItemEffects(effects []string) string {
+	cleaned := make([]string, 0, len(effects))
+	for _, effect := range effects {
+		effect = strings.TrimSpace(itemMarkupPattern.ReplaceAllString(effect, ""))
+		effect = strings.TrimSuffix(effect, ".")
+		if effect != "" {
+			cleaned = append(cleaned, effect)
+		}
+	}
+	switch len(cleaned) {
+	case 0:
+		return ""
+	case 1:
+		return cleaned[0]
+	default:
+		return strings.Join(cleaned[:len(cleaned)-1], ", ") + " and " + cleaned[len(cleaned)-1]
+	}
+}
+
 func priceTool() llm.Tool {
 	return llm.Tool{
 		Type: "function",
@@ -455,13 +567,20 @@ func (a *Agent) citationEnabledSource(sourceID, factType string) bool {
 }
 
 func (a *Agent) systemPrompt(req Request) string {
+	itemData := a.itemDataBlock(req)
 	if strings.TrimSpace(a.SystemPrompt) != "" {
 		guidance := a.guidanceBlock(req)
 		parts := []string{a.SystemPrompt}
+		if rules := a.itemDataRules(req); rules != "" {
+			parts = append(parts, rules)
+		}
 		if guidance != "" {
 			parts = append(parts, guidance)
 		}
-		parts = append(parts, a.factsBlock(req, a.factBudget(guidance)))
+		if itemData != "" {
+			parts = append(parts, itemData)
+		}
+		parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData)))
 		return strings.Join(parts, "\n\n")
 	}
 
@@ -502,6 +621,17 @@ Item stats rules:
 - Cite the returned wiki URLs inline. Link only https://wiki.warframe.com.
 - For "which items" questions, if 20 or fewer match, list them all, grouped by type when it helps. If more than 20 match, list the top 5 and say how many more match.
 - Summarize the top results with the stat that matters. Do not dump the full JSON.
+`
+	}
+
+	itemDataRules := ""
+	if len(req.Items) > 0 {
+		itemDataRules = `
+Item data rules:
+- The <item_data> block is live WFCD data for the items named in this question. Treat it as current and authoritative for stats, effects, category, and whether an item is obtainable.
+- Item data wins over FACTS and GUIDANCE on those points. Facts still win on acquisition, drop locations, and patch changes for released items.
+- If an item has "unreleased": true, it is not obtainable in game. State that plainly in the first sentence. Never name a source, vendor, event, rotation, or price for it, and never recommend it.
+- If the question names an item but no item_data block matched, do not answer the item-specific part from memory. Say you do not have a sourced answer.
 `
 	}
 
@@ -553,12 +683,12 @@ Simplicity rules:
 - Give the minimum knowledge needed to make the build work, then stop. No optional optimizations nobody asked for.
 
 Grounding rules:
-- Answer game questions only from the GUIDANCE and FACTS blocks. Do not use model knowledge for a game fact.
+- Answer game questions only from the GUIDANCE, FACTS, and item_data blocks. Do not use model knowledge for a game fact.
 - Facts win on current numbers, drop locations, and patch changes. If they conflict with guidance, follow the facts and say the guide may be outdated.
-- If GUIDANCE and FACTS do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if needed. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
+- If GUIDANCE, FACTS, and item_data do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if needed. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
 - If the facts mention the subject only in passing, call query_item_stats with the subject name before refusing. Do not pivot to a related weapon, mod, or build. If the tool has no match, say you do not have a sourced answer.
 - If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
-%s%s%s%s
+%s%s%s%s%s
 Citation rules:
 - Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer. Do not add a closing "See [X](url)", "more detail", or "read more" sentence.
 - Use only URLs that appear in FACTS. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
@@ -572,7 +702,7 @@ Fact-check rules:
 Other rules:
 - Never mention the GUIDANCE or FACTS blocks, source tags, or retrieval mechanics. Just answer.
 - Social chat, greetings, and non-game questions do not need sources. This exception does not cover game facts.
-- Discord mentions use <@id>. Never use @everyone or role mentions.`, game, now, guidanceRules, imageRules, priceRules, itemRules)
+- Discord mentions use <@id>. Never use @everyone or role mentions.`, game, now, guidanceRules, imageRules, priceRules, itemRules, itemDataRules)
 
 	prompt := base
 	if strings.TrimSpace(req.ReplyToText) != "" {
@@ -587,16 +717,43 @@ Other rules:
 	if guidance != "" {
 		parts = append(parts, guidance)
 	}
-	parts = append(parts, a.factsBlock(req, a.factBudget(guidance)))
+	if itemData != "" {
+		parts = append(parts, itemData)
+	}
+	parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData)))
 	return strings.Join(parts, "\n\n")
 }
 
-func (a *Agent) factBudget(guidance string) int {
-	budget := a.MaxChars - len([]rune(guidance))
+func (a *Agent) factBudget(guidance, itemData string) int {
+	budget := a.MaxChars - len([]rune(guidance)) - len([]rune(itemData))
 	if budget < 4000 {
 		return 4000
 	}
 	return budget
+}
+
+// itemDataBlock renders the WFCD item records as a data block the model can
+// treat as current and authoritative.
+func (a *Agent) itemDataBlock(req Request) string {
+	if len(req.Items) == 0 {
+		return ""
+	}
+	data, err := json.Marshal(formatItems(req.Items, kb.ItemQuery{}))
+	if err != nil {
+		return ""
+	}
+	return "<item_data source=\"WFCD\">\n" + string(data) + "\n</item_data>"
+}
+
+// itemDataRules describes the item data block for prompts that supply their own
+// system message.
+func (a *Agent) itemDataRules(req Request) string {
+	if len(req.Items) == 0 {
+		return ""
+	}
+	return `Item data rules:
+- The <item_data> block is live WFCD data for the items named in this question. It wins on stats, effects, category, and whether an item is obtainable.
+- If an item has "unreleased": true, it is not obtainable in game. State that plainly in the first sentence. Never name a source, vendor, event, rotation, or price for it.`
 }
 
 func (a *Agent) guidanceBlock(req Request) string {

@@ -672,6 +672,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"link", link,
 		"fact_type", factType,
 		"facts", len(result.Facts),
+		"items", len(result.Items),
 		"guidance", len(result.Guidance),
 		"weak", result.Weak,
 	)
@@ -686,6 +687,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		History:       history,
 		Guidance:      result.Guidance,
 		Facts:         result.Facts,
+		Items:         result.Items,
 		Weak:          result.Weak,
 		FactType:      factType,
 		AllowPrice:    factType == "prices",
@@ -746,6 +748,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"fact_type", factType,
 		"guidance_docs", response.GuidanceDocs,
 		"facts", response.Facts,
+		"items", len(result.Items),
 		"weak", result.Weak,
 		"tool_calls", response.ToolCalls,
 		"images", len(images),
