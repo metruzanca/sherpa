@@ -205,3 +205,7 @@ Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-item
 - `docs/adr/0007-guild-access-per-guild-keys.md`
 - `docs/adr/0008-admin-ui-and-role-access.md`
 - `docs/adr/0009-beta-user-tracking-and-about.md`
+
+## License
+
+MIT. See `LICENSE`.
