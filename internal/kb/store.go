@@ -37,22 +37,31 @@ type SourceRecord struct {
 
 // Document is one ingested source document.
 type Document struct {
-	ID           string
-	SourceID     string
-	ExternalID   string
-	URL          string
-	Title        string
-	Revision     string
-	ContentHash  string
-	FactType     string
-	Role         string
-	Audience     string
-	Priority     int
-	RelatedPages []string
-	Patch        string
-	PublishedAt  string
-	FetchedAt    string
-	Status       string
+	ID               string
+	SourceID         string
+	ExternalID       string
+	URL              string
+	Title            string
+	Revision         string
+	ExtractorVersion string
+	ContentHash      string
+	FactType         string
+	Role             string
+	Audience         string
+	Priority         int
+	RelatedPages     []string
+	Patch            string
+	PublishedAt      string
+	FetchedAt        string
+	Status           string
+}
+
+// DocumentState is the stored change-detection state for one document.
+type DocumentState struct {
+	ExternalID       string
+	Revision         string
+	ExtractorVersion string
+	Status           string
 }
 
 // ChunkInput is a chunk before it is stored.
@@ -148,9 +157,25 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("cannot create schema_migrations: %w", err)
 	}
 
-	var current int
-	if err := s.db.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&current); err != nil {
-		return fmt.Errorf("cannot read schema version: %w", err)
+	applied := make(map[int]bool)
+	rows, err := s.db.Query(`SELECT version FROM schema_migrations`)
+	if err != nil {
+		return fmt.Errorf("cannot read schema versions: %w", err)
+	}
+	for rows.Next() {
+		var version int
+		if err := rows.Scan(&version); err != nil {
+			rows.Close()
+			return fmt.Errorf("cannot scan schema version: %w", err)
+		}
+		applied[version] = true
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("cannot read schema versions: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("cannot close schema versions: %w", err)
 	}
 
 	migrations := []migration{
@@ -164,8 +189,12 @@ func (s *Store) migrate() error {
 		{sql: schemaUsersSQL},
 		{apply: applyGuildErrorsMigration},
 		{apply: applyItemReleaseMigration},
+		{sql: schemaExtractorVersionSQL},
 	}
-	for version := current; version < len(migrations); version++ {
+	for version := 0; version < len(migrations); version++ {
+		if applied[version+1] {
+			continue
+		}
 		tx, err := s.db.Begin()
 		if err != nil {
 			return fmt.Errorf("cannot begin migration: %w", err)
@@ -381,6 +410,10 @@ const schemaItemReleaseSQL = `
 ALTER TABLE items ADD COLUMN unreleased INTEGER NOT NULL DEFAULT 0;
 `
 
+const schemaExtractorVersionSQL = `
+ALTER TABLE documents ADD COLUMN extractor_version TEXT NOT NULL DEFAULT '';
+`
+
 const schemaGuildsSQL = `
 CREATE TABLE guilds (
 	guild_id TEXT PRIMARY KEY,
@@ -468,6 +501,32 @@ func (s *Store) DocumentState(ctx context.Context, sourceID, externalID string) 
 	return hash, status, true, nil
 }
 
+// DocumentStates returns the change-detection state for every document in a
+// source, keyed by external ID.
+func (s *Store) DocumentStates(ctx context.Context, sourceID string) (map[string]DocumentState, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT external_id, revision, extractor_version, status
+		FROM documents WHERE source_id = ?
+	`, sourceID)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read document states: %w", err)
+	}
+	defer rows.Close()
+
+	states := make(map[string]DocumentState)
+	for rows.Next() {
+		var state DocumentState
+		if err := rows.Scan(&state.ExternalID, &state.Revision, &state.ExtractorVersion, &state.Status); err != nil {
+			return nil, fmt.Errorf("cannot scan document state: %w", err)
+		}
+		states[state.ExternalID] = state
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read document states: %w", err)
+	}
+	return states, nil
+}
+
 // ReactivateDocument marks a previously stale document active again.
 func (s *Store) ReactivateDocument(ctx context.Context, sourceID, externalID string) error {
 	_, err := s.db.ExecContext(ctx, `
@@ -550,10 +609,10 @@ func (s *Store) UpsertDocument(ctx context.Context, doc Document, chunks []Chunk
 	}
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO documents(id, source_id, external_id, url, title, revision, content_hash,
+		INSERT INTO documents(id, source_id, external_id, url, title, revision, extractor_version, content_hash,
 			fact_type, role, audience, priority, related_pages, patch, published_at, fetched_at, status)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, doc.ID, doc.SourceID, doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ContentHash,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, doc.ID, doc.SourceID, doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ExtractorVersion, doc.ContentHash,
 		doc.FactType, doc.Role, doc.Audience, doc.Priority, string(relatedPages),
 		doc.Patch, doc.PublishedAt, doc.FetchedAt, doc.Status); err != nil {
 		return false, fmt.Errorf("cannot insert document: %w", err)

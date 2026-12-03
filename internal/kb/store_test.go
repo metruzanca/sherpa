@@ -215,6 +215,41 @@ func TestDocumentChunks(t *testing.T) {
 	}
 }
 
+func TestDocumentStatesIncludesExtractorVersion(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.UpsertDocument(ctx, Document{
+		SourceID:         "wiki",
+		ExternalID:       "1",
+		Title:            "Serration",
+		Revision:         "42",
+		ExtractorVersion: "v1",
+		ContentHash:      "hash",
+	}, []ChunkInput{{Heading: "Serration", Text: "Serration adds base damage."}}, [][]float32{{1, 0, 0}}); err != nil {
+		t.Fatal(err)
+	}
+
+	states, err := store.DocumentStates(ctx, "wiki")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, ok := states["1"]
+	if !ok {
+		t.Fatalf("missing document state: %#v", states)
+	}
+	if state.Revision != "42" || state.ExtractorVersion != "v1" || state.Status != "active" {
+		t.Fatalf("unexpected document state: %+v", state)
+	}
+}
+
 func TestGuildErrorsMigrationIsIdempotent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "test.db")
 	store, err := Open(path, 3, nil)

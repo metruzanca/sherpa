@@ -53,10 +53,11 @@ func (c *Client) List(ctx context.Context) ([]string, error) {
 	out := make([]string, 0, len(c.SeedPages))
 	add := func(title string) {
 		title = strings.TrimSpace(title)
-		if title == "" || seen[title] || c.excluded(title) {
+		key := normalizePage(title)
+		if title == "" || seen[key] || c.excluded(title) {
 			return
 		}
-		seen[title] = true
+		seen[key] = true
 		out = append(out, title)
 	}
 
@@ -230,15 +231,36 @@ func (c *Client) Fetch(ctx context.Context, ref string) (source.Document, error)
 	}
 
 	return source.Document{
-		ExternalID: externalID,
-		URL:        pageURL(c.BaseURL, title),
-		Title:      title,
-		Revision:   strconv.Itoa(parsed.Parse.RevID),
-		FactType:   c.factType(ref, title),
+		ExternalID:       externalID,
+		URL:              pageURL(c.BaseURL, title),
+		Title:            title,
+		Revision:         strconv.Itoa(parsed.Parse.RevID),
+		ExtractorVersion: c.ExtractorVersion(ref),
+		FactType:         c.factType(ref, title),
 		Sections: ExtractSectionsWithOptions(parsed.Parse.Text, ExtractOptions{
 			TablesAsRecords: c.tablePage(ref, title),
 		}),
 	}, nil
+}
+
+// Bump this when extraction output changes. Ingest compares it with the stored
+// version so a parser change re-fetches pages even when the wiki revision is
+// unchanged.
+const extractorVersion = "mediawiki-1"
+
+// ExtractorVersion names the extraction logic used for a page. Pages that opt
+// into table records get a distinct version so a config change re-ingests them.
+func (c *Client) ExtractorVersion(ref string) string {
+	if c.tablePage(ref, ref) {
+		return extractorVersion + "+tables"
+	}
+	return extractorVersion
+}
+
+// LegacyExtractorVersion matches documents ingested before extractor versions
+// were stored. Table pages deliberately do not match, so they re-extract once.
+func (c *Client) LegacyExtractorVersion() string {
+	return extractorVersion
 }
 
 func (c *Client) tablePage(ref, title string) bool {

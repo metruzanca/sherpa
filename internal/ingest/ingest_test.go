@@ -25,6 +25,27 @@ func (f *fakeAdapter) Fetch(_ context.Context, ref string) (source.Document, err
 	return f.docs[ref], nil
 }
 
+type revisionAdapter struct {
+	fakeAdapter
+	revisions  map[string]source.PageRevision
+	version    string
+	fetchCount int
+}
+
+func (f *revisionAdapter) Revisions(context.Context, []string) (map[string]source.PageRevision, error) {
+	return f.revisions, nil
+}
+
+func (f *revisionAdapter) ExtractorVersion(string) string { return f.version }
+func (f *revisionAdapter) LegacyExtractorVersion() string { return "v0" }
+
+func (f *revisionAdapter) Fetch(ctx context.Context, ref string) (source.Document, error) {
+	f.fetchCount++
+	doc := f.docs[ref]
+	doc.ExtractorVersion = f.version
+	return doc, nil
+}
+
 type fakeEmbedder struct{}
 
 func (f *fakeEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error) {
@@ -150,5 +171,100 @@ func TestIngesterRunAndSkipUnchanged(t *testing.T) {
 	}
 	if documents != 1 || chunks != 1 {
 		t.Fatalf("expected reappearing document to be active again, got %d documents and %d chunks", documents, chunks)
+	}
+}
+
+func TestIngesterSkipsUnchangedRevisions(t *testing.T) {
+	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	adapter := &revisionAdapter{
+		fakeAdapter: fakeAdapter{
+			refs: []string{"serration"},
+			docs: map[string]source.Document{
+				"serration": {
+					ExternalID: "1",
+					URL:        "https://wiki.warframe.com/w/Serration",
+					Title:      "Serration",
+					Revision:   "1",
+					FactType:   "items",
+					Sections: []source.Section{
+						{Heading: "Stats", Text: "Serration adds base damage to primary weapons and is additive with other base damage mods."},
+					},
+				},
+			},
+		},
+		revisions: map[string]source.PageRevision{
+			"serration": {ExternalID: "1", Revision: "1", Title: "Serration"},
+		},
+		version: "v1",
+	}
+	ingester := &Ingester{
+		Store:    store,
+		Embedder: &fakeEmbedder{},
+		Adapter:  adapter,
+		SourceID: "fake",
+		Source:   config.SourceConfig{ID: "fake", Name: "Fake", Kind: "fake"},
+		MaxChars: 2200,
+	}
+
+	stats, err := ingester.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Changed != 1 || stats.Skipped != 0 || adapter.fetchCount != 1 {
+		t.Fatalf("unexpected first run: stats=%+v fetches=%d", stats, adapter.fetchCount)
+	}
+
+	stats, err = ingester.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Changed != 0 || stats.Skipped != 1 || adapter.fetchCount != 1 {
+		t.Fatalf("unchanged revision should skip fetch: stats=%+v fetches=%d", stats, adapter.fetchCount)
+	}
+
+	adapter.revisions["serration"] = source.PageRevision{ExternalID: "1", Revision: "2", Title: "Serration"}
+	doc := adapter.docs["serration"]
+	doc.Revision = "2"
+	adapter.docs["serration"] = doc
+	stats, err = ingester.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Changed != 1 || adapter.fetchCount != 2 {
+		t.Fatalf("changed revision should fetch: stats=%+v fetches=%d", stats, adapter.fetchCount)
+	}
+
+	adapter.version = "v2"
+	stats, err = ingester.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Changed != 1 || adapter.fetchCount != 3 {
+		t.Fatalf("extractor version change should fetch: stats=%+v fetches=%d", stats, adapter.fetchCount)
+	}
+
+	adapter.refs = nil
+	if _, err := ingester.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	adapter.refs = []string{"serration"}
+	stats, err = ingester.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Skipped != 1 || adapter.fetchCount != 3 {
+		t.Fatalf("stale unchanged document should reactivate without fetch: stats=%+v fetches=%d", stats, adapter.fetchCount)
+	}
+	documents, _, err := store.Counts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if documents != 1 {
+		t.Fatalf("expected reactivated document, got %d", documents)
 	}
 }

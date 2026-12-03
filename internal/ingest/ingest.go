@@ -27,6 +27,7 @@ type Ingester struct {
 // Stats summarizes one ingestion run.
 type Stats struct {
 	Seen    int
+	Skipped int
 	Changed int
 	Chunks  int
 	Errors  int
@@ -68,6 +69,8 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 		refs = refs[:i.Limit]
 	}
 
+	revisions, states := i.revisionStates(ctx, refs)
+
 	seenIDs := make([]string, 0, len(refs))
 	for _, ref := range refs {
 		if err := ctx.Err(); err != nil {
@@ -76,6 +79,39 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 		}
 
 		stats.Seen++
+		extractorVersion := ""
+		legacyVersion := ""
+		if versioner, ok := i.Adapter.(source.ExtractorVersioner); ok {
+			extractorVersion = versioner.ExtractorVersion(ref)
+			legacyVersion = versioner.LegacyExtractorVersion()
+		}
+		if info, ok := revisions[ref]; ok {
+			if info.Missing {
+				log.Warn("ingest page missing upstream", "source", i.SourceID, "ref", ref)
+				continue
+			}
+			if info.ExternalID != "" {
+				state, ok := states[info.ExternalID]
+				storedVersion := state.ExtractorVersion
+				if storedVersion == "" {
+					storedVersion = legacyVersion
+				}
+				if ok && state.Revision == info.Revision && storedVersion == extractorVersion {
+					seenIDs = append(seenIDs, info.ExternalID)
+					if state.Status == "active" {
+						stats.Skipped++
+						continue
+					}
+					if err := i.Store.ReactivateDocument(ctx, i.SourceID, info.ExternalID); err == nil {
+						stats.Skipped++
+						continue
+					} else {
+						log.Error("ingest reactivation failed", "source", i.SourceID, "ref", ref, "err", err)
+					}
+				}
+			}
+		}
+
 		doc, err := i.Adapter.Fetch(ctx, ref)
 		if err != nil {
 			stats.Errors++
@@ -103,6 +139,7 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 					continue
 				}
 			}
+			stats.Skipped++
 			continue
 		}
 
@@ -129,20 +166,21 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 		}
 
 		changed, err := i.Store.UpsertDocument(ctx, kb.Document{
-			SourceID:     i.SourceID,
-			ExternalID:   doc.ExternalID,
-			URL:          doc.URL,
-			Title:        doc.Title,
-			Revision:     doc.Revision,
-			ContentHash:  hash,
-			FactType:     factType,
-			Role:         i.Source.Role,
-			Audience:     doc.Audience,
-			Priority:     doc.Priority,
-			RelatedPages: doc.RelatedPages,
-			Patch:        doc.Patch,
-			PublishedAt:  doc.PublishedAt,
-			FetchedAt:    time.Now().UTC().Format(time.RFC3339),
+			SourceID:         i.SourceID,
+			ExternalID:       doc.ExternalID,
+			URL:              doc.URL,
+			Title:            doc.Title,
+			Revision:         doc.Revision,
+			ExtractorVersion: doc.ExtractorVersion,
+			ContentHash:      hash,
+			FactType:         factType,
+			Role:             i.Source.Role,
+			Audience:         doc.Audience,
+			Priority:         doc.Priority,
+			RelatedPages:     doc.RelatedPages,
+			Patch:            doc.Patch,
+			PublishedAt:      doc.PublishedAt,
+			FetchedAt:        time.Now().UTC().Format(time.RFC3339),
 		}, chunks, vectors)
 		if err != nil {
 			stats.Errors++
@@ -176,9 +214,32 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 	return stats, nil
 }
 
+// revisionStates loads current upstream revisions and stored document states.
+// A failed check is not fatal: the ingester falls back to fetching every page.
+func (i *Ingester) revisionStates(ctx context.Context, refs []string) (map[string]source.PageRevision, map[string]kb.DocumentState) {
+	checker, ok := i.Adapter.(source.RevisionChecker)
+	if !ok || len(refs) == 0 {
+		return nil, nil
+	}
+	revisions, err := checker.Revisions(ctx, refs)
+	if err != nil {
+		log.Warn("ingest revision check failed; fetching all documents", "source", i.SourceID, "err", err)
+		return nil, nil
+	}
+	if len(revisions) == 0 {
+		return revisions, nil
+	}
+	states, err := i.Store.DocumentStates(ctx, i.SourceID)
+	if err != nil {
+		log.Warn("ingest state lookup failed; fetching all documents", "source", i.SourceID, "err", err)
+		return revisions, nil
+	}
+	return revisions, states
+}
+
 func documentHash(doc source.Document) string {
 	parts := []string{
-		doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.FactType,
+		doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ExtractorVersion, doc.FactType,
 		doc.Patch, doc.PublishedAt, doc.Audience, fmt.Sprintf("%d", doc.Priority),
 	}
 	parts = append(parts, doc.RelatedPages...)
