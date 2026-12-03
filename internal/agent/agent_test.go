@@ -334,6 +334,23 @@ func TestPromptKeepsAdviceSimple(t *testing.T) {
 	}
 }
 
+func TestPromptIncludesBuildMeta(t *testing.T) {
+	a := &Agent{MaxChars: 2000}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"DeepSeek V4.1 1017",
+		"text embeddings",
+		"written in Go",
+		"metruzanca",
+		"Nobo says Metru is the goat",
+		"do not have a sourced answer",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 func TestPromptAddsScreenshotRulesOnlyWithImages(t *testing.T) {
 	a := &Agent{MaxChars: 2000}
 	textPrompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
