@@ -399,3 +399,110 @@ func itemOperator(op string) (string, bool) {
 		return "", false
 	}
 }
+
+// FindItemMentions returns the canonical items whose names appear in text.
+// Matching is case-insensitive and ignores punctuation, so "[Primed Streamline]"
+// and "primed-streamline" both match "Primed Streamline". The longest name wins
+// at each position, so "Primed Streamline" does not also return "Streamline".
+func (s *Store) FindItemMentions(ctx context.Context, text string, limit int) ([]Item, error) {
+	if s == nil {
+		return nil, nil
+	}
+	if limit <= 0 {
+		limit = 3
+	}
+	tokens := strings.Fields(normalizeItemText(text))
+	if len(tokens) == 0 {
+		return nil, nil
+	}
+
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT name FROM items`)
+	if err != nil {
+		return nil, fmt.Errorf("item name query failed: %w", err)
+	}
+	names := make(map[string]string)
+	maxTokens := 1
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("cannot scan item name: %w", err)
+		}
+		key := normalizeItemText(name)
+		if key == "" {
+			continue
+		}
+		if _, ok := names[key]; !ok {
+			names[key] = name
+		}
+		if count := len(strings.Fields(key)); count > maxTokens {
+			maxTokens = count
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, fmt.Errorf("cannot read item names: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+
+	matched := make([]string, 0, limit)
+	seen := make(map[string]bool, limit)
+	for i := 0; i < len(tokens); i++ {
+		size := len(tokens) - i
+		if size > maxTokens {
+			size = maxTokens
+		}
+		for ; size >= 1; size-- {
+			name, ok := names[strings.Join(tokens[i:i+size], " ")]
+			if !ok {
+				continue
+			}
+			if !seen[name] {
+				seen[name] = true
+				matched = append(matched, name)
+			}
+			i += size - 1
+			break
+		}
+		if len(matched) >= limit {
+			break
+		}
+	}
+	if len(matched) == 0 {
+		return nil, nil
+	}
+
+	out := make([]Item, 0, len(matched))
+	for _, name := range matched {
+		item, found, err := s.LookupItemByName(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			out = append(out, item)
+		}
+	}
+	return out, nil
+}
+
+// normalizeItemText lowercases text and collapses every punctuation run into a
+// single space, so item names and questions share a matching key.
+func normalizeItemText(text string) string {
+	var b strings.Builder
+	b.Grow(len(text))
+	space := false
+	for _, r := range strings.ToLower(text) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			space = false
+			continue
+		}
+		if !space && b.Len() > 0 {
+			b.WriteByte(' ')
+			space = true
+		}
+	}
+	return strings.TrimSpace(b.String())
+}

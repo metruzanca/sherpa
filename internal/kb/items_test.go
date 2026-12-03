@@ -3,6 +3,7 @@ package kb
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -294,5 +295,58 @@ func TestItemUnreleasedRoundTrip(t *testing.T) {
 	}
 	if !ok || item.Unreleased {
 		t.Fatalf("released items must not be flagged: %#v", item)
+	}
+}
+
+func TestFindItemMentions(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "items.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+
+	records := []ItemRecord{
+		{ID: "primed-streamline", Name: "Primed Streamline", Category: "Mods", ItemType: "Warframe Mod", Unreleased: true},
+		{ID: "streamline", Name: "Streamline", Category: "Mods", ItemType: "Warframe Mod"},
+		{ID: "serration", Name: "Serration", Category: "Mods", ItemType: "Rifle Mod"},
+		{ID: "mirage-prime", Name: "Mirage Prime", Category: "Warframes", ItemType: "Warframe"},
+		{ID: "mk1-braton", Name: "MK1-Braton", Category: "Primary", ItemType: "Rifle"},
+	}
+	if err := store.ReplaceItems(ctx, "test", 2, records, "now"); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		text string
+		want []string
+	}{
+		{"How to get Primed Streamline?", []string{"Primed Streamline"}},
+		{"[Primed Streamline] worth it?", []string{"Primed Streamline"}},
+		{"primed-streamline vs streamline", []string{"Primed Streamline", "Streamline"}},
+		{"What does Serration do?", []string{"Serration"}},
+		{"Is MK1 Braton good?", []string{"MK1-Braton"}},
+		{"hello there", nil},
+	}
+	for _, tc := range cases {
+		items, err := store.FindItemMentions(ctx, tc.text, 3)
+		if err != nil {
+			t.Fatalf("FindItemMentions(%q): %v", tc.text, err)
+		}
+		names := make([]string, 0, len(items))
+		for _, item := range items {
+			names = append(names, item.Name)
+		}
+		if strings.Join(names, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("FindItemMentions(%q) = %v, want %v", tc.text, names, tc.want)
+		}
+	}
+
+	items, err := store.FindItemMentions(ctx, "primed streamline and streamline", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Name != "Primed Streamline" {
+		t.Fatalf("limit was not applied: %#v", items)
 	}
 }
