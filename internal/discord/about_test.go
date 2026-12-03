@@ -37,13 +37,19 @@ func TestAboutEmbed(t *testing.T) {
 	if !strings.Contains(embed.Description, "facts") || !strings.Contains(embed.Description, "opinions") {
 		t.Fatalf("description should set the facts and opinions expectation: %q", embed.Description)
 	}
-	for _, name := range []string{"Ask a question", "Item stats", "Opinions", "Limits", "Access"} {
+	for _, name := range []string{"Ask a question", "Item stats", "Opinions", "Limits", "Access", "Contributing"} {
 		if _, ok := embedField(embed, name); !ok {
 			t.Errorf("missing %q field", name)
 		}
 	}
 	if value, _ := embedField(embed, "Opinions"); !strings.Contains(value, "Curated clan guides") {
 		t.Fatalf("opinions field should name curated guides: %q", value)
+	}
+	if value, _ := embedField(embed, "Contributing"); !strings.Contains(value, sourceURL) || !strings.Contains(value, "curated/warframe") {
+		t.Fatalf("contributing field should link the repo and the guide folder: %q", value)
+	}
+	if value, _ := embedField(embed, "Contributing"); !strings.Contains(value, "helper") {
+		t.Fatalf("contributing field should offer the Discord contact: %q", value)
 	}
 	if value, _ := embedField(embed, "Access"); !strings.Contains(value, "helper") {
 		t.Fatalf("access field should name the contact: %q", value)
@@ -69,6 +75,9 @@ func TestAboutEmbedFallbacks(t *testing.T) {
 	}
 	if value, _ := embedField(embed, "Access"); strings.Contains(value, "contact") {
 		t.Fatalf("access field should not name an empty contact: %q", value)
+	}
+	if value, _ := embedField(embed, "Contributing"); strings.Contains(value, "DM") {
+		t.Fatalf("contributing field should not offer an empty contact: %q", value)
 	}
 }
 

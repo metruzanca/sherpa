@@ -78,6 +78,12 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 	}
 	fields = append(fields, &discordgo.MessageEmbedField{Name: "Access", Value: access})
 
+	contributing := fmt.Sprintf("Answers get better when people write guides. Guides live in `curated/warframe/` in the [project repository](%s). Corrections and new guides are welcome.", sourceURL)
+	if trimmed := strings.TrimSpace(contact); trimmed != "" {
+		contributing = fmt.Sprintf("Answers get better when people write guides. Guides live in `curated/warframe/` in the [project repository](%s). Corrections and new guides are welcome, and if GitHub is unfamiliar, just DM %s.", sourceURL, trimmed)
+	}
+	fields = append(fields, &discordgo.MessageEmbedField{Name: "Contributing", Value: contributing})
+
 	footer := ""
 	if beta {
 		footer = "Beta build"
