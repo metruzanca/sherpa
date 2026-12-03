@@ -6,7 +6,7 @@ reviewed_at: 2026-12-01
 fact_type: builds
 priority: 9
 related_pages:
-  - Condition_Overload
+  - Condition_Overload_(Mechanic)
   - Galvanized_Mods
   - Status_Effect
   - Damage
@@ -60,7 +60,7 @@ This is why a GunCO build on an AoE weapon can feel much weaker than the mod des
 
 ## Check the weapon instead of guessing
 
-The wiki's Condition Overload mechanics page lists every attack that behaves unusually. Anything not on that list is additive at full value, which is the common case.
+The wiki's Condition Overload (Mechanic) page lists every attack that behaves unusually. Anything not on that list is additive at full value, which is the common case.
 
 That list is the only reliable answer. Fighting the mechanic from memory is how people end up running GunCO on a weapon where it does nothing.
 
