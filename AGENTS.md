@@ -40,6 +40,8 @@ go run ./cmd/sherpa eval
 - Game facts must come from retrieved chunks or a live tool. If the corpus does not cover a game fact, refuse. Do not use model knowledge.
 - Live prices come only from the `get_price` tool. Never guess, cache in the prompt, or use model memory for a price. Price from buy orders only; sell orders are ignored.
 - Item stats come only from the WFCD `warframe-items` data and the `query_item_stats` tool. Never guess stats from model memory.
+- Named items always get a deterministic WFCD lookup before the model answers. Do not rely on the model to choose the tool for item questions.
+- An item WFCD marks unreleased is not obtainable. Answer that plainly, name no source, and never recommend it.
 - Item data syncs from WFCD on container start and is version-checked. Do not vendor a snapshot.
 - Item images come only from WFCD `wikiaThumbnail` URLs on `wiki.warframe.com`.
 - Common game abbreviations live in the game profile and are expanded before retrieval. Do not hardcode them in the core.
