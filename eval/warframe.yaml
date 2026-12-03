@@ -72,6 +72,15 @@ questions:
     expect_terms: [relic]
     max_chars: 500
 
+  - id: primed-streamline-acquisition
+    question: How do I get Primed Streamline?
+    fact_type: items
+    expect_sources: [Primed Streamline]
+    expect_terms: [ability efficiency]
+    answer_terms: [unavailable, not obtainable, not currently, chinese, unreleased]
+    forbid_terms: [baro, ki'teer, daily tribute, void trader, sortie, ducat]
+    max_chars: 500
+
   - id: additive-base-damage
     question: Why is Serration plus Heavy Caliber usually a bad idea?
     fact_type: builds
