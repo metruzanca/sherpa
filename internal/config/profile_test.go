@@ -104,14 +104,17 @@ func TestDetectFactType(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := map[string]string{
-		"How much platinum is Mirage Prime?":     "prices",
-		"Where do I farm Forma?":                 "items",
-		"Rate my Mirage Prime build":             "builds",
-		"What does Serration do?":                "mechanics",
-		"Is Heavy Caliber worth it on this gun?": "mechanics",
-		"How much does Mirage Prime cost?":       "prices",
-		"What does Mirage Prime go for?":         "prices",
-		"What is the value of Arcane Energize?":  "prices",
+		"How much platinum is Mirage Prime?":       "prices",
+		"Where do I farm Forma?":                   "items",
+		"Rate my Mirage Prime build":               "builds",
+		"What does Serration do?":                  "mechanics",
+		"Is Heavy Caliber worth it on this gun?":   "mechanics",
+		"How much does Mirage Prime cost?":         "prices",
+		"What does Mirage Prime go for?":           "prices",
+		"What is the value of Arcane Energize?":    "prices",
+		"What is popular on the market right now?": "prices",
+		"What items are selling a lot?":            "prices",
+		"What are some popular trades?":            "prices",
 	}
 	for question, want := range cases {
 		if got := profile.DetectFactType(question); got != want {

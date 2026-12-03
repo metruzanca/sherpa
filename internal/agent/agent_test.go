@@ -126,19 +126,62 @@ func TestPromptKeepsAnswersShort(t *testing.T) {
 
 type fakePriceClient struct{}
 
-func (fakePriceClient) Price(_ context.Context, item, platform string) (price.Result, error) {
-	highest := 50
-	average := 49.5
+func (fakePriceClient) Price(_ context.Context, item, platform string, rank *int) (price.Result, error) {
+	lowestSell := 61
+	sellAverage := 62.5
+	highestBuy := 50
+	buyAverage := 49.5
 	return price.Result{
-		Item:       item,
-		Slug:       "mirage_prime_set",
-		URL:        "https://warframe.market/items/mirage_prime_set",
-		Platform:   platform,
-		HighestBuy: &highest,
-		AverageBuy: &average,
-		BuyPrices:  []int{50, 49},
-		BuyCount:   2,
-		FetchedAt:  "now",
+		Item:      item,
+		Slug:      "mirage_prime_set",
+		URL:       "https://warframe.market/items/mirage_prime_set",
+		Platform:  platform,
+		Crossplay: true,
+		Variants: []price.Variant{{
+			Rank: rank,
+			Sell: price.Orders{Best: &lowestSell, Average: &sellAverage, Prices: []int{61, 62}, Count: 2},
+			Buy:  price.Orders{Best: &highestBuy, Average: &buyAverage, Prices: []int{50, 49}, Count: 2},
+		}},
+		FetchedAt: "now",
+	}, nil
+}
+
+func (fakePriceClient) Activity(_ context.Context, platform string, limit int) (price.ActivityResult, error) {
+	volume := 148
+	average := 62.5
+	return price.ActivityResult{
+		Platform:      platform,
+		OrdersScanned: 296,
+		Items: []price.ActivityItem{{
+			Item:        "Mirage Prime Set",
+			Slug:        "mirage_prime_set",
+			URL:         "https://warframe.market/items/mirage_prime_set",
+			Listings:    4,
+			Sells:       3,
+			Buys:        1,
+			AverageSell: &average,
+			Volume48h:   &volume,
+		}},
+		FetchedAt: "now",
+	}, nil
+}
+
+func (fakePriceClient) History(_ context.Context, item, platform string, rank *int) (price.HistoryResult, error) {
+	volume := 148
+	average := 62.5
+	return price.HistoryResult{
+		Item:     item,
+		Slug:     "mirage_prime_set",
+		URL:      "https://warframe.market/items/mirage_prime_set",
+		Platform: platform,
+		Variants: []price.HistoryVariant{{
+			Rank:        rank,
+			Volume48h:   volume,
+			Volume90d:   10985,
+			Average48h:  &average,
+			LastTradeAt: "2026-12-03T20:00:00Z",
+		}},
+		FetchedAt: "now",
 	}, nil
 }
 
@@ -156,6 +199,11 @@ func TestPriceRulesGated(t *testing.T) {
 	if !strings.Contains(prompt, "Price rules:") {
 		t.Fatalf("price rules should be present for price questions: %q", prompt)
 	}
+	for _, want := range []string{"Sellers tab is the normal market", "get_market_activity", "get_price_history"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("price rules are missing %q: %q", want, prompt)
+		}
+	}
 }
 
 func TestRunPriceTool(t *testing.T) {
@@ -166,14 +214,55 @@ func TestRunPriceTool(t *testing.T) {
 			Arguments: `{"item":"Mirage Prime","platform":"pc"}`,
 		},
 	})
-	if !strings.Contains(content, `"highest_buy":50`) {
+	if !strings.Contains(content, `"best":61`) {
 		t.Fatalf("unexpected tool result %q", content)
+	}
+	if !strings.Contains(content, `"best":50`) {
+		t.Fatalf("tool result is missing the buy side %q", content)
 	}
 	if len(urls) != 1 || urls[0] != "https://warframe.market/items/mirage_prime_set" {
 		t.Fatalf("unexpected allowed URLs %q", urls)
 	}
 	if priceTool().Function == nil || priceTool().Function.Name != "get_price" {
 		t.Fatal("price tool schema is missing")
+	}
+}
+
+func TestRunMarketActivityTool(t *testing.T) {
+	a := &Agent{Prices: fakePriceClient{}}
+	content, urls := a.runTool(context.Background(), llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "get_market_activity",
+			Arguments: `{"platform":"pc","limit":5}`,
+		},
+	})
+	if !strings.Contains(content, `"volume_48h":148`) {
+		t.Fatalf("unexpected activity result %q", content)
+	}
+	if len(urls) != 1 || urls[0] != "https://warframe.market/items/mirage_prime_set" {
+		t.Fatalf("unexpected allowed URLs %q", urls)
+	}
+	if activityTool().Function == nil || activityTool().Function.Name != "get_market_activity" {
+		t.Fatal("market activity tool schema is missing")
+	}
+}
+
+func TestRunPriceHistoryTool(t *testing.T) {
+	a := &Agent{Prices: fakePriceClient{}}
+	content, urls := a.runTool(context.Background(), llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "get_price_history",
+			Arguments: `{"item":"Mirage Prime Set","platform":"pc"}`,
+		},
+	})
+	if !strings.Contains(content, `"volume_90d":10985`) {
+		t.Fatalf("unexpected history result %q", content)
+	}
+	if len(urls) != 1 || urls[0] != "https://warframe.market/items/mirage_prime_set" {
+		t.Fatalf("unexpected allowed URLs %q", urls)
+	}
+	if historyTool().Function == nil || historyTool().Function.Name != "get_price_history" {
+		t.Fatal("price history tool schema is missing")
 	}
 }
 

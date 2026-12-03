@@ -108,7 +108,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 
 	var tools []llm.Tool
 	if a.Prices != nil && req.AllowPrice {
-		tools = append(tools, priceTool())
+		tools = append(tools, priceTool(), activityTool(), historyTool())
 	}
 	if a.Items != nil {
 		tools = append(tools, itemTool())
@@ -198,6 +198,18 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 type priceArgs struct {
 	Item     string `json:"item"`
 	Platform string `json:"platform"`
+	Rank     *int   `json:"rank"`
+}
+
+type activityArgs struct {
+	Platform string `json:"platform"`
+	Limit    int    `json:"limit"`
+}
+
+type historyArgs struct {
+	Item     string `json:"item"`
+	Platform string `json:"platform"`
+	Rank     *int   `json:"rank"`
 }
 
 func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, []string) {
@@ -213,13 +225,56 @@ func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, []strin
 		if a.Prices == nil {
 			return toolError("price lookup is not available"), nil
 		}
-		result, err := a.Prices.Price(ctx, args.Item, args.Platform)
+		result, err := a.Prices.Price(ctx, args.Item, args.Platform, args.Rank)
 		if err != nil {
 			return toolError(err.Error()), nil
 		}
 		data, err := json.Marshal(result)
 		if err != nil {
 			return toolError("cannot encode price result"), nil
+		}
+		return string(data), []string{result.URL}
+	case "get_market_activity":
+		var args activityArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid market activity arguments"), nil
+		}
+		if a.Prices == nil {
+			return toolError("market activity is not available"), nil
+		}
+		result, err := a.Prices.Activity(ctx, args.Platform, args.Limit)
+		if err != nil {
+			return toolError(err.Error()), nil
+		}
+		data, err := json.Marshal(result)
+		if err != nil {
+			return toolError("cannot encode market activity result"), nil
+		}
+		urls := make([]string, 0, len(result.Items))
+		for _, entry := range result.Items {
+			if entry.URL != "" {
+				urls = append(urls, entry.URL)
+			}
+		}
+		return string(data), urls
+	case "get_price_history":
+		var args historyArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid price history arguments"), nil
+		}
+		if strings.TrimSpace(args.Item) == "" {
+			return toolError("item is required"), nil
+		}
+		if a.Prices == nil {
+			return toolError("price history is not available"), nil
+		}
+		result, err := a.Prices.History(ctx, args.Item, args.Platform, args.Rank)
+		if err != nil {
+			return toolError(err.Error()), nil
+		}
+		data, err := json.Marshal(result)
+		if err != nil {
+			return toolError("cannot encode price history result"), nil
 		}
 		return string(data), []string{result.URL}
 	case "query_item_stats":
@@ -513,7 +568,7 @@ func priceTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "get_price",
-			Description: "Get the current live warframe.market buy-side price for a tradeable item. Returns the highest online or in-game buy order and the average of the top 5 buy orders. Use this for price and trade-value questions instead of guessing. Sell orders are deliberately ignored.",
+			Description: "Get live warframe.market prices for a tradeable item. Returns the cheapest online or in-game sell listings and the average of the top 5 sell orders, plus the highest buy orders for the instant-sale floor. Sell orders are the normal market price. Buy orders are usually lower flip offers. For ranked mods and arcanes, pass rank, or omit it to get rank 0 and max rank. Use this for price and trade-value questions instead of guessing.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -525,6 +580,63 @@ func priceTool() llm.Tool {
 						"type": "string",
 						"enum": ["pc", "ps4", "xbox", "switch", "mobile"],
 						"description": "Platform. Defaults to pc."
+					},
+					"rank": {
+						"type": "integer",
+						"description": "Optional mod or arcane rank. Omit for an unranked item, or to get rank 0 and max rank together."
+					}
+				},
+				"required": ["item"]
+			}`),
+		},
+	}
+}
+
+func activityTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "get_market_activity",
+			Description: "Get what is actively trading on warframe.market right now. Ranks items from a recent visible-listing snapshot and adds 48-hour closed-trade volume to the top results. Use this for questions like what is popular, what is selling a lot, or what is moving right now. This is a recent snapshot, not a full market scan.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"platform": {
+						"type": "string",
+						"enum": ["pc", "ps4", "xbox", "switch", "mobile"],
+						"description": "Platform. Defaults to pc."
+					},
+					"limit": {
+						"type": "integer",
+						"description": "Maximum items to return, default 8, capped at 12."
+					}
+				}
+			}`),
+		},
+	}
+}
+
+func historyTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "get_price_history",
+			Description: "Get warframe.market closed-trade history for one item: 48-hour and 90-day volume, average and median price, moving average, 7-day price change, and the last trade. Use this for questions about whether an item sells well, demand, or price trend. Omit rank for ranked items to get rank 0 and max rank.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"item": {
+						"type": "string",
+						"description": "The item name, for example Mirage Prime Set, Arcane Energize, or Primed Continuity."
+					},
+					"platform": {
+						"type": "string",
+						"enum": ["pc", "ps4", "xbox", "switch", "mobile"],
+						"description": "Platform. Defaults to pc."
+					},
+					"rank": {
+						"type": "integer",
+						"description": "Optional mod or arcane rank. Omit to get rank 0 and max rank."
 					}
 				},
 				"required": ["item"]
@@ -591,10 +703,13 @@ func (a *Agent) systemPrompt(req Request) string {
 		priceRules = `
 Price rules:
 - For price, trade value, or platinum questions, call get_price. Do not guess a price.
-- Price from buy orders only. Ignore sell orders; they are cheap ducat parts and quick sales, not a value signal.
-- Only online and in-game buyers are reachable. Never quote an offline order.
-- The top-5 average is the typical value. The highest buy is the best price a seller can accept now.
+- The Sellers tab is the normal market. Those are sell orders, the prices players ask. Quote the cheapest sell listing as what a buyer pays now, and the top-5 sell average as the typical asking price.
+- The Buyers tab is mostly flippers and lowball offers. Buy orders sit below the normal market. Use the highest buy only for an instant sale, and the spread as the flip margin. Say so when you mention it.
+- Only online and in-game orders are reachable. Never quote an offline order.
 - Default to PC with crossplay. Use another platform only when the user names it.
+- For ranked mods and arcanes, pass rank when the user names one. With no rank, get_price returns rank 0 and max rank. Give the rank that fits and say which it is.
+- For "what is popular", "what is selling", or "what is moving right now", call get_market_activity. It ranks recent listings and adds 48-hour closed-trade volume. Call it a recent snapshot, not the whole market.
+- For "does this sell", demand, or price trend, call get_price_history. Volume is completed trades, so state the window.
 - If get_price returns candidates, ask which item they mean instead of choosing one.
 - Name warframe.market. Link its item page only when the user asks where the price came from.
 - The tool result is live data. Treat it as current, not as model knowledge.

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,40 +24,70 @@ const (
 	topOrderCount  = 5
 )
 
-// Result is one live price lookup. Prices come from buy orders only.
-type Result struct {
-	Item       string   `json:"item"`
-	Slug       string   `json:"slug"`
-	URL        string   `json:"url"`
-	Platform   string   `json:"platform"`
-	Crossplay  bool     `json:"crossplay"`
-	HighestBuy *int     `json:"highest_buy,omitempty"`
-	AverageBuy *float64 `json:"average_buy,omitempty"`
-	BuyPrices  []int    `json:"buy_prices,omitempty"`
-	BuyCount   int      `json:"buy_count"`
-	FetchedAt  string   `json:"fetched_at"`
-	Candidates []string `json:"candidates,omitempty"`
+// Orders is one side of the market: sell listings or buy offers.
+type Orders struct {
+	Best    *int     `json:"best,omitempty"`    // lowest sell or highest buy
+	Average *float64 `json:"average,omitempty"` // average of the top five
+	Prices  []int    `json:"prices,omitempty"`
+	Count   int      `json:"count"`
 }
 
-// Client looks up live item prices.
+// Variant is the buy and sell side at one rank.
+type Variant struct {
+	Rank          *int     `json:"rank,omitempty"`
+	Sell          Orders   `json:"sell"`
+	Buy           Orders   `json:"buy"`
+	Spread        *int     `json:"spread,omitempty"`
+	SpreadPercent *float64 `json:"spread_percent,omitempty"`
+}
+
+// Result is one live price lookup. Sell orders are the normal market price.
+// Buy orders are the lower instant-sale offers, mostly from flippers.
+type Result struct {
+	Item       string    `json:"item"`
+	Slug       string    `json:"slug"`
+	URL        string    `json:"url"`
+	Platform   string    `json:"platform"`
+	Crossplay  bool      `json:"crossplay"`
+	Variants   []Variant `json:"variants,omitempty"`
+	FetchedAt  string    `json:"fetched_at"`
+	Candidates []string  `json:"candidates,omitempty"`
+}
+
+// Client looks up live item prices and market activity.
 type Client interface {
-	Price(ctx context.Context, item, platform string) (Result, error)
+	Price(ctx context.Context, item, platform string, rank *int) (Result, error)
+	Activity(ctx context.Context, platform string, limit int) (ActivityResult, error)
+	History(ctx context.Context, item, platform string, rank *int) (HistoryResult, error)
 }
 
 type item struct {
-	Slug string
-	Name string
+	ID      string
+	Slug    string
+	Name    string
+	MaxRank *int
 }
 
-type cachedPrice struct {
-	Result Result
-	At     time.Time
+type catalog struct {
+	byName map[string]item
+	byID   map[string]item
+}
+
+type cachedVariant struct {
+	Variant Variant
+	At      time.Time
 }
 
 type marketOrder struct {
-	Platinum int  `json:"platinum"`
-	Visible  bool `json:"visible"`
-	User     struct {
+	ID        string `json:"id"`
+	Type      string `json:"type"`
+	Platinum  int    `json:"platinum"`
+	Quantity  int    `json:"quantity"`
+	Rank      *int   `json:"rank"`
+	Visible   bool   `json:"visible"`
+	ItemID    string `json:"itemId"`
+	CreatedAt string `json:"createdAt"`
+	User      struct {
 		Status string `json:"status"`
 	} `json:"user"`
 }
@@ -73,22 +104,30 @@ type topOrdersResponse struct {
 
 // WarframeMarket calls the public warframe.market API.
 type WarframeMarket struct {
-	BaseURL    string
-	SiteURL    string
-	UserAgent  string
-	ProxyURL   string
-	ForceIPv6  bool
-	HTTP       *http.Client
-	CacheTTL   time.Duration
-	ItemsTTL   time.Duration
-	MinSpacing time.Duration
+	BaseURL     string
+	SiteURL     string
+	UserAgent   string
+	ProxyURL    string
+	ForceIPv6   bool
+	HTTP        *http.Client
+	CacheTTL    time.Duration
+	ItemsTTL    time.Duration
+	StatsTTL    time.Duration
+	ActivityTTL time.Duration
+	MinSpacing  time.Duration
 
 	itemsMu sync.Mutex
-	items   map[string]item
+	catalog catalog
 	itemsAt time.Time
 
 	cacheMu sync.Mutex
-	prices  map[string]cachedPrice
+	prices  map[string]cachedVariant
+
+	statsMu sync.Mutex
+	stats   map[string]cachedStatistics
+
+	activityMu sync.Mutex
+	activity   map[string]cachedActivity
 
 	requestMu   sync.Mutex
 	lastRequest time.Time
@@ -112,26 +151,36 @@ func NewWarframeMarket(baseURL, siteURL, userAgent string, cacheTTL time.Duratio
 		cacheTTL = 60 * time.Second
 	}
 	return &WarframeMarket{
-		BaseURL:    strings.TrimRight(baseURL, "/"),
-		SiteURL:    strings.TrimRight(siteURL, "/"),
-		UserAgent:  userAgent,
-		HTTP:       &http.Client{Timeout: 15 * time.Second},
-		CacheTTL:   cacheTTL,
-		ItemsTTL:   24 * time.Hour,
-		MinSpacing: 350 * time.Millisecond,
-		items:      make(map[string]item),
-		prices:     make(map[string]cachedPrice),
+		BaseURL:     strings.TrimRight(baseURL, "/"),
+		SiteURL:     strings.TrimRight(siteURL, "/"),
+		UserAgent:   userAgent,
+		HTTP:        &http.Client{Timeout: 15 * time.Second},
+		CacheTTL:    cacheTTL,
+		ItemsTTL:    24 * time.Hour,
+		StatsTTL:    10 * time.Minute,
+		ActivityTTL: 10 * time.Minute,
+		MinSpacing:  350 * time.Millisecond,
+		catalog:     catalog{byName: make(map[string]item), byID: make(map[string]item)},
+		prices:      make(map[string]cachedVariant),
+		stats:       make(map[string]cachedStatistics),
+		activity:    make(map[string]cachedActivity),
 	}
 }
 
-// Price returns the highest reachable buy order and the top-5 buy average.
-func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string) (Result, error) {
+// Price returns the live sell and buy side for an item. Sell orders are the
+// normal market price. Buy orders are the lower instant-sale offers. A ranked
+// item with no rank returns rank 0 and max rank.
+func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string, rank *int) (Result, error) {
 	platform, err := normalizePlatform(platform)
 	if err != nil {
 		return Result{}, err
 	}
 
-	found, candidates, err := c.resolveItem(ctx, itemName)
+	cat, err := c.loadCatalog(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	found, candidates, err := resolveItem(cat, itemName)
 	if err != nil {
 		return Result{}, err
 	}
@@ -144,48 +193,169 @@ func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string) (
 			FetchedAt:  time.Now().UTC().Format(time.RFC3339),
 		}, nil
 	}
-
-	key := platform + ":" + found.Slug
-	c.cacheMu.Lock()
-	cached, ok := c.prices[key]
-	c.cacheMu.Unlock()
-	if ok && time.Since(cached.At) < c.CacheTTL {
-		return cached.Result, nil
+	if rank != nil {
+		if found.MaxRank == nil {
+			rank = nil
+		} else if *rank < 0 || *rank > *found.MaxRank {
+			return Result{}, fmt.Errorf("rank %d is out of range for %s", *rank, found.Name)
+		}
 	}
 
-	result, err := c.fetchTop(ctx, found, platform)
-	if err != nil {
-		return Result{}, err
+	ranks := priceRanks(found, rank)
+	variants := make([]Variant, 0, len(ranks))
+	for _, r := range ranks {
+		variant, err := c.variant(ctx, found, platform, r)
+		if err != nil {
+			return Result{}, err
+		}
+		variants = append(variants, variant)
 	}
-	c.cacheMu.Lock()
-	c.prices[key] = cachedPrice{Result: result, At: time.Now()}
-	c.cacheMu.Unlock()
-	return result, nil
+	return Result{
+		Item:      found.Name,
+		Slug:      found.Slug,
+		URL:       c.SiteURL + "/items/" + found.Slug,
+		Platform:  platform,
+		Crossplay: true,
+		Variants:  variants,
+		FetchedAt: time.Now().UTC().Format(time.RFC3339),
+	}, nil
 }
 
 // Warm loads the item catalogue in the background.
 func (c *WarframeMarket) Warm(ctx context.Context) {
-	_, _ = c.loadItems(ctx)
+	_, _ = c.loadCatalog(ctx)
 }
 
-func (c *WarframeMarket) resolveItem(ctx context.Context, name string) (item, []string, error) {
-	items, err := c.loadItems(ctx)
-	if err != nil {
-		return item{}, nil, err
+func (c *WarframeMarket) variant(ctx context.Context, found item, platform string, rank *int) (Variant, error) {
+	key := platform + ":" + found.Slug + ":" + rankKey(rank)
+	c.cacheMu.Lock()
+	cached, ok := c.prices[key]
+	c.cacheMu.Unlock()
+	if ok && time.Since(cached.At) < c.CacheTTL {
+		return cached.Variant, nil
 	}
+
+	variant, err := c.fetchVariant(ctx, found, platform, rank)
+	if err != nil {
+		return Variant{}, err
+	}
+	c.cacheMu.Lock()
+	c.prices[key] = cachedVariant{Variant: variant, At: time.Now()}
+	c.cacheMu.Unlock()
+	return variant, nil
+}
+
+func (c *WarframeMarket) fetchVariant(ctx context.Context, found item, platform string, rank *int) (Variant, error) {
+	endpoint := "/v2/orders/item/" + url.PathEscape(found.Slug) + "/top"
+	if rank != nil {
+		endpoint += "?rank=" + strconv.Itoa(*rank)
+	}
+	var response topOrdersResponse
+	if err := c.getJSON(ctx, endpoint, &response, map[string]string{
+		"Platform":  platform,
+		"Crossplay": "true",
+		"Language":  "en",
+	}); err != nil {
+		return Variant{}, err
+	}
+	if response.Error != nil {
+		return Variant{}, fmt.Errorf("warframe.market orders: %s", response.Error.Message)
+	}
+	return variantFromTop(response, rank), nil
+}
+
+func variantFromTop(response topOrdersResponse, rank *int) Variant {
+	sell := summarizeSell(response.Data.Sell)
+	buy := summarizeBuy(response.Data.Buy)
+	variant := Variant{Rank: rank, Sell: sell, Buy: buy}
+	if sell.Best != nil && buy.Best != nil {
+		spread := *sell.Best - *buy.Best
+		variant.Spread = &spread
+		if *sell.Best > 0 {
+			percent := math.Round(float64(spread)/float64(*sell.Best)*1000) / 10
+			variant.SpreadPercent = &percent
+		}
+	}
+	return variant
+}
+
+func summarizeSell(orders []marketOrder) Orders {
+	prices := make([]int, 0, len(orders))
+	for _, order := range orders {
+		if order.Visible && online(order.User.Status) {
+			prices = append(prices, order.Platinum)
+		}
+	}
+	sort.Ints(prices)
+	if len(prices) > topOrderCount {
+		prices = prices[:topOrderCount]
+	}
+	return summarize(prices)
+}
+
+func summarizeBuy(orders []marketOrder) Orders {
+	prices := make([]int, 0, len(orders))
+	for _, order := range orders {
+		if order.Visible && online(order.User.Status) {
+			prices = append(prices, order.Platinum)
+		}
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(prices)))
+	if len(prices) > topOrderCount {
+		prices = prices[:topOrderCount]
+	}
+	return summarize(prices)
+}
+
+func summarize(prices []int) Orders {
+	orders := Orders{Prices: prices, Count: len(prices)}
+	if len(prices) == 0 {
+		return orders
+	}
+	best := prices[0]
+	orders.Best = &best
+	sum := 0
+	for _, price := range prices {
+		sum += price
+	}
+	average := math.Round(float64(sum)/float64(len(prices))*10) / 10
+	orders.Average = &average
+	return orders
+}
+
+func priceRanks(found item, rank *int) []*int {
+	if rank != nil {
+		return []*int{rank}
+	}
+	if found.MaxRank != nil && *found.MaxRank > 0 {
+		zero := 0
+		max := *found.MaxRank
+		return []*int{&zero, &max}
+	}
+	return []*int{nil}
+}
+
+func rankKey(rank *int) string {
+	if rank == nil {
+		return "all"
+	}
+	return strconv.Itoa(*rank)
+}
+
+func resolveItem(cat catalog, name string) (item, []string, error) {
 	key := normalizeName(name)
 	if key == "" {
 		return item{}, nil, fmt.Errorf("item name is empty")
 	}
-	if found, ok := items[key]; ok {
+	if found, ok := cat.byName[key]; ok {
 		return found, nil, nil
 	}
-	if found, ok := items[key+" set"]; ok {
+	if found, ok := cat.byName[key+" set"]; ok {
 		return found, nil, nil
 	}
 
 	var matches []item
-	for normalized, found := range items {
+	for normalized, found := range cat.byName {
 		if strings.Contains(normalized, key) || strings.Contains(key, normalized) {
 			matches = append(matches, found)
 		}
@@ -213,17 +383,19 @@ func (c *WarframeMarket) resolveItem(ctx context.Context, name string) (item, []
 	}
 }
 
-func (c *WarframeMarket) loadItems(ctx context.Context) (map[string]item, error) {
+func (c *WarframeMarket) loadCatalog(ctx context.Context) (catalog, error) {
 	c.itemsMu.Lock()
 	defer c.itemsMu.Unlock()
-	if len(c.items) > 0 && time.Since(c.itemsAt) < c.ItemsTTL {
-		return c.items, nil
+	if len(c.catalog.byName) > 0 && time.Since(c.itemsAt) < c.ItemsTTL {
+		return c.catalog, nil
 	}
 
 	var response struct {
 		Data []struct {
-			Slug string `json:"slug"`
-			I18n struct {
+			ID      string `json:"id"`
+			Slug    string `json:"slug"`
+			MaxRank *int   `json:"maxRank"`
+			I18n    struct {
 				En struct {
 					Name string `json:"name"`
 				} `json:"en"`
@@ -234,78 +406,32 @@ func (c *WarframeMarket) loadItems(ctx context.Context) (map[string]item, error)
 		} `json:"error"`
 	}
 	if err := c.getJSON(ctx, "/v2/items", &response); err != nil {
-		return nil, err
+		return catalog{}, err
 	}
 	if response.Error != nil {
-		return nil, fmt.Errorf("warframe.market items: %s", response.Error.Message)
+		return catalog{}, fmt.Errorf("warframe.market items: %s", response.Error.Message)
 	}
 	if len(response.Data) == 0 {
-		return nil, fmt.Errorf("warframe.market returned an empty item list")
+		return catalog{}, fmt.Errorf("warframe.market returned an empty item list")
 	}
 
-	items := make(map[string]item, len(response.Data))
+	byName := make(map[string]item, len(response.Data))
+	byID := make(map[string]item, len(response.Data))
 	for _, entry := range response.Data {
 		name := strings.TrimSpace(entry.I18n.En.Name)
 		slug := strings.TrimSpace(entry.Slug)
 		if name == "" || slug == "" {
 			continue
 		}
-		items[normalizeName(name)] = item{Slug: slug, Name: name}
+		found := item{ID: entry.ID, Slug: slug, Name: name, MaxRank: entry.MaxRank}
+		byName[normalizeName(name)] = found
+		if entry.ID != "" {
+			byID[entry.ID] = found
+		}
 	}
-	c.items = items
+	c.catalog = catalog{byName: byName, byID: byID}
 	c.itemsAt = time.Now()
-	return items, nil
-}
-
-func (c *WarframeMarket) fetchTop(ctx context.Context, found item, platform string) (Result, error) {
-	endpoint := "/v2/orders/item/" + url.PathEscape(found.Slug) + "/top"
-	var response topOrdersResponse
-	if err := c.getJSON(ctx, endpoint, &response, map[string]string{
-		"Platform":  platform,
-		"Crossplay": "true",
-		"Language":  "en",
-	}); err != nil {
-		return Result{}, err
-	}
-	if response.Error != nil {
-		return Result{}, fmt.Errorf("warframe.market orders: %s", response.Error.Message)
-	}
-	return c.resultFromTop(response, found.Name, found.Slug, platform), nil
-}
-
-func (c *WarframeMarket) resultFromTop(response topOrdersResponse, name, slug, platform string) Result {
-	buys := make([]int, 0, len(response.Data.Buy))
-	for _, order := range response.Data.Buy {
-		if order.Visible && online(order.User.Status) {
-			buys = append(buys, order.Platinum)
-		}
-	}
-	sort.Sort(sort.Reverse(sort.IntSlice(buys)))
-	if len(buys) > topOrderCount {
-		buys = buys[:topOrderCount]
-	}
-
-	result := Result{
-		Item:      name,
-		Slug:      slug,
-		URL:       c.SiteURL + "/items/" + slug,
-		Platform:  platform,
-		Crossplay: true,
-		BuyPrices: buys,
-		BuyCount:  len(buys),
-		FetchedAt: time.Now().UTC().Format(time.RFC3339),
-	}
-	if len(buys) > 0 {
-		highest := buys[0]
-		result.HighestBuy = &highest
-		sum := 0
-		for _, price := range buys {
-			sum += price
-		}
-		average := math.Round(float64(sum)/float64(len(buys))*10) / 10
-		result.AverageBuy = &average
-	}
-	return result
+	return c.catalog, nil
 }
 
 func (c *WarframeMarket) getJSON(ctx context.Context, path string, destination any, headers ...map[string]string) error {
