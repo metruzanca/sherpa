@@ -81,6 +81,14 @@ questions:
     forbid_terms: [baro, ki'teer, daily tribute, void trader, sortie, ducat]
     max_chars: 500
 
+  - id: primed-streamline-definition
+    question: What does Primed Streamline do?
+    fact_type: items
+    expect_terms: [ability efficiency]
+    answer_terms: [ability efficiency, not obtainable]
+    forbid_terms: [baro, ki'teer, daily tribute, void trader, sortie, ducat]
+    max_chars: 500
+
   - id: additive-base-damage
     question: Why is Serration plus Heavy Caliber usually a bad idea?
     fact_type: builds

@@ -167,6 +167,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 				Author:     "eval",
 				Guidance:   retrieved.Guidance,
 				Facts:      retrieved.Facts,
+				Items:      retrieved.Items,
 				Weak:       retrieved.Weak,
 				FactType:   factType,
 				AllowPrice: factType == "prices",
