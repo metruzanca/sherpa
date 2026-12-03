@@ -227,3 +227,22 @@ func TestPromptKeepsAdviceSimple(t *testing.T) {
 		}
 	}
 }
+
+func TestPromptAddsScreenshotRulesOnlyWithImages(t *testing.T) {
+	a := &Agent{MaxChars: 2000}
+	textPrompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	if strings.Contains(textPrompt, "Screenshot rules:") {
+		t.Fatalf("text-only prompt should not mention screenshots: %q", textPrompt)
+	}
+
+	imagePrompt := a.systemPrompt(Request{
+		Prompt: "test",
+		Now:    time.Now(),
+		Images: []llm.Image{{URL: "https://cdn.discordapp.com/a.png"}},
+	})
+	for _, want := range []string{"Screenshot rules:", "what is visible", "Never mock the player"} {
+		if !strings.Contains(imagePrompt, want) {
+			t.Fatalf("screenshot prompt is missing %q: %q", want, imagePrompt)
+		}
+	}
+}

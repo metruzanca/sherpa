@@ -35,6 +35,10 @@ type Config struct {
 	DenialCooldown  time.Duration
 	BetaMode        bool
 	BetaDisclaimer  string
+	VisionEnabled   bool
+	VisionMaxImages int
+	VisionMaxMB     int
+	VisionDetail    string
 }
 
 // GuildAuthorizer resolves the access data for an authorized guild.
@@ -559,10 +563,15 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 
+	images := b.visionImages(m, referenced)
 	prompt := cleanPrompt(m.Content, botID)
-	if strings.TrimSpace(prompt) == "" {
+	if strings.TrimSpace(prompt) == "" && len(images) == 0 {
 		log.Debug("empty prompt", "guild", m.GuildID, "channel", m.ChannelID, "user", m.Author.ID, "message", m.ID, "link", link)
 		return
+	}
+	if strings.TrimSpace(prompt) == "" {
+		prompt = "Take a look at the screenshot and tell me what you think."
+		log.Debug("screenshot only prompt", "guild", m.GuildID, "channel", m.ChannelID, "user", m.Author.ID, "message", m.ID, "link", link, "images", len(images))
 	}
 	if !allow(b.limiter, m.Author.ID) {
 		log.Debug("rate limited", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
@@ -664,6 +673,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	response, err := b.Agent.Ask(ctx, agent.Request{
 		Prompt:        resolvedPrompt,
 		Author:        m.Author.Username,
+		Images:        images,
 		History:       history,
 		Guidance:      result.Guidance,
 		Facts:         result.Facts,
@@ -729,6 +739,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"facts", response.Facts,
 		"weak", result.Weak,
 		"tool_calls", response.ToolCalls,
+		"images", len(images),
 		"links", response.Links,
 		"invalid_links", response.InvalidLinks,
 		"prompt_tokens", response.Usage.PromptTokens,

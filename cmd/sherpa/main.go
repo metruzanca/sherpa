@@ -104,6 +104,10 @@ func runBot() {
 		DenialCooldown:  time.Duration(config.Int("ACCESS_DENIAL_COOLDOWN_SECONDS")) * time.Second,
 		BetaMode:        config.Bool("BETA_MODE"),
 		BetaDisclaimer:  config.String("BETA_DISCLAIMER"),
+		VisionEnabled:   config.Bool("VISION_ENABLED"),
+		VisionMaxImages: config.Int("VISION_MAX_IMAGES"),
+		VisionMaxMB:     config.Int("VISION_MAX_IMAGE_MB"),
+		VisionDetail:    config.String("VISION_DETAIL"),
 	})
 	if err != nil {
 		log.Fatal("cannot create bot", "err", err)

@@ -17,16 +17,37 @@ import (
 
 const defaultBaseURL = "https://openrouter.ai/api/v1"
 
+// Image references an image the model can see.
+type Image struct {
+	Label  string
+	URL    string
+	Detail string
+}
+
 // Message is one OpenAI-compatible chat message.
 type Message struct {
 	Role       string     `json:"role"`
 	Content    string     `json:"content"`
+	Images     []Image    `json:"-"`
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
 }
 
+// contentPart is one piece of a multimodal user message.
+type contentPart struct {
+	Type     string        `json:"type"`
+	Text     string        `json:"text,omitempty"`
+	ImageURL *imageURLPart `json:"image_url,omitempty"`
+}
+
+type imageURLPart struct {
+	URL    string `json:"url"`
+	Detail string `json:"detail,omitempty"`
+}
+
 // MarshalJSON sends null content for an assistant message that only contains
-// tool calls. Some providers reject an empty string there.
+// tool calls. Some providers reject an empty string there. When images are
+// attached, content becomes the multimodal part array the model expects.
 func (m Message) MarshalJSON() ([]byte, error) {
 	type wireMessage struct {
 		Role       string     `json:"role"`
@@ -40,7 +61,27 @@ func (m Message) MarshalJSON() ([]byte, error) {
 		ToolCalls:  m.ToolCalls,
 		ToolCallID: m.ToolCallID,
 	}
-	if len(m.ToolCalls) > 0 && strings.TrimSpace(m.Content) == "" {
+	if len(m.Images) > 0 {
+		parts := make([]contentPart, 0, len(m.Images)*2+1)
+		if strings.TrimSpace(m.Content) != "" {
+			parts = append(parts, contentPart{Type: "text", Text: m.Content})
+		}
+		for _, image := range m.Images {
+			if strings.TrimSpace(image.URL) == "" {
+				continue
+			}
+			label := strings.TrimSpace(image.Label)
+			if label == "" {
+				label = "image"
+			}
+			parts = append(parts, contentPart{Type: "text", Text: label})
+			parts = append(parts, contentPart{Type: "image_url", ImageURL: &imageURLPart{
+				URL:    image.URL,
+				Detail: strings.TrimSpace(image.Detail),
+			}})
+		}
+		wire.Content = parts
+	} else if len(m.ToolCalls) > 0 && strings.TrimSpace(m.Content) == "" {
 		wire.Content = nil
 	}
 	return json.Marshal(wire)

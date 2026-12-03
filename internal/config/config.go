@@ -53,6 +53,10 @@ func setDefaults() {
 	viper.SetDefault("CHAT_MAX_CONCURRENT", 4)
 	viper.SetDefault("CHAT_RATE_LIMIT_SECONDS", 10)
 	viper.SetDefault("CHAT_QUEUE_WAIT_SECONDS", 15)
+	viper.SetDefault("VISION_ENABLED", true)
+	viper.SetDefault("VISION_MAX_IMAGES", 4)
+	viper.SetDefault("VISION_MAX_IMAGE_MB", 8)
+	viper.SetDefault("VISION_DETAIL", "auto")
 
 	viper.SetDefault("RETRIEVAL_CANDIDATES", 20)
 	viper.SetDefault("RETRIEVAL_PER_DOCUMENT", 2)
