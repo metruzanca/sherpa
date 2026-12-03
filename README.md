@@ -211,3 +211,7 @@ Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-item
 ## License
 
 MIT. See `LICENSE`.
+
+## AI disclosure
+
+Sherpa was built predominantly with AI models. Nearly all of the code, the design docs, and this README were written by AI coding agents in OpenCode working from prompts, reviews, and corrections by a single human maintainer. The human decided what to build and what the trust model must guarantee, read and pushed back on the output, and ran it; the models wrote most of the lines. Commit messages record the design rationale in the same way; many were drafted by the model and edited by the maintainer.
