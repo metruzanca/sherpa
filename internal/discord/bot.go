@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ type Config struct {
 	ContextMessages int
 	MaxConcurrent   int
 	RateLimit       time.Duration
+	QueueWait       time.Duration
 	Timeout         time.Duration
 	HealthAddr      string
 	StartupMessage  bool
@@ -57,12 +59,15 @@ type Bot struct {
 	Users     UserTracker
 	Admin     http.Handler
 
-	limiter    *rateLimiter
-	denial     *rateLimiter
-	sem        chan struct{}
-	health     *http.Server
-	commandMu  sync.Mutex
-	commandsOK bool
+	limiter      *rateLimiter
+	denial       *rateLimiter
+	busy         *rateLimiter
+	command      *rateLimiter
+	autocomplete *rateLimiter
+	sem          chan struct{}
+	health       *http.Server
+	commandMu    sync.Mutex
+	commandsOK   bool
 }
 
 // New creates a bot.
@@ -84,6 +89,9 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 	if cfg.RateLimit <= 0 {
 		cfg.RateLimit = 10 * time.Second
 	}
+	if cfg.QueueWait <= 0 {
+		cfg.QueueWait = 15 * time.Second
+	}
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 60 * time.Second
 	}
@@ -102,26 +110,54 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 	}
 
 	return &Bot{
-		Session:   session,
-		Store:     store,
-		Retriever: retriever,
-		Agent:     ai,
-		Profile:   profile,
-		Config:    cfg,
-		Access:    access,
-		Users:     users,
-		limiter:   newRateLimiter(cfg.RateLimit),
-		denial:    newRateLimiter(cfg.DenialCooldown),
-		sem:       make(chan struct{}, cfg.MaxConcurrent),
+		Session:      session,
+		Store:        store,
+		Retriever:    retriever,
+		Agent:        ai,
+		Profile:      profile,
+		Config:       cfg,
+		Access:       access,
+		Users:        users,
+		limiter:      newRateLimiter(cfg.RateLimit),
+		denial:       newRateLimiter(cfg.DenialCooldown),
+		busy:         newRateLimiter(30 * time.Second),
+		command:      newRateLimiter(2 * time.Second),
+		autocomplete: newRateLimiter(250 * time.Millisecond),
+		sem:          make(chan struct{}, cfg.MaxConcurrent),
 	}, nil
+}
+
+// guard recovers a panic in an event handler so one bad event cannot take the
+// whole bot down for every server.
+func guard[E any](name string, handle func(*discordgo.Session, E)) func(*discordgo.Session, E) {
+	return func(s *discordgo.Session, event E) {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				log.Error("discord handler panicked",
+					"handler", name,
+					"panic", recovered,
+					"stack", string(debug.Stack()),
+				)
+			}
+		}()
+		handle(s, event)
+	}
+}
+
+// allow checks a limiter, treating a missing limiter as unlimited.
+func allow(limiter *rateLimiter, key string) bool {
+	if limiter == nil {
+		return true
+	}
+	return limiter.Allow(key)
 }
 
 // Start opens the session and registers handlers.
 func (b *Bot) Start() error {
-	b.Session.AddHandler(b.onReady)
-	b.Session.AddHandler(b.onGuildCreate)
-	b.Session.AddHandler(b.onMessage)
-	b.Session.AddHandler(b.onInteraction)
+	b.Session.AddHandler(guard("ready", b.onReady))
+	b.Session.AddHandler(guard("guild_create", b.onGuildCreate))
+	b.Session.AddHandler(guard("message", b.onMessage))
+	b.Session.AddHandler(guard("interaction", b.onInteraction))
 	if err := b.Session.Open(); err != nil {
 		return fmt.Errorf("cannot open Discord session: %w", err)
 	}
@@ -433,7 +469,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		log.Debug("empty prompt", "guild", m.GuildID, "channel", m.ChannelID, "user", m.Author.ID, "message", m.ID, "link", link)
 		return
 	}
-	if !b.limiter.Allow(m.Author.ID) {
+	if !allow(b.limiter, m.Author.ID) {
 		log.Debug("rate limited", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
 		return
 	}
@@ -464,8 +500,18 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	select {
 	case b.sem <- struct{}{}:
 		defer func() { <-b.sem }()
-	case <-time.After(5 * time.Second):
-		log.Warn("answer queue full", "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
+	case <-time.After(b.Config.QueueWait):
+		log.Warn("answer queue full",
+			"guild", m.GuildID,
+			"user", m.Author.ID,
+			"channel", m.ChannelID,
+			"message", m.ID,
+			"link", link,
+			"wait", b.Config.QueueWait,
+		)
+		if allow(b.busy, m.ChannelID) {
+			b.reply(s, m, "I'm handling a lot of questions right now. Give me a moment and try again.")
+		}
 		return
 	}
 

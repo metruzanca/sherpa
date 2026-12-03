@@ -86,6 +86,7 @@ func runBot() {
 		ContextMessages: config.Int("CHAT_CONTEXT_MESSAGES"),
 		MaxConcurrent:   config.Int("CHAT_MAX_CONCURRENT"),
 		RateLimit:       time.Duration(config.Int("CHAT_RATE_LIMIT_SECONDS")) * time.Second,
+		QueueWait:       time.Duration(config.Int("CHAT_QUEUE_WAIT_SECONDS")) * time.Second,
 		Timeout:         time.Duration(config.Int("CHAT_TIMEOUT_SECONDS")) * time.Second,
 		HealthAddr:      config.String("HEALTH_ADDR"),
 		StartupMessage:  config.Bool("STARTUP_MESSAGE"),

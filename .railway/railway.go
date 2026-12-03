@@ -29,6 +29,7 @@ func Railway(ctx railway.Context) railway.Project {
 			"CHAT_BUILD_MAX_TOKENS":       "1200",
 			"CHAT_CONTEXT_MESSAGES":       "6",
 			"CHAT_MAX_TOKENS":             "600",
+			"CHAT_QUEUE_WAIT_SECONDS":     "15",
 			"DB_PATH":                     railway.Preserve(),
 			"EMBEDDING_DIMENSIONS":        railway.Preserve(),
 			"EMBEDDING_MODEL":             railway.Preserve(),

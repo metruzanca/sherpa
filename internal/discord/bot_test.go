@@ -59,6 +59,41 @@ func TestMessageLink(t *testing.T) {
 	}
 }
 
+func TestGuardRecoversPanic(t *testing.T) {
+	called := false
+	handler := guard("test", func(_ *discordgo.Session, _ *discordgo.Ready) {
+		called = true
+		panic("boom")
+	})
+	handler(nil, &discordgo.Ready{})
+	if !called {
+		t.Fatal("expected the handler to run")
+	}
+
+	// A handler that returns normally must still be called.
+	called = false
+	handler = guard("test", func(_ *discordgo.Session, _ *discordgo.Ready) {
+		called = true
+	})
+	handler(nil, &discordgo.Ready{})
+	if !called {
+		t.Fatal("expected the handler to run")
+	}
+}
+
+func TestAllowWithoutLimiter(t *testing.T) {
+	if !allow(nil, "user") {
+		t.Fatal("a missing limiter should not block")
+	}
+	limiter := newRateLimiter(time.Hour)
+	if !allow(limiter, "user") {
+		t.Fatal("first request should pass")
+	}
+	if allow(limiter, "user") {
+		t.Fatal("second request should be limited")
+	}
+}
+
 func TestRateLimiter(t *testing.T) {
 	limiter := newRateLimiter(time.Hour)
 	if !limiter.Allow("user") {

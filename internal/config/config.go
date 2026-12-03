@@ -52,6 +52,7 @@ func setDefaults() {
 	viper.SetDefault("CHAT_TIMEOUT_SECONDS", 60)
 	viper.SetDefault("CHAT_MAX_CONCURRENT", 4)
 	viper.SetDefault("CHAT_RATE_LIMIT_SECONDS", 10)
+	viper.SetDefault("CHAT_QUEUE_WAIT_SECONDS", 15)
 
 	viper.SetDefault("RETRIEVAL_CANDIDATES", 20)
 	viper.SetDefault("RETRIEVAL_PER_DOCUMENT", 2)

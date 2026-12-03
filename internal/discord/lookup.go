@@ -121,12 +121,28 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 
 	if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
 		if i.ApplicationCommandData().Name == lookupCommandName {
-			b.handleLookupAutocomplete(s, i)
+			// Autocomplete fires on every keystroke. The database has a single
+			// connection, so light throttling keeps one fast typist from
+			// starving answer lookups for everyone else.
+			if allow(b.autocomplete, interactionUserID(i)) {
+				b.handleLookupAutocomplete(s, i)
+				return
+			}
+			b.respondAutocomplete(s, i, nil)
 		}
 		return
 	}
 
 	if command != lookupCommandName {
+		return
+	}
+	if !allow(b.command, interactionUserID(i)) {
+		log.Debug("lookup rate limited",
+			"guild", i.GuildID,
+			"user", interactionUserID(i),
+			"channel", i.ChannelID,
+		)
+		b.respondInteractionError(s, i, "One at a time. Try that again in a moment.")
 		return
 	}
 	useCtx, cancelUse := context.WithTimeout(context.Background(), 2*time.Second)
