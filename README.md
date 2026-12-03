@@ -1,51 +1,45 @@
 # Sherpa
 
-Sherpa is a Discord bot for Warframe questions. It answers from the clan's own guides, checks the live wiki and market data for current numbers, and explains things the way a clan veteran would: the trap first, then the better option.
+Sherpa is a Discord bot that helps people learn Warframe. It answers questions using current facts from the wiki and short guides written by people in the community, so it can explain why a choice works instead of only listing numbers.
 
-It is not a wiki search wrapped in a chat window. It has opinions, because the clan wrote them down.
+This README is for anyone who wants to help with the project. You do not need to be a programmer to make it noticeably better.
 
-## Why bother
+## What it does
 
-Warframe is bad at teaching modding. New players stack additive damage mods, put IPS mods where elemental mods do more, and copy builds that stop scaling at the first real enemy. Sherpa is meant to be the clanmate who explains the trap in one sentence and hands you the fix.
+- Current numbers, drop locations and patch changes come from the wiki. Live prices come from warframe.market. Item and mod stats come from the game's own data.
+- The shape of an answer, meaning what to emphasize, in what order, and what to recommend, comes from the guides in `curated/warframe/`.
+- If a guide and the wiki disagree, the current facts win and the bot says the guide may be out of date.
+- When nothing covers a question, the bot says it has no sourced answer rather than guessing.
 
-## How to ask it
+In Discord you can mention it or reply to one of its messages, use `/lookup item:<name>` for a stat card, and use `/about` for the short version of the above.
 
-- **Mention it, or reply to one of its messages.** That is the main way. Sherpa answers in the channel and links the sources it used.
-- **`/lookup item:<name>`** posts a stat card for an item or mod, straight from the game data. No model involved, so it is instant and exact.
-- **`/about`** shows what the bot can do, what it cannot, and how to get access.
+## Where help is most useful
 
-## What to expect
-
-Sherpa is strong on facts and weak on opinions, and it knows it.
-
-- Numbers, drop locations and patch changes come from the wiki. If the wiki has not covered a fact, Sherpa says it does not have a sourced answer rather than guessing. Model memory is not allowed to fill the gap.
-- Prices come from live warframe.market buy orders, so treat them as a snapshot. Sell orders are ignored because they are not what you would pay.
-- Item stats come from Warframe's own game data, not from the model.
-- Opinions come from the clan guides. When a guide disagrees with the current wiki, the wiki wins and Sherpa tells you the guide may be out of date.
-- Links are checked against what was actually retrieved, so a link in an answer is a source you can read, not decoration.
-
-Sherpa can still be wrong. Treat every answer as a draft and check the linked page before you spend platinum on it.
+1. **Write or fix a guide.** Most of what the bot teaches comes from `curated/warframe/`. One clear guide can improve a whole category of answers, which makes this the best place to spend an hour.
+2. **Report an answer that was wrong or unhelpful.** Include the question, the reply, and the guide you think should have covered it. A question that reproduces is the most useful kind of report.
+3. **Suggest questions the bot should handle well.** If you can describe what a good answer would look like, that is already useful.
+4. **Code and infrastructure.** Always welcome, and there is plenty to do, though it usually moves the quality of answers less than the guides do.
 
 ## Getting access
 
 Servers are whitelisted. A server also needs its own billing key and at least one allowed role, and all three have to be in place before the bot will answer. If it tells you the server is not set up, ask a server admin, or message the contact named in the denial.
 
-## How to help improve the answers
+## Writing and improving guides
 
-The bot's opinions live in Markdown files under `curated/warframe/`. That is the whole teaching layer. The wiki supplies current numbers; the guides supply the order, the emphasis, the recommendations and the traps. If an answer is wrong, thin, or generic, editing a guide is the highest-leverage fix there is.
+The guides are Markdown files under `curated/warframe/`. They are written by people, they are imperfect, and they get better when someone with a different perspective adds to them. The wiki supplies current facts; the guides supply the order, the emphasis and the recommendations.
 
 You do not need to run anything or understand the code. A guide is a text file with a short header and some headings.
 
 ### Improve a guide that already exists
 
-1. Find the file closest to the answer you want to fix. The current set covers modding weapons, build principles and tricks, arcanes, acolyte mods, market basics, mod farming, gun CO, Steel Path, survivability, focus schools, easy mastery and weapon recommendations.
+1. Find the file closest to the answer you want to improve. The current set covers modding weapons, build principles and tricks, arcanes, acolyte mods, market basics, mod farming, gun CO, Steel Path, survivability, focus schools, easy mastery and weapon recommendations.
 2. Find the `##` heading that should answer the question. If the right section is missing, add one.
 3. Write the version you want the bot to follow, in the order you want it said.
 4. Update `reviewed_at` to today's date, in `YYYY-MM-DD` form.
 
 ### Write a new guide
 
-Create a new `.md` file in `curated/warframe/`. Keep it under about 5,000 characters so the whole thing gets pulled in rather than trimmed. One idea per `##` heading, and phrase the heading as the answer, not the topic. "Do not stack additive base damage mods" teaches; "Base damage" does not.
+Create a new `.md` file in `curated/warframe/`. Keep it under about 5,000 characters so the whole thing gets pulled in rather than trimmed. One idea per `##` heading, and phrase the heading as the answer, not the topic. "Start with one base damage mod" teaches; "Base damage" does not.
 
 Start with a header like this:
 
@@ -89,7 +83,7 @@ Link only to `https://wiki.warframe.com`. The old Fandom wiki is retired and ban
 
 ### Submit it
 
-Open a pull request or an issue at <https://github.com/metruzanca/sherpa> with the new or edited file, or just paste the text. Expect review on the advice itself, not just the wording: the guides are the clan's opinion, so a second opinion is the point.
+Open a pull request or an issue at <https://github.com/metruzanca/sherpa> with the new or edited file, or just paste the text. Review is mostly about the advice itself, so edits and disagreements are welcome, not just polished writing.
 
 ## Credit and license
 
