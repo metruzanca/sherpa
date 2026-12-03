@@ -86,6 +86,23 @@ func TestPromptRefusesUngroundedAnswers(t *testing.T) {
 	}
 }
 
+func TestPromptMatchesTableRowsBySubject(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"per-weapon table row",
+		"Do not apply a row for another weapon",
+		"unlisted attacks use the default behavior",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 func TestPromptKeepsAnswersShort(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,
