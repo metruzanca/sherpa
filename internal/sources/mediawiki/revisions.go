@@ -65,6 +65,8 @@ func (c *Client) revisionBatch(ctx context.Context, refs []string, out map[strin
 	if len(refs) == 0 {
 		return nil
 	}
+	// MediaWiki rejects rvlimit when titles supplies multiple pages. The
+	// default still returns one current revision per page.
 	params := url.Values{
 		"action":        {"query"},
 		"prop":          {"revisions"},
