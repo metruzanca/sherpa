@@ -132,6 +132,8 @@ While `BETA_MODE` is on, the bot records every authorized use in the `users` tab
 
 A user sees the notice once. Mentions and replies get it by DM, because Discord only allows ephemeral messages in slash command responses. Slash commands get it as an ephemeral follow-up after the normal reply. If a user has DMs closed, the mention notice is skipped silently.
 
+The notice explains that answers come from a curated knowledge base plus the wiki and live market data, links the GitHub repository for guides and fixes, and asks users to DM `ACCESS_CONTACT` when an answer looks wrong.
+
 Set `BETA_DISCLAIMER` to override the built-in text. Set `BETA_MODE=false` to stop the notices without losing the tracked roster.
 
 The roster stores Discord IDs, usernames, display names, guild IDs, and use counts. It is never logged and never leaves the database. Delete one user from **Usage**, or keep the roster only as long as the beta needs it.

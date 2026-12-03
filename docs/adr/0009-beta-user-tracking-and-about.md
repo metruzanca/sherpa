@@ -6,6 +6,8 @@ Every authorized use is recorded in the `users` table: Discord ID, username, dis
 
 The notice goes out once per user. `ClaimDisclaimer` is a single conditional `UPDATE`, so two concurrent first messages cannot both send it. Slash commands get the notice as an ephemeral follow-up after the real response, which Discord allows because the interaction is still open. Mentions and replies cannot be ephemeral, so they get a DM. DM failure is logged at debug and dropped, because the alternative is a public channel post for a first-time user. A DM never blocks the answer.
 
+The notice itself explains the source mix in plain terms: a curated knowledge base plus the wiki and live market data. It links the repository for guides and fixes and asks users to DM `ACCESS_CONTACT` when an answer looks wrong, because steering the bot takes ongoing curation.
+
 `/about` is a slash command that posts an embed with capabilities, limits, and access contact. It requires an authorized guild and key but skips the role allowlist. It uses no model, no key, and no guild data, so role-less members and members who were just denied a command can read it. The `Access` field names `ACCESS_CONTACT`.
 
 The description sets expectations in one line: the bot is a wiki bot, strong on facts and weak on opinions, so a niche pick that is secretly great may not get its due. The `Opinions` field explains the exception. Curated clan guides supply the recommendations, and coverage grows as guides are added. That keeps the promise honest: opinions exist only where a guide exists.

@@ -421,14 +421,17 @@ func (b *Bot) keyErrorMessage() string {
 	)
 }
 
+const sourceURL = "https://github.com/metruzanca/sherpa"
+
 // betaDisclaimer returns the notice shown on a user's first authorized use.
 func (b *Bot) betaDisclaimer() string {
 	if text := strings.TrimSpace(b.Config.BetaDisclaimer); text != "" {
 		return text
 	}
 	return fmt.Sprintf(
-		"Heads up, %s is in beta. I answer from a curated knowledge base and can be wrong. Use /about to see what I can do.",
-		config.BotName(),
+		"Heads up, %s is in beta. I answer from a curated knowledge base, plus the wiki and live market data for current details. I can still be wrong.\n\n"+
+			"Know a better answer? Guides and fixes are welcome at %s. Getting me to say the right thing takes real effort, so if something looks off, DM %s. Use /about for the full picture.",
+		config.BotName(), sourceURL, b.Config.AccessContact,
 	)
 }
 

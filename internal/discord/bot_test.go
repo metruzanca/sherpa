@@ -320,9 +320,12 @@ func TestTrackUseSurvivesStorageErrors(t *testing.T) {
 }
 
 func TestBetaDisclaimer(t *testing.T) {
-	bot := &Bot{}
-	if got := bot.betaDisclaimer(); !strings.Contains(got, "beta") {
-		t.Fatalf("unexpected default notice %q", got)
+	bot := &Bot{Config: Config{AccessContact: "metruzanca"}}
+	notice := bot.betaDisclaimer()
+	for _, want := range []string{"beta", "wiki", "live market data", sourceURL, "metruzanca", "/about"} {
+		if !strings.Contains(notice, want) {
+			t.Errorf("default notice is missing %q: %q", want, notice)
+		}
 	}
 	bot = &Bot{Config: Config{BetaDisclaimer: " custom notice "}}
 	if got := bot.betaDisclaimer(); got != "custom notice" {
