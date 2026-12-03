@@ -177,6 +177,8 @@ Each answered mention and slash lookup logs one line with the guild, channel, us
 
 Message text, prompts, and API keys are never logged. Denials, queue drops, retrieval warnings, answer failures, and OpenRouter retries log at warn or error, so a problem is visible without debug mode.
 
+Mentions share `CHAT_MAX_CONCURRENT` answer slots. A mention waits `CHAT_QUEUE_WAIT_SECONDS` (default 15) for a free slot, then gets a busy reply at most once per channel per 30 seconds, so a launch burst never looks like a silent failure. `/lookup` autocomplete is lightly throttled per user to keep keystrokes from starving answers on the single SQLite connection.
+
 ## Railway
 
 - One service, one volume mounted at `/data`.
