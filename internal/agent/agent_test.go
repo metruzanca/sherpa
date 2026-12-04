@@ -103,6 +103,22 @@ func TestPromptMatchesTableRowsBySubject(t *testing.T) {
 	}
 }
 
+func TestPromptTreatsFarmingLocationsAsAdvice(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"Farming Locations sections are community advice",
+		"not as confirmed spawn or drop data",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 func TestPromptTreatsDevshortsAsAnnouncements(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,
