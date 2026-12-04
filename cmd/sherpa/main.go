@@ -28,6 +28,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/source"
 	"github.com/metruzanca/sherpa/internal/sources/curated"
 	"github.com/metruzanca/sherpa/internal/sources/mediawiki"
+	"github.com/metruzanca/sherpa/internal/worldstate"
 )
 
 // These can be set at build time with
@@ -85,7 +86,7 @@ func runBot() {
 
 	// Discord uses each guild's own key, supplied per request through the
 	// context. Do not fall back to a global key here.
-	ai := newAgent(profile, "")
+	ai := newAgent(profile, "", true)
 	ai.Items = store
 	ai.Devstreams = store
 	if config.Bool("MEMORY_ENABLED") {
@@ -98,6 +99,13 @@ func runBot() {
 	}
 	if market, ok := ai.Prices.(*price.WarframeMarket); ok {
 		go market.Warm(context.Background())
+	}
+	if service, ok := ai.Vendors.(*worldstate.Service); ok && service.Catalog != nil {
+		go func() {
+			if err := service.Catalog.Warm(context.Background()); err != nil {
+				log.Warn("vendor catalog warm failed", "err", err)
+			}
+		}()
 	}
 
 	bot, err := discord.New(token, store, newRetriever(store, ""), ai, profile, discord.Config{
@@ -603,7 +611,7 @@ func runEval(args []string) {
 	}
 	var ai *agent.Agent
 	if *answers {
-		ai = newAgent(profile, key)
+		ai = newAgent(profile, key, false)
 		ai.Items = store
 		ai.Devstreams = store
 	}
@@ -659,7 +667,7 @@ func runAsk(args []string) {
 	retrievalDone := time.Now()
 
 	agentStart := time.Now()
-	ai := newAgent(profile, key)
+	ai := newAgent(profile, key, true)
 	ai.Items = store
 	ai.Devstreams = store
 	answer, err := ai.Ask(ctx, agent.Request{
@@ -870,7 +878,7 @@ func newEmbedder(key string) llm.Embedder {
 	}
 }
 
-func newAgent(profile *config.Profile, key string) *agent.Agent {
+func newAgent(profile *config.Profile, key string, live bool) *agent.Agent {
 	ai := &agent.Agent{
 		Client: &llm.ChatClient{
 			APIKey:          key,
@@ -909,7 +917,52 @@ func newAgent(profile *config.Profile, key string) *agent.Agent {
 			market.ForceIPv6 = config.Bool("PRICE_FORCE_IPV6")
 		}
 	}
+	if live {
+		wireLiveTools(profile, ai)
+	}
 	return ai
+}
+
+// wireLiveTools adds the vendor catalog and world-state clients.
+func wireLiveTools(profile *config.Profile, ai *agent.Agent) {
+	wikiBaseURL := "https://wiki.warframe.com"
+	wikiUserAgent := ""
+	for _, src := range profile.Sources {
+		if src.Kind == "mediawiki" {
+			if src.BaseURL != "" {
+				wikiBaseURL = src.BaseURL
+			}
+			wikiUserAgent = src.UserAgent
+			break
+		}
+	}
+
+	var state *worldstate.StateClient
+	if config.Bool("WORLDSTATE_ENABLED") {
+		state = worldstate.NewStateClient(
+			config.String("WORLDSTATE_BASE_URL"),
+			config.String("WORLDSTATE_USER_AGENT"),
+			time.Duration(config.Int("WORLDSTATE_CACHE_SECONDS"))*time.Second,
+		)
+	}
+	var catalog *worldstate.CatalogClient
+	if config.Bool("VENDOR_ENABLED") {
+		wiki := mediawiki.New(wikiBaseURL, wikiUserAgent, nil)
+		catalog = worldstate.NewCatalogClient(
+			wiki.PageSource,
+			time.Duration(config.Int("VENDOR_CACHE_HOURS"))*time.Hour,
+		)
+	}
+	if state == nil && catalog == nil {
+		return
+	}
+	service := worldstate.NewService(wikiBaseURL, catalog, state)
+	if catalog != nil {
+		ai.Vendors = service
+	}
+	if state != nil {
+		ai.Worldstate = service
+	}
 }
 
 func newRetriever(store *kb.Store, key string) *retrieve.Engine {

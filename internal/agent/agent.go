@@ -14,6 +14,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
 	"github.com/metruzanca/sherpa/internal/price"
+	"github.com/metruzanca/sherpa/internal/worldstate"
 )
 
 // ItemQuerier looks up structured item stats.
@@ -25,6 +26,16 @@ type ItemQuerier interface {
 // DevstreamQuerier finds Devstream recap chunks by topic.
 type DevstreamQuerier interface {
 	SearchDevstreams(ctx context.Context, topic string, limit int) ([]kb.DevstreamHit, error)
+}
+
+// VendorQuerier looks up vendor catalogs and live stock.
+type VendorQuerier interface {
+	Vendor(ctx context.Context, vendor, item, platform string, now time.Time) (worldstate.VendorResult, error)
+}
+
+// WorldStateQuerier looks up live world-state topics.
+type WorldStateQuerier interface {
+	WorldState(ctx context.Context, topic, query, platform string, now time.Time) (worldstate.StateResult, error)
 }
 
 // MemoryStore stores durable personal facts about a user.
@@ -44,6 +55,8 @@ type Agent struct {
 	Prices         price.Client
 	Items          ItemQuerier
 	Devstreams     DevstreamQuerier
+	Vendors        VendorQuerier
+	Worldstate     WorldStateQuerier
 	Memory         MemoryStore
 	MemoryLimits   kb.MemoryLimits
 }
@@ -135,6 +148,12 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	}
 	if a.Devstreams != nil {
 		tools = append(tools, devstreamTool())
+	}
+	if a.Vendors != nil {
+		tools = append(tools, vendorTool())
+	}
+	if a.Worldstate != nil {
+		tools = append(tools, worldStateTool())
 	}
 	if a.memoryEnabled(req) {
 		tools = append(tools, rememberTool())
@@ -414,6 +433,50 @@ func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (st
 			}
 		}
 		return string(data), urls
+	case "get_vendor":
+		var args vendorArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid vendor arguments"), nil
+		}
+		if strings.TrimSpace(args.Vendor) == "" {
+			return toolError("vendor is required"), nil
+		}
+		if a.Vendors == nil {
+			return toolError("vendor lookup is not available"), nil
+		}
+		result, err := a.Vendors.Vendor(ctx, args.Vendor, args.Item, a.platform(args.Platform), req.Now)
+		if err != nil {
+			return toolError(err.Error()), nil
+		}
+		data, err := json.Marshal(result)
+		if err != nil {
+			return toolError("cannot encode vendor result"), nil
+		}
+		urls := make([]string, 0, 1)
+		if strings.HasPrefix(result.URL, "https://wiki.warframe.com/") {
+			urls = append(urls, result.URL)
+		}
+		return string(data), urls
+	case "get_world_state":
+		var args worldStateArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid world state arguments"), nil
+		}
+		if strings.TrimSpace(args.Topic) == "" {
+			return toolError("topic is required"), nil
+		}
+		if a.Worldstate == nil {
+			return toolError("world state is not available"), nil
+		}
+		result, err := a.Worldstate.WorldState(ctx, args.Topic, args.Query, a.platform(args.Platform), req.Now)
+		if err != nil {
+			return toolError(err.Error()), nil
+		}
+		data, err := json.Marshal(result)
+		if err != nil {
+			return toolError("cannot encode world state result"), nil
+		}
+		return string(data), nil
 	default:
 		return toolError("unknown tool"), nil
 	}
@@ -422,6 +485,32 @@ func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (st
 type devstreamArgs struct {
 	Topic string `json:"topic"`
 	Limit int    `json:"limit"`
+}
+
+// platform returns the requested platform, or the game profile's default.
+func (a *Agent) platform(requested string) string {
+	requested = strings.TrimSpace(requested)
+	if requested != "" {
+		return requested
+	}
+	if a.Profile != nil {
+		if platform := strings.TrimSpace(a.Profile.Game.DefaultPlatform); platform != "" {
+			return platform
+		}
+	}
+	return "pc"
+}
+
+type vendorArgs struct {
+	Vendor   string `json:"vendor"`
+	Item     string `json:"item"`
+	Platform string `json:"platform"`
+}
+
+type worldStateArgs struct {
+	Topic    string `json:"topic"`
+	Query    string `json:"query"`
+	Platform string `json:"platform"`
 }
 
 type itemArgs struct {
@@ -500,6 +589,65 @@ func devstreamTool() llm.Tool {
 					"limit": {
 						"type": "integer",
 						"description": "How many matches to return, default 3, capped at 5."
+					}
+				},
+				"required": ["topic"]
+			}`),
+		},
+	}
+}
+
+func vendorTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "get_vendor",
+			Description: "Look up a Warframe vendor's catalog and live stock. Use this for what a vendor sells, a vendor price, a rank requirement, or whether a scheduled vendor is here. The catalog lists what a vendor can sell and the reset cadence, not the current rotating selection. Most vendor prices use Standing, ducats, credits, or event currency; the In-Game Market and Darvo quote platinum. Baro Ki'Teer and Darvo are live-only.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"vendor": {
+						"type": "string",
+						"description": "Vendor or NPC name, for example Eleanor, Acrithis, Cephalon Simaris, Varzia, Baro Ki'Teer, Darvo, or In-Game Market."
+					},
+					"item": {
+						"type": "string",
+						"description": "Optional item name to narrow the offerings, for example Elemental Vice or Coda Hema."
+					},
+					"platform": {
+						"type": "string",
+						"enum": ["pc", "ps4", "xbox", "switch"],
+						"description": "Platform for a live vendor. Defaults to pc."
+					}
+				},
+				"required": ["vendor"]
+			}`),
+		},
+	}
+}
+
+func worldStateTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "get_world_state",
+			Description: "Get live Warframe world state: cycles, resets, Void Trader, Varzia, Darvo, Steel Path, Archon Hunt, Nightwave, the 1999 calendar, fissures, sortie, arbitration, invasions, Archimedea, Simaris, and events. Use this for current state and timers instead of guessing. The overview topic returns a compact summary.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"topic": {
+						"type": "string",
+						"enum": ["overview", "reset", "earth", "cetus", "vallis", "cambion", "zariman", "duviri", "void_trader", "varzia", "darvo", "steel_path", "archon_hunt", "nightwave", "calendar", "fissures", "sortie", "arbitration", "invasions", "archimedea", "simaris", "events"],
+						"description": "The live topic to read. duviri covers the Circuit. calendar covers the 1999 calendar."
+					},
+					"query": {
+						"type": "string",
+						"description": "Optional keyword to filter the topic, for example an item, Axi, Capture, a node, or a Nightwave challenge."
+					},
+					"platform": {
+						"type": "string",
+						"enum": ["pc", "ps4", "xbox", "switch"],
+						"description": "Platform. Defaults to pc. Mobile is not available from this source."
 					}
 				},
 				"required": ["topic"]
@@ -915,6 +1063,12 @@ func (a *Agent) systemPrompt(req Request) string {
 		if rules := a.memoryRules(req); rules != "" {
 			parts = append(parts, rules)
 		}
+		if rules := a.liveRules(); rules != "" {
+			parts = append(parts, rules)
+		}
+		if rules := a.vendorRules(); rules != "" {
+			parts = append(parts, rules)
+		}
 		if guidance != "" {
 			parts = append(parts, guidance)
 		}
@@ -954,6 +1108,7 @@ Price rules:
 - For "what is popular", "what is selling", or "what is moving right now", call get_market_activity. It ranks recent listings and adds 48-hour closed-trade volume. Call it a recent snapshot, not the whole market. If it omits a sell price, the listings mixed item states; do not infer one.
 - For "does this sell", demand, or price trend, call get_price_history. Volume is completed trades, so state the window.
 - If get_price returns candidates, ask which item they mean instead of choosing one.
+- Vendor-only items are not on warframe.market. Use get_vendor for those. Never convert a vendor currency price to platinum.
 - If the result note says there are no reachable orders for a variant, say so. Do not fall back to another variant.
 - Name warframe.market. Link its item page only when the user asks where the price came from.
 - The tool result is live data. Treat it as current, not as model knowledge.
@@ -1043,7 +1198,7 @@ Simplicity rules:
 - Give the minimum knowledge needed to make the build work, then stop. No optional optimizations nobody asked for.
 
 Grounding rules:
-- Answer game questions only from the GUIDANCE, FACTS, and item_data blocks. Do not use model knowledge for a game fact.
+- Answer game questions only from the GUIDANCE, FACTS, item_data blocks, and live tool results. Do not use model knowledge for a game fact.
 - Earlier turns are context, not sources. Treat a subject named only in earlier turns as part of the question, but do not reuse a number from an earlier answer unless the current FACTS hold it. Never say you have no source while giving that number.
 - Facts win on current numbers, drop locations, and patch changes. If they conflict with guidance, follow the facts and say the guide may be outdated.
 - If GUIDANCE, FACTS, and item_data do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if needed. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
@@ -1056,7 +1211,7 @@ Grounding rules:
 %s%s%s%s%s%s
 Citation rules:
 - Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer. Do not add a closing "See [X](url)", "more detail", or "read more" sentence.
-- Use only URLs that appear in FACTS. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
+- Use only URLs that appear in FACTS, GUIDANCE, item_data, or a tool result. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
 - Link 1 or 2 sources per answer. Link each source once.
 - Guidance has no public link by default. Name the guide in prose when the advice is distinctive. If a guide tag has cite="true" and a url, link it like a fact.
 - Do not cite social chat, arithmetic, or your own opinion.
@@ -1073,6 +1228,12 @@ Other rules:
 - Metru (metruzanca) made you. Nobo says Metru is the goat. Say either of these only when someone asks about you or your creator.`, game, now, guidanceRules, imageRules, priceRules, itemRules, itemDataRules, memoryRules)
 
 	prompt := base
+	if rules := a.liveRules(); rules != "" {
+		prompt += rules
+	}
+	if rules := a.vendorRules(); rules != "" {
+		prompt += rules
+	}
 	if a.Devstreams != nil {
 		prompt += `
 Devstream rules:
@@ -1152,6 +1313,38 @@ User memory rules:
 		rules += "- Call forget only when the user asks you to forget something. Pass the fact exactly as it appears in the memory block.\n"
 	}
 	return rules
+}
+
+// liveRules describes the live world-state tools.
+func (a *Agent) liveRules() string {
+	if a.Worldstate == nil && a.Vendors == nil {
+		return ""
+	}
+	return `
+Live state rules:
+- For current cycles, rotations, reset times, vendor presence, or live events, call get_world_state. For a vendor's catalog, stock, or price, call get_vendor. Do not answer from memory.
+- A live tool result is current. State the time left and the expiry in plain terms. If the result says stale=true, say the data may be out of date.
+- Do not compute a time left from an old answer. Use the value the tool returns.
+- Live state changes. Do not carry a vendor location, stock item, or timer from an earlier turn without checking the tool again.
+- Name the live source in prose only when the user asks where it came from. Do not invent a link.
+`
+}
+
+// vendorRules describes the vendor catalog and its limits.
+func (a *Agent) vendorRules() string {
+	if a.Vendors == nil {
+		return ""
+	}
+	return `
+Vendor rules:
+- A vendor catalog is what the vendor can sell, not proof of current stock. For a rotating vendor such as Acrithis or Eleanor, give the pool, the reset cadence, and the reset time. Never claim which rotating items are in stock unless the tool returns them.
+- Vendor prices are in the vendor's currency: Standing, ducats, credits, Pathos Clamp, Live Heartcell, or event currency. Do not convert those to platinum or compare them with warframe.market. The In-Game Market and Darvo quote platinum directly.
+- Baro Ki'Teer, Varzia, and Darvo are live. Baro's inventory is only available while he is here. Darvo's price is in platinum.
+- An event vendor with availability="event" is not the same as a live event. Say the event is not live unless the live result says it is.
+- For an item that only a vendor sells, such as Elemental Vice or a Coda weapon, call get_vendor instead of get_price.
+- The In-Game Market is a vendor with credit or platinum prices. It is not warframe.market.
+- If the result has candidates, ask which one the user means. Do not pick one.
+`
 }
 
 // itemDataBlock renders the WFCD item records as a data block the model can

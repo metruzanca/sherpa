@@ -6,7 +6,7 @@ This README is for anyone who wants to help with the project. You do not need to
 
 ## What it does
 
-- Current numbers, drop locations and patch changes come from the wiki. Live prices come from warframe.market. Item and mod stats come from the game's own data.
+- Current numbers, drop locations and patch changes come from the wiki. Live prices come from warframe.market. Item and mod stats come from the game's own data. Vendor catalogs and world-state timers come from live lookups.
 - The shape of an answer, meaning what to emphasize, in what order, and what to recommend, comes from the guides in `curated/warframe/`.
 - If a guide and the wiki disagree, the current facts win and the bot says the guide may be out of date.
 - When nothing covers a question, the bot says it has no sourced answer rather than guessing.
