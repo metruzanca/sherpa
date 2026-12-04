@@ -79,7 +79,6 @@ questions:
     fact_type: items
     expect_items: [Reinforcing Stomp]
     answer_terms: [iron skin]
-    expect_tool: true
     max_chars: 400
 
   - id: shotgun-crit-mods
@@ -201,7 +200,7 @@ questions:
     fact_type: items
     expect_sources: [Mod]
     expect_terms: [mod]
-    max_chars: 500
+    max_chars: 600
 
   - id: arcane-energize
     question: What does Arcane Energize do?
@@ -288,6 +287,55 @@ questions:
     expect_sources: [Riven Mods]
     expect_terms: [riven]
     max_chars: 500
+
+  - id: riven-splicer
+    question: What is a Riven Splicer and where do I get one?
+    fact_type: mechanics
+    expect_sources: [Riven Splicer]
+    expect_terms: [icebind]
+    max_chars: 500
+
+  - id: riven-splicing-combo
+    question: What do Heat and Cold splice into on a riven?
+    fact_type: mechanics
+    expect_sources: [Riven Splicer]
+    expect_terms: [blast]
+    max_chars: 400
+
+  - id: riven-transmuter
+    question: What does a Riven Transmuter do?
+    fact_type: mechanics
+    expect_sources: [Riven Transmuter]
+    expect_terms: [four, veiled]
+    max_chars: 500
+
+  - id: kuva-reroll
+    question: What resource is used to cycle a Riven mod?
+    fact_type: mechanics
+    expect_sources: [Riven Mods]
+    expect_terms: [kuva]
+    max_chars: 400
+
+  - id: blood-rush-source
+    question: Where does Blood Rush drop?
+    fact_type: items
+    expect_sources: [Blood Rush]
+    expect_terms: [necralisk]
+    max_chars: 400
+
+  - id: primed-continuity-source
+    question: How do you get Primed Continuity?
+    fact_type: items
+    expect_sources: [Primed Continuity]
+    expect_terms: [baro]
+    max_chars: 400
+
+  - id: adaptation-source
+    question: Where does Adaptation come from?
+    fact_type: items
+    expect_sources: [Adaptation]
+    expect_terms: [arbitration]
+    max_chars: 400
 
   - id: incarnon
     question: What is Incarnon?

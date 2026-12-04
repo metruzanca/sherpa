@@ -21,7 +21,7 @@ func TestTitlesMentioned(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for _, title := range []string{"Volt", "Shock", "Damage", "Damage 2.0", "Mirage/Prime"} {
+	for _, title := range []string{"Volt", "Shock", "Damage", "Damage 2.0", "Mirage/Prime", "Mod"} {
 		doc := Document{
 			SourceID:    "wiki",
 			ExternalID:  title,
@@ -55,5 +55,13 @@ func TestTitlesMentioned(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != "Mirage/Prime" {
 		t.Fatalf("expected Mirage/Prime, got %v", got)
+	}
+
+	got, err = store.TitlesMentioned(ctx, "What are mods?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != "Mod" {
+		t.Fatalf("expected Mod for plural question, got %v", got)
 	}
 }

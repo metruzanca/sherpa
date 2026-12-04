@@ -86,6 +86,16 @@ sources:
       - Mission
       - Resources
       - Riven_Mods
+      - Riven_Mods/Patch_History
+      - Riven_Splicer
+      - Riven_Disposition
+      - Riven_Transmuter
+      - Riven_Sliver
+      - Kuva_(Resource)
+      - The_Icebind
+      - Cephalon_Melica
+      - Yuvan_Peak
+      - Palladino
       - The_New_War
       - Angels_of_the_Zariman
     categories:
@@ -107,7 +117,8 @@ sources:
       - Riven Mod
       - Incarnon
       - Updates
-    max_pages: 2200
+      - Mods
+    max_pages: 5000
     exclude_patterns:
       - /Main
       - Animation Set
@@ -118,6 +129,7 @@ sources:
       - "Warframes Comparison/Release Dates"
     table_pages:
       - Condition_Overload_(Mechanic)
+      - Riven_Splicer
     seed_from_guidance: true
     default_fact_type: mechanics
     fact_types:
@@ -141,6 +153,16 @@ sources:
       Necramech: items
       Resources: items
       Riven_Mods: items
+      Riven_Mods/Patch_History: mechanics
+      Riven_Splicer: items
+      Riven_Disposition: mechanics
+      Riven_Transmuter: items
+      Riven_Sliver: items
+      Kuva_(Resource): items
+      The_Icebind: mechanics
+      Cephalon_Melica: mechanics
+      Yuvan_Peak: mechanics
+      Palladino: mechanics
       Void_Relic: items
       Zaw: items
     authority:

@@ -26,6 +26,11 @@ type Config struct {
 	DisableVector    bool
 }
 
+// minFactCandidates keeps curated anchors reachable after the corpus grows.
+// Large categories such as mods fill a small candidate pool with near
+// duplicates before a related page can receive its anchor boost.
+const minFactCandidates = 100
+
 // Engine retrieves curated guidance and current facts.
 type Engine struct {
 	Store    *kb.Store
@@ -152,12 +157,16 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		result.Warnings = append(result.Warnings, "title lookup failed: "+err.Error())
 	} else {
-		anchors = mergeTitles(anchors, mentioned)
+		mentioned = subtractTitles(mentioned, anchors)
 	}
 
 	factLimit := e.Config.FactLimit
 	if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
 		factLimit = e.Config.PointedFactLimit
+	}
+	factCandidates := e.Config.Candidates
+	if factCandidates < minFactCandidates {
+		factCandidates = minFactCandidates
 	}
 
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{
@@ -166,12 +175,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		FactType:         opts.FactType,
 		Role:             "facts",
 		Limit:            factLimit,
-		Candidates:       e.Config.Candidates,
+		Candidates:       factCandidates,
 		PerDocument:      e.Config.PerDocument,
 		BoostOverview:    intent.definition,
 		BoostAcquisition: intent.acquisition,
 		ExactTitle:       intent.subject,
 		AnchorTitles:     anchors,
+		MentionTitles:    mentioned,
 	})
 	if err != nil {
 		return result, err
@@ -256,20 +266,27 @@ func (e *Engine) relatedTitles(ctx context.Context, guidance []kb.Guidance) ([]s
 	return out, warnings
 }
 
-func mergeTitles(first, second []string) []string {
-	out := make([]string, 0, len(first)+len(second))
-	seen := make(map[string]bool, len(first)+len(second))
-	for _, list := range [][]string{first, second} {
-		for _, title := range list {
-			key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(title), "_", " "))
-			if key == "" || seen[key] {
-				continue
-			}
-			seen[key] = true
-			out = append(out, title)
+// subtractTitles drops titles already in anchors so a page gets one boost, not
+// both the guidance anchor and the weaker mention.
+func subtractTitles(all, exclude []string) []string {
+	seen := make(map[string]bool, len(exclude))
+	for _, title := range exclude {
+		seen[titleKey(title)] = true
+	}
+	out := make([]string, 0, len(all))
+	for _, title := range all {
+		key := titleKey(title)
+		if key == "" || seen[key] {
+			continue
 		}
+		seen[key] = true
+		out = append(out, title)
 	}
 	return out
+}
+
+func titleKey(title string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(title), "_", " "))
 }
 
 func buildGuidance(chunks []kb.Chunk, matched kb.Chunk, maxChars int) kb.Guidance {

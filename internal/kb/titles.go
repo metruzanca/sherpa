@@ -38,7 +38,8 @@ func (s *Store) TitlesMentioned(ctx context.Context, text string) ([]string, err
 		}
 		matched := true
 		for _, word := range titleWords {
-			if !words[word] {
+			// A plural question should still point at a singular page title.
+			if !words[word] && !words[word+"s"] {
 				matched = false
 				break
 			}

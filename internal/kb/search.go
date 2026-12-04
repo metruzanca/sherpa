@@ -11,6 +11,17 @@ import (
 
 const rrfK = 60
 
+// guidanceAnchorBoost lifts the fact pages a matched guide names. It must beat
+// the broad similarity that large categories of pages carry, or pages titled
+// "Rifle Ammo Mutation" outrank the curated "Mod" and "Damage" pages a build
+// answer is built on.
+const guidanceAnchorBoost = 0.030
+
+// mentionedTitleBoost is the smaller lift for a title the question names. It
+// should break ties without pulling the answer away from a table page that
+// mentions the subject in passing.
+const mentionedTitleBoost = 0.015
+
 // SearchOptions controls hybrid retrieval.
 type SearchOptions struct {
 	Query            string
@@ -24,6 +35,7 @@ type SearchOptions struct {
 	BoostAcquisition bool
 	ExactTitle       string
 	AnchorTitles     []string
+	MentionTitles    []string
 }
 
 // Search runs FTS5 and vector search, merges them with reciprocal rank fusion,
@@ -155,7 +167,10 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 				chunk.Score += 0.030
 			}
 			if matchesAnyTitle(chunk.Title, opts.AnchorTitles) {
-				chunk.Score += 0.015
+				chunk.Score += guidanceAnchorBoost
+			}
+			if matchesAnyTitle(chunk.Title, opts.MentionTitles) {
+				chunk.Score += mentionedTitleBoost
 			}
 		}
 		chunks = append(chunks, chunk)
