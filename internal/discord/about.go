@@ -67,6 +67,10 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 			Value: "Curated clan guides are where opinions come from. Where a guide covers a piece of gear, the bot gives a recommendation instead of a generic summary, and that list grows as guides are added.",
 		},
 		{
+			Name:  "Memory",
+			Value: "The bot remembers a few personal details you share, like your platform or main, so it does not ask twice. They are treated as personal context, never as game facts. Use `/memory` to see or clear them.",
+		},
+		{
 			Name:  "Limits",
 			Value: "Answers come only from curated sources, so a missing topic gets a refusal instead of a guess. Prices come from live warframe.market listings, with the Sellers tab as the normal value. Check anything you plan to trade.",
 		},

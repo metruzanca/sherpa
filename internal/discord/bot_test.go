@@ -602,3 +602,99 @@ func TestBetaDisclaimer(t *testing.T) {
 		t.Fatalf("unexpected custom notice %q", got)
 	}
 }
+
+type fakeUserMemory struct {
+	facts    []string
+	turns    []kb.UserTurn
+	appended []kb.UserTurn
+	cleared  bool
+	err      error
+}
+
+func (f *fakeUserMemory) UserFacts(_ context.Context, _ string, _, _ int) ([]string, error) {
+	return f.facts, f.err
+}
+
+func (f *fakeUserMemory) RecentTurns(_ context.Context, _ string, _, _ int) ([]kb.UserTurn, error) {
+	return f.turns, f.err
+}
+
+func (f *fakeUserMemory) AppendTurn(_ context.Context, _ string, turn kb.UserTurn, _ kb.TurnLimits) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.appended = append(f.appended, turn)
+	return nil
+}
+
+func (f *fakeUserMemory) ClearMemory(_ context.Context, _ string) error {
+	f.cleared = true
+	return f.err
+}
+
+func TestMemoryTurns(t *testing.T) {
+	turns := memoryTurns([]kb.UserTurn{
+		{Role: "user", Content: "what should I build?"},
+		{Role: "assistant", Content: "Start with Serration."},
+		{Role: "user", Content: ""},
+	}, "tester")
+	if len(turns) != 2 {
+		t.Fatalf("expected 2 turns, got %d: %+v", len(turns), turns)
+	}
+	if turns[0].Role != "user" || turns[0].Author != "tester" {
+		t.Fatalf("unexpected user turn: %+v", turns[0])
+	}
+	if turns[1].Role != "assistant" || turns[1].Author != "" {
+		t.Fatalf("unexpected assistant turn: %+v", turns[1])
+	}
+}
+
+func TestLoadUserContext(t *testing.T) {
+	memory := &fakeUserMemory{
+		facts: []string{"plays on PS5"},
+		turns: []kb.UserTurn{{Role: "user", Content: "hello"}},
+	}
+	bot := &Bot{
+		Memory: memory,
+		Config: Config{MemoryMaxFacts: 8, MemoryMaxChars: 1000, MemoryTurnMessages: 6, MemoryTurnChars: 1500},
+	}
+	got := bot.loadUserContext(context.Background(), testUserID, true)
+	if len(got.Facts) != 1 || got.Facts[0] != "plays on PS5" {
+		t.Fatalf("unexpected facts: %v", got.Facts)
+	}
+	if len(got.Turns) != 1 || got.Turns[0].Content != "hello" {
+		t.Fatalf("unexpected turns: %+v", got.Turns)
+	}
+
+	got = bot.loadUserContext(context.Background(), testUserID, false)
+	if len(got.Facts) != 1 {
+		t.Fatalf("expected facts without turns: %+v", got)
+	}
+	if len(got.Turns) != 0 {
+		t.Fatalf("expected no turns when not requested: %+v", got.Turns)
+	}
+}
+
+func TestLoadUserContextSkipsWithoutMemory(t *testing.T) {
+	bot := &Bot{}
+	got := bot.loadUserContext(context.Background(), testUserID, true)
+	if len(got.Facts) != 0 || len(got.Turns) != 0 {
+		t.Fatalf("expected empty context, got %+v", got)
+	}
+}
+
+func TestStoreTurns(t *testing.T) {
+	memory := &fakeUserMemory{}
+	bot := &Bot{Memory: memory}
+	user := kb.UserTurn{Role: "user", Content: "question", SourceMessageID: "1"}
+	assistant := kb.UserTurn{Role: "assistant", Content: "answer", SourceMessageID: "1"}
+	if err := bot.storeTurns(context.Background(), testUserID, user, assistant, kb.TurnLimits{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(memory.appended) != 2 {
+		t.Fatalf("expected 2 appended turns, got %d", len(memory.appended))
+	}
+	if memory.appended[0].Role != "user" || memory.appended[1].Role != "assistant" {
+		t.Fatalf("unexpected appended turns: %+v", memory.appended)
+	}
+}

@@ -40,7 +40,7 @@ func (b *Bot) registerCommands(s *discordgo.Session) {
 		return
 	}
 	guildID := strings.TrimSpace(b.Config.CommandGuildID)
-	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guildID, []*discordgo.ApplicationCommand{lookupCommand(), aboutCommand()}); err != nil {
+	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guildID, []*discordgo.ApplicationCommand{lookupCommand(), aboutCommand(), memoryCommand()}); err != nil {
 		log.Error("cannot register slash commands", "err", err, "guild", guildID)
 		return
 	}
@@ -118,6 +118,17 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 			"command", i.ApplicationCommandData().Name,
 		)
 		b.respondInteractionError(s, i, roleDenialMessage)
+		return
+	}
+
+	if command == memoryCommandName {
+		useCtx, cancelUse := context.WithTimeout(context.Background(), 2*time.Second)
+		notice := b.trackUse(useCtx, i.GuildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
+		cancelUse()
+		b.handleMemory(s, i)
+		if notice {
+			b.sendBetaNoticeEphemeral(s, i)
+		}
 		return
 	}
 

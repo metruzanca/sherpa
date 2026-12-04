@@ -87,6 +87,14 @@ func runBot() {
 	// context. Do not fall back to a global key here.
 	ai := newAgent(profile, "")
 	ai.Items = store
+	if config.Bool("MEMORY_ENABLED") {
+		ai.Memory = store
+		ai.MemoryLimits = kb.MemoryLimits{
+			MaxFacts:      config.Int("MEMORY_MAX_FACTS"),
+			MaxFactChars:  config.Int("MEMORY_MAX_FACT_CHARS"),
+			MaxFactsChars: config.Int("MEMORY_MAX_CHARS"),
+		}
+	}
 	if market, ok := ai.Prices.(*price.WarframeMarket); ok {
 		go market.Warm(context.Background())
 	}
@@ -108,6 +116,14 @@ func runBot() {
 		VisionMaxImages: config.Int("VISION_MAX_IMAGES"),
 		VisionMaxMB:     config.Int("VISION_MAX_IMAGE_MB"),
 		VisionDetail:    config.String("VISION_DETAIL"),
+
+		MemoryEnabled:          config.Bool("MEMORY_ENABLED"),
+		MemoryMaxFacts:         config.Int("MEMORY_MAX_FACTS"),
+		MemoryMaxFactChars:     config.Int("MEMORY_MAX_FACT_CHARS"),
+		MemoryMaxChars:         config.Int("MEMORY_MAX_CHARS"),
+		MemoryTurnMessages:     config.Int("MEMORY_TURN_MESSAGES"),
+		MemoryTurnChars:        config.Int("MEMORY_TURN_CHARS"),
+		MemoryTurnMessageChars: config.Int("MEMORY_TURN_MESSAGE_CHARS"),
 	})
 	if err != nil {
 		log.Fatal("cannot create bot", "err", err)

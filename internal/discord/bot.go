@@ -47,6 +47,14 @@ type Config struct {
 	VisionMaxImages int
 	VisionMaxMB     int
 	VisionDetail    string
+
+	MemoryEnabled          bool
+	MemoryMaxFacts         int
+	MemoryMaxFactChars     int
+	MemoryMaxChars         int
+	MemoryTurnMessages     int
+	MemoryTurnChars        int
+	MemoryTurnMessageChars int
 }
 
 // GuildAuthorizer resolves the access data for an authorized guild.
@@ -58,6 +66,14 @@ type GuildAuthorizer interface {
 type UserTracker interface {
 	TrackUser(ctx context.Context, user kb.User) error
 	ClaimDisclaimer(ctx context.Context, userID string) (bool, error)
+}
+
+// UserMemory stores per-user facts and recent conversation turns.
+type UserMemory interface {
+	UserFacts(ctx context.Context, userID string, maxFacts, maxChars int) ([]string, error)
+	RecentTurns(ctx context.Context, userID string, maxTurns, maxChars int) ([]kb.UserTurn, error)
+	AppendTurn(ctx context.Context, userID string, turn kb.UserTurn, limits kb.TurnLimits) error
+	ClearMemory(ctx context.Context, userID string) error
 }
 
 // GuildErrorRecorder stores the last answer failure for a guild.
@@ -85,6 +101,7 @@ type Bot struct {
 	Access    GuildAuthorizer
 	Users     UserTracker
 	Errors    GuildErrorRecorder
+	Memory    UserMemory
 	Admin     http.Handler
 
 	limiter      *rateLimiter
@@ -135,14 +152,34 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 	if cfg.DenialCooldown <= 0 {
 		cfg.DenialCooldown = 60 * time.Second
 	}
+	if cfg.MemoryMaxFacts <= 0 {
+		cfg.MemoryMaxFacts = 8
+	}
+	if cfg.MemoryMaxFactChars <= 0 {
+		cfg.MemoryMaxFactChars = 200
+	}
+	if cfg.MemoryMaxChars <= 0 {
+		cfg.MemoryMaxChars = 1000
+	}
+	if cfg.MemoryTurnMessages <= 0 {
+		cfg.MemoryTurnMessages = 6
+	}
+	if cfg.MemoryTurnChars <= 0 {
+		cfg.MemoryTurnChars = 1500
+	}
+	if cfg.MemoryTurnMessageChars <= 0 {
+		cfg.MemoryTurnMessageChars = 800
+	}
 
 	var access GuildAuthorizer
 	var users UserTracker
 	var recorder GuildErrorRecorder
+	var memory UserMemory
 	if store != nil {
 		access = store
 		users = store
 		recorder = store
+		memory = store
 	}
 
 	return &Bot{
@@ -155,6 +192,7 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 		Access:       access,
 		Users:        users,
 		Errors:       recorder,
+		Memory:       memory,
 		limiter:      newRateLimiter(cfg.RateLimit),
 		denial:       newRateLimiter(cfg.DenialCooldown),
 		busy:         newRateLimiter(30 * time.Second),
@@ -663,6 +701,16 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		go func() { historyCh <- b.replyHistory(s, m, referenced, botID) }()
 	}
 
+	var memoryCh chan userContext
+	if b.Config.MemoryEnabled && b.Memory != nil {
+		memoryCh = make(chan userContext, 1)
+		go func() {
+			loadCtx, cancelLoad := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancelLoad()
+			memoryCh <- b.loadUserContext(loadCtx, m.Author.ID, !replyToBot)
+		}()
+	}
+
 	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
 	if err != nil {
 		b.errors.Add(1)
@@ -690,13 +738,23 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	if historyCh != nil {
 		history = <-historyCh
 	}
+	var memory []string
+	if memoryCh != nil {
+		stored := <-memoryCh
+		memory = stored.Facts
+		if history == nil && len(stored.Turns) > 0 {
+			history = memoryTurns(stored.Turns, m.Author.Username)
+		}
+	}
 
 	agentStart := time.Now()
 	response, err := b.Agent.Ask(ctx, agent.Request{
 		Prompt:        resolvedPrompt,
 		Author:        m.Author.Username,
+		UserID:        m.Author.ID,
 		Images:        images,
 		History:       history,
+		Memory:        memory,
 		Guidance:      result.Guidance,
 		Facts:         result.Facts,
 		Items:         result.Items,
@@ -748,6 +806,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	b.reply(s, m, response.Text)
 	b.answered.Add(1)
 	b.clearGuildError(m.GuildID)
+	b.saveTurns(m, resolvedPrompt, response.Text)
 
 	log.Info("answered",
 		"guild", m.GuildID,
@@ -763,6 +822,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"items", len(result.Items),
 		"weak", result.Weak,
 		"tool_calls", response.ToolCalls,
+		"memory_facts", len(memory),
+		"memory_writes", response.MemoryWrites,
 		"images", len(images),
 		"links", response.Links,
 		"invalid_links", response.InvalidLinks,
@@ -862,6 +923,100 @@ func replyTurns(messages []*discordgo.Message, botID string) []agent.Turn {
 		})
 	}
 	return turns
+}
+
+// userContext is the stored memory loaded for one answer.
+type userContext struct {
+	Facts []string
+	Turns []kb.UserTurn
+}
+
+// loadUserContext reads a user's saved facts and, when asked, recent turns.
+// Failures are logged and treated as empty so memory never blocks an answer.
+func (b *Bot) loadUserContext(ctx context.Context, userID string, withTurns bool) userContext {
+	var out userContext
+	if b.Memory == nil || strings.TrimSpace(userID) == "" {
+		return out
+	}
+	facts, err := b.Memory.UserFacts(ctx, userID, b.Config.MemoryMaxFacts, b.Config.MemoryMaxChars)
+	if err != nil {
+		log.Error("cannot load user memory", "err", err, "user", userID)
+	} else {
+		out.Facts = facts
+	}
+	if !withTurns {
+		return out
+	}
+	turns, err := b.Memory.RecentTurns(ctx, userID, b.Config.MemoryTurnMessages, b.Config.MemoryTurnChars)
+	if err != nil {
+		log.Error("cannot load recent turns", "err", err, "user", userID)
+	} else {
+		out.Turns = turns
+	}
+	return out
+}
+
+// memoryTurns converts stored turns into chat history. User turns carry the
+// current username so the model can tell speakers apart.
+func memoryTurns(turns []kb.UserTurn, username string) []agent.Turn {
+	out := make([]agent.Turn, 0, len(turns))
+	for _, turn := range turns {
+		if strings.TrimSpace(turn.Content) == "" {
+			continue
+		}
+		role := "user"
+		author := username
+		if turn.Role == "assistant" {
+			role = "assistant"
+			author = ""
+		}
+		out = append(out, agent.Turn{Role: role, Author: author, Content: turn.Content})
+	}
+	return out
+}
+
+// saveTurns stores the exchange in the background. Storage failures never
+// delay or fail the reply.
+func (b *Bot) saveTurns(m *discordgo.MessageCreate, prompt, answer string) {
+	if !b.Config.MemoryEnabled || b.Memory == nil || m == nil || m.Author == nil {
+		return
+	}
+	limits := kb.TurnLimits{
+		MaxTurns:     b.Config.MemoryTurnMessages,
+		MaxChars:     b.Config.MemoryTurnChars,
+		MaxTurnChars: b.Config.MemoryTurnMessageChars,
+	}
+	user := kb.UserTurn{
+		Role:            "user",
+		Content:         prompt,
+		SourceMessageID: m.ID,
+		GuildID:         m.GuildID,
+		ChannelID:       m.ChannelID,
+	}
+	assistant := kb.UserTurn{
+		Role:            "assistant",
+		Content:         answer,
+		SourceMessageID: m.ID,
+		GuildID:         m.GuildID,
+		ChannelID:       m.ChannelID,
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if err := b.storeTurns(ctx, m.Author.ID, user, assistant, limits); err != nil {
+			log.Error("cannot store conversation turns", "err", err, "user", m.Author.ID, "guild", m.GuildID)
+		}
+	}()
+}
+
+func (b *Bot) storeTurns(ctx context.Context, userID string, user, assistant kb.UserTurn, limits kb.TurnLimits) error {
+	if b.Memory == nil {
+		return nil
+	}
+	if err := b.Memory.AppendTurn(ctx, userID, user, limits); err != nil {
+		return err
+	}
+	return b.Memory.AppendTurn(ctx, userID, assistant, limits)
 }
 
 func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text string) {

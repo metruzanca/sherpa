@@ -58,6 +58,14 @@ func setDefaults() {
 	viper.SetDefault("VISION_MAX_IMAGE_MB", 8)
 	viper.SetDefault("VISION_DETAIL", "auto")
 
+	viper.SetDefault("MEMORY_ENABLED", true)
+	viper.SetDefault("MEMORY_MAX_FACTS", 8)
+	viper.SetDefault("MEMORY_MAX_FACT_CHARS", 200)
+	viper.SetDefault("MEMORY_MAX_CHARS", 1000)
+	viper.SetDefault("MEMORY_TURN_MESSAGES", 6)
+	viper.SetDefault("MEMORY_TURN_CHARS", 1500)
+	viper.SetDefault("MEMORY_TURN_MESSAGE_CHARS", 800)
+
 	viper.SetDefault("RETRIEVAL_CANDIDATES", 20)
 	viper.SetDefault("RETRIEVAL_PER_DOCUMENT", 2)
 	viper.SetDefault("RETRIEVAL_WEAK_SCORE", 0.008)
