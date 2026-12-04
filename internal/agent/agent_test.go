@@ -143,6 +143,29 @@ func TestPromptKeepsAnswersShort(t *testing.T) {
 	}
 }
 
+func TestPromptExpandsBroadOptionsQuestions(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"how-to question about getting or farming a resource or item",
+		"3 to 5 short options",
+		"least progress",
+		"end with one short question",
+		"Never ask more than one",
+		`is not an options question`,
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "not a list") {
+		t.Fatalf("prompt still tells the model not to give a list to options questions")
+	}
+}
+
 func TestPromptPlacesSherpaInSimarisSanctuary(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,
