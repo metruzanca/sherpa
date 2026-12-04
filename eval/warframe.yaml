@@ -379,3 +379,99 @@ questions:
     expect_terms: [wisp]
     forbid_terms: [madurai, super mote, arbucep, rejoin]
     max_chars: 700
+
+  - id: ayatan-treasures
+    question: What are Ayatan Treasures?
+    fact_type: mechanics
+    expect_sources: [Ayatan Treasures]
+    expect_terms: [sculpture, endo]
+    answer_terms: [sculpture]
+    max_chars: 600
+
+  - id: endo-use
+    question: What is Endo used for?
+    fact_type: mechanics
+    expect_sources: [Endo]
+    expect_terms: [mod, fusion]
+    answer_terms: [mod, fusion]
+    max_chars: 600
+
+  - id: archon-shard
+    question: What are Archon Shards?
+    fact_type: mechanics
+    expect_sources: [Archon Shard]
+    expect_terms: [helminth, warframe]
+    answer_terms: [helminth]
+    max_chars: 600
+
+  - id: aya-use
+    question: What is Aya used for?
+    fact_type: mechanics
+    expect_sources: [Aya]
+    expect_terms: [relics, resurgence]
+    answer_terms: [relic, resurgence]
+    max_chars: 600
+
+  - id: zariman-ten-zero
+    question: What is the Zariman Ten Zero?
+    fact_type: mechanics
+    expect_sources: [Zariman Ten Zero]
+    expect_terms: [tenno, void]
+    answer_terms: [tenno, colony]
+    max_chars: 600
+
+  - id: isolation-vault
+    question: What is an Isolation Vault?
+    fact_type: mechanics
+    expect_sources: [Isolation Vault]
+    expect_terms: [deimos, entrati]
+    answer_terms: [deimos]
+    max_chars: 600
+
+  - id: sanctum-anatomica
+    question: What is the Sanctum Anatomica?
+    fact_type: mechanics
+    expect_sources: [Sanctum Anatomica]
+    expect_terms: [albrecht, necralisk]
+    answer_terms: [albrecht]
+    max_chars: 600
+
+  - id: prime-resurgence
+    question: What is Prime Resurgence?
+    fact_type: mechanics
+    expect_sources: [Prime Resurgence]
+    expect_terms: [varzia, unvaulting]
+    answer_terms: [varzia, aya]
+    max_chars: 600
+
+  - id: varzia
+    question: Who is Varzia?
+    fact_type: mechanics
+    expect_sources: [Varzia]
+    expect_terms: [dax, prime resurgence]
+    answer_terms: [dax, resurgence]
+    max_chars: 500
+
+  - id: baro-ki-teer
+    question: Who is Baro Ki'Teer and what does he sell?
+    fact_type: mechanics
+    expect_sources: [Baro Ki'Teer]
+    expect_terms: [ducats, relay]
+    answer_terms: [ducats, void trader]
+    max_chars: 600
+
+  - id: relic-contents
+    question: What does the Axi A1 relic contain?
+    fact_type: items
+    expect_sources: [Axi A1]
+    expect_terms: [trinity prime, fragor prime]
+    answer_terms: [trinity, fragor]
+    max_chars: 800
+
+  - id: relic-vaulted
+    question: Is Axi A1 vaulted?
+    fact_type: mechanics
+    expect_sources: [Axi A1]
+    expect_terms: [vaulted]
+    answer_terms: [vaulted]
+    max_chars: 400

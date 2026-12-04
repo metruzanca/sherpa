@@ -98,6 +98,14 @@ sources:
       - Palladino
       - The_New_War
       - Angels_of_the_Zariman
+      - Ayatan_Treasures
+      - Zariman_Ten_Zero
+      - Sanctum_Anatomica
+      - Albrecht's_Laboratories
+      - Drifter
+      - Dormizone
+      - The_Hex
+      - Maroo's_Bazaar
     categories:
       - Warframes
       - Warframe Abilities
@@ -118,7 +126,39 @@ sources:
       - Incarnon
       - Updates
       - Mods
-    max_pages: 5000
+      # Acquisition, economy, and progression systems the first pass missed.
+      - Resources
+      - Mining
+      - Fishing
+      - Conservation
+      - Helminth Resources
+      - Gear
+      - Plains of Eidolon
+      - Orb Vallis
+      - Cambion Drift
+      - Components
+      - Syndicate Offerings
+      - Baro Ki'Teer Offering
+      - Event
+      - Operator
+      - Duviri
+      - 1999
+      - Railjack
+      - Kuva Lich
+      - Nightwave
+      - Archwing
+      - Amp
+      - Zaw
+      - Kitgun
+      # Relic pages keep their reward table in one chunk, so a "what does this
+      # relic contain" question sees every component at once.
+      - Relic
+      - Prime
+      - Vendor
+      - Commercial
+    # The categories bound the corpus. Keep the cap off so a new category does
+    # not silently truncate the pages listed after it.
+    max_pages: 0
     exclude_patterns:
       - /Main
       - Animation Set
@@ -127,9 +167,17 @@ sources:
       # Tab-only or data-only pages with no extractable prose sections.
       - "Buff & Debuff"
       - "Warframes Comparison/Release Dates"
+      - Codex/ObjectList
+      - Decorations/DojoDecorations
+      - /Rewards
+      - Nightwave/Acts
+      - Nightwave/Offerings
+      - Zaw Stats
+      - Void Relic/By
     table_pages:
       - Condition_Overload_(Mechanic)
       - Riven_Splicer
+      - Ayatan_Treasures
     seed_from_guidance: true
     default_fact_type: mechanics
     fact_types:
