@@ -108,6 +108,18 @@ _Avoid_: extension, addon
 A build reviewed and approved by the community, as opposed to an arbitrary public build.
 _Avoid_: user build, Overframe build
 
+**User Memory**:
+The durable personal context Sherpa keeps for one Discord user across servers.
+_Avoid_: profile, history, context
+
+**User Fact**:
+One short statement a user shares about themselves, such as platform or main, stored in User Memory.
+_Avoid_: preference, note, attribute
+
+**Recent Turns**:
+The last few messages exchanged with a user, kept so a follow-up has context without a reply chain.
+_Avoid_: transcript, log, chat history
+
 **Patch**:
 A game version whose changes can invalidate older knowledge.
 _Avoid_: update, version

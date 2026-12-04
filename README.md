@@ -10,8 +10,9 @@ This README is for anyone who wants to help with the project. You do not need to
 - The shape of an answer, meaning what to emphasize, in what order, and what to recommend, comes from the guides in `curated/warframe/`.
 - If a guide and the wiki disagree, the current facts win and the bot says the guide may be out of date.
 - When nothing covers a question, the bot says it has no sourced answer rather than guessing.
+- It remembers a few personal details you share, like your platform or main, so it does not ask again. Those are context, not game facts.
 
-In Discord you can mention it or reply to one of its messages, use `/lookup item:<name>` for a stat card, and use `/about` for the short version of the above.
+In Discord you can mention it or reply to one of its messages, use `/lookup item:<name>` for a stat card, use `/memory` to see or clear what it remembers about you, and use `/about` for the short version of the above.
 
 ## Screenshots
 

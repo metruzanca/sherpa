@@ -49,6 +49,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 - A matched guide drives structure, emphasis, and recommendation. Facts fill in current numbers, drops, and patches. Guidance never overrides facts.
 - Game facts come only from retrieved chunks or a live tool. If the corpus does not cover a fact, refuse. Model knowledge is not a source.
 - Live prices come only from `get_price`, `get_price_history`, and `get_market_activity`. Sell orders (the Sellers tab) are the normal market value; buy orders are lower flip and instant-sale offers. Prices must respect rank, subtype, Ayatan star count, charges, and bulk per-trade pricing. Never guess, cache in the prompt, or use model memory.
+- Per-user memory is personal context only: platform, main, goals, playstyle. It never counts as a game fact and never overrides FACTS or GUIDANCE. Durable facts are saved with the `remember` tool, recent turns are stored automatically, and both are capped. `/memory` shows and clears them. Deleting a user purges their memory.
 - Item stats come only from WFCD `warframe-items` via `query_item_stats`, and every named item gets its deterministic WFCD lookup before the model answers.
 - An item WFCD marks unreleased is not obtainable. Say so plainly, name no source, and never recommend it.
 - Item data syncs from WFCD at container start and is version-checked. Do not vendor a snapshot. Images come only from WFCD `wikiaThumbnail` URLs on `wiki.warframe.com`.
