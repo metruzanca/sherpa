@@ -122,7 +122,11 @@ func Open(path string, dims int, profile *config.Profile) (*Store, error) {
 
 	dsn := path
 	if path != ":memory:" {
-		dsn = path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+		// Begin immediate transactions so a writer takes the lock before its
+		// first read. A deferred transaction that upgrades after another writer
+		// commits fails with SQLITE_BUSY immediately, and busy_timeout cannot
+		// retry it.
+		dsn = path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
