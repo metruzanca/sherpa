@@ -159,6 +159,27 @@ sources:
       # Developer announcements. New Devshorts join this category, so the
       # refresh loop picks them up without a config change.
       - Devshorts
+      # Weapons and where they come from. Prime Weapons is separate above, but
+      # the class categories catch the non-prime pages.
+      - Weapons
+      - Melee Weapons
+      - Primary Weapons
+      - Secondary Weapons
+      - Grineer Weapons
+      - Corpus Weapons
+      - Infested Weapons
+      - Tenno Weapons
+      - Tradeable Weapons
+      - Untradeable Weapons
+      - Projectile Weapons
+      # Enemy stats, drops, and spawn locations.
+      - Enemies
+      - Ranged Enemies
+      - Melee Enemies
+      - Empyrean Enemies
+      # Node and tileset pages carry mission details and tips.
+      - Mission Nodes
+      - Tile Sets
     # The categories bound the corpus. Keep the cap off so a new category does
     # not silently truncate the pages listed after it.
     max_pages: 0
@@ -177,6 +198,7 @@ sources:
       - Nightwave/Offerings
       - Zaw Stats
       - Void Relic/By
+      - /Gallery
     table_pages:
       - Condition_Overload_(Mechanic)
       - Riven_Splicer
