@@ -6,6 +6,38 @@ import (
 	"testing"
 )
 
+func TestLatestNumberedTitle(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Devshort 9", "Devshort 123", "Devshort 100", "Serration"} {
+		doc := Document{
+			SourceID: "wiki", ExternalID: title, Title: title,
+			ContentHash: title, FactType: "mechanics",
+		}
+		chunks := []ChunkInput{{Heading: title + " > Key Points", Text: "text", ContentHash: title}}
+		if _, err := store.UpsertDocument(ctx, doc, chunks, [][]float32{{1, 0, 0}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	title, ok, err := store.LatestNumberedTitle(ctx, "devshort")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok || title != "Devshort 123" {
+		t.Fatalf("LatestNumberedTitle = %q, %v; want Devshort 123", title, ok)
+	}
+	if _, ok, _ := store.LatestNumberedTitle(ctx, "serration"); ok {
+		t.Fatal("expected no numbered title for Serration")
+	}
+}
+
 func TestStoreUpsertAndSearch(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
 	if err != nil {

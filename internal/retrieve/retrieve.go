@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
@@ -98,6 +99,10 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	intent := detectQueryIntent(opts.Query)
 	useGuidance := isAdviceQuery(opts.Query, opts.FactType)
 	searchQuery := expandAcquisitionQuery(opts.Query, intent)
+	if title, ok := e.latestNumberedTitle(ctx, opts.Query, &result); ok {
+		searchQuery += " " + title
+		intent.subject = title
+	}
 
 	var queryVector []float32
 	if !e.Config.DisableVector {
@@ -445,6 +450,76 @@ func detectQueryIntent(query string) queryIntent {
 		intent.subject = strings.TrimSpace(subject)
 	}
 	return intent
+}
+
+// latestNumberedTitle resolves "latest Devshort" style questions to the page
+// with the highest number. Without this the newest page has no retrieval edge
+// over older ones, because the title numbering is not in the question.
+func (e *Engine) latestNumberedTitle(ctx context.Context, query string, result *Result) (string, bool) {
+	if !hasRecencyIntent(query) {
+		return "", false
+	}
+	for _, word := range latestSubjectWords(query) {
+		title, ok, err := e.Store.LatestNumberedTitle(ctx, word)
+		if err != nil {
+			result.Warnings = append(result.Warnings, "latest title lookup failed: "+err.Error())
+			return "", false
+		}
+		if ok {
+			return title, true
+		}
+	}
+	return "", false
+}
+
+var recencyWords = map[string]bool{
+	"latest": true,
+	"newest": true,
+	"last":   true,
+	"most":   true,
+	"recent": true,
+}
+
+// latestSkipWords are question words and recency words that never name the
+// series a user wants. Without this, "latest" could resolve against a page
+// called "Latest Patch Notes".
+var latestSkipWords = map[string]bool{
+	"about": true, "again": true, "current": true, "does": true,
+	"from": true, "have": true, "here": true, "just": true,
+	"know": true, "more": true, "news": true, "please": true,
+	"reveal": true, "revealed": true, "said": true, "say": true,
+	"show": true, "showcase": true, "tell": true, "that": true,
+	"this": true, "today": true, "want": true, "week": true,
+	"what": true, "when": true, "where": true, "which": true,
+	"with": true, "your": true,
+}
+
+func hasRecencyIntent(query string) bool {
+	for _, word := range latestWords(query) {
+		if recencyWords[word] {
+			return true
+		}
+	}
+	return false
+}
+
+func latestSubjectWords(query string) []string {
+	seen := make(map[string]bool)
+	var out []string
+	for _, word := range latestWords(query) {
+		if len(word) < 4 || recencyWords[word] || latestSkipWords[word] || seen[word] {
+			continue
+		}
+		seen[word] = true
+		out = append(out, word)
+	}
+	return out
+}
+
+func latestWords(query string) []string {
+	return strings.FieldsFunc(strings.ToLower(query), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
 }
 
 // isAdviceQuery reports whether a question wants guidance and a recommendation

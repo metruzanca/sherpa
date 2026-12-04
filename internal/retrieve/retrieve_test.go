@@ -67,6 +67,44 @@ func insertDoc(t *testing.T, store *kb.Store, doc kb.Document, chunks []kb.Chunk
 	}
 }
 
+func TestLatestSubjectWords(t *testing.T) {
+	got := latestSubjectWords("What did the latest Devshort reveal?")
+	want := []string{"devshort"}
+	if len(got) != len(want) || got[0] != want[0] {
+		t.Fatalf("latestSubjectWords = %v, want %v", got, want)
+	}
+	if !hasRecencyIntent("What did the most recent Devshort say?") {
+		t.Fatal("expected most recent to count as recency")
+	}
+	if hasRecencyIntent("What is Serration?") {
+		t.Fatal("did not expect recency intent")
+	}
+}
+
+func TestRetrieveResolvesLatestNumberedTitle(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Devshort 122", "Devshort 123"} {
+		insertDoc(t, store, kb.Document{
+			SourceID: "wiki", ExternalID: title, URL: "https://wiki.warframe.com/w/" + title,
+			Title: title, ContentHash: title, FactType: "mechanics", Role: "facts",
+		}, []kb.ChunkInput{
+			{Heading: title + " > Key Points", Text: "The stream covered Kuva and the Tau update."},
+		})
+	}
+	engine := New(store, fakeEmbedder{}, Config{FactLimit: 3})
+	result, err := engine.Retrieve(ctx, Options{Query: "What did the latest Devshort reveal?", FactType: "mechanics"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Facts) == 0 || result.Facts[0].Title != "Devshort 123" {
+		t.Fatalf("latest Devshort did not resolve to 123: %#v", result.Facts)
+	}
+}
+
 func TestRetrieveGuidanceDrivesFacts(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()

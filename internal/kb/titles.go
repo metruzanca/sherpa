@@ -4,12 +4,69 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 )
 
 // maxTitleAnchors caps how many mentioned titles can boost one query.
 const maxTitleAnchors = 8
+
+// LatestNumberedTitle returns the active title that starts with prefix and
+// ends in a number, choosing the highest number. It resolves "latest Devshort"
+// style questions where the newest page is only identifiable by its title.
+func (s *Store) LatestNumberedTitle(ctx context.Context, prefix string) (string, bool, error) {
+	prefix = strings.ToLower(strings.TrimSpace(prefix))
+	if prefix == "" {
+		return "", false, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT title FROM documents
+		WHERE status = 'active' AND lower(title) LIKE ?
+	`, prefix+"%")
+	if err != nil {
+		return "", false, fmt.Errorf("latest title lookup failed: %w", err)
+	}
+	defer rows.Close()
+
+	best := ""
+	bestNumber := -1
+	for rows.Next() {
+		var title string
+		if err := rows.Scan(&title); err != nil {
+			return "", false, fmt.Errorf("cannot read title: %w", err)
+		}
+		number, ok := numberedTitleSuffix(title, prefix)
+		if ok && number > bestNumber {
+			best = title
+			bestNumber = number
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return "", false, fmt.Errorf("cannot read titles: %w", err)
+	}
+	return best, best != "", nil
+}
+
+// numberedTitleSuffix reports the number in a title like "Devshort 123".
+// The prefix must match case-insensitively and the rest must be only a number.
+func numberedTitleSuffix(title, prefix string) (int, bool) {
+	trimmed := strings.TrimSpace(strings.ToLower(title))
+	if !strings.HasPrefix(trimmed, prefix) {
+		return 0, false
+	}
+	rest := strings.TrimSpace(trimmed[len(prefix):])
+	rest = strings.TrimPrefix(rest, "#")
+	rest = strings.TrimSpace(rest)
+	if rest == "" {
+		return 0, false
+	}
+	number, err := strconv.Atoi(rest)
+	if err != nil {
+		return 0, false
+	}
+	return number, true
+}
 
 // TitlesMentioned returns active document titles whose words all appear in
 // text. A question often names the page it wants in passing, and a small boost
