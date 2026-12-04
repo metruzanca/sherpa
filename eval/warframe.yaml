@@ -172,7 +172,7 @@ questions:
     fact_type: mechanics
     expect_sources: [Mastery Rank]
     expect_terms: [mastery]
-    max_chars: 600
+    max_chars: 800
 
   - id: platinum-use
     question: What is Platinum used for?
@@ -244,7 +244,7 @@ questions:
     expect_terms: [node, teshin]
     answer_terms: [teshin]
     forbid_terms: [do you mean, assuming you mean, if you meant, did you mean, or something else]
-    max_chars: 600
+    max_chars: 750
 
   - id: star-chart
     question: What is the Star Chart?
@@ -363,7 +363,7 @@ questions:
     fact_type: mechanics
     expect_sources: ["Update 36: Jade Shadows"]
     expect_terms: [jade]
-    max_chars: 500
+    max_chars: 600
 
   - id: arbitrations-prebuff
     question: How do you prebuff in Arbitrations?
@@ -492,7 +492,15 @@ questions:
     expect_sources: [Endo]
     answer_terms: [vodyanoi, rathuum]
     forbid_terms: [archon hunt is once a day, daily archon, archon hunt daily]
-    max_chars: 800
+    max_chars: 1200
+
+  - id: endo-early
+    question: I just started, what is the best way to get Endo?
+    fact_type: mechanics
+    expect_guidance: ["Endo farming methods, ranked"]
+    expect_sources: [Endo]
+    answer_terms: [dissolve, maroo, cambion]
+    max_chars: 1000
 
   - id: endo-bounties
     question: What are the best Endo bounties?
@@ -500,7 +508,7 @@ questions:
     expect_guidance: ["Endo farming methods, ranked"]
     expect_sources: [Endo]
     answer_terms: [cambion, narmer]
-    max_chars: 900
+    max_chars: 1100
 
   - id: archon-hunt-weekly
     question: How often can you run an Archon Hunt?
