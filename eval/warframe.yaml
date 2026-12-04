@@ -542,3 +542,49 @@ questions:
     expect_terms: [devshort]
     answer_terms: [tau, laika, kuva]
     max_chars: 800
+
+  - id: gauss-redline-duration
+    question: What is the duration of Gauss' Redline?
+    fact_type: mechanics
+    expect_sources: [Redline]
+    expect_terms: [30 s]
+    answer_terms: [30]
+    max_chars: 400
+
+  - id: gauss-redline-duration-scaled
+    question: If my Gauss has 417% duration, how long would my Redline last?
+    fact_type: mechanics
+    context:
+      - What is the duration of Gauss' Redline?
+    expect_sources: [Redline]
+    expect_terms: [30 s]
+    answer_terms: [125]
+    max_chars: 500
+
+  - id: gauss-redline-molt-followup
+    question: How much longer if Molt Efficiency is active?
+    fact_type: mechanics
+    context:
+      - What is the duration of Gauss' Redline?
+      - If my Gauss has 417% duration, how long would my Redline last?
+    expect_sources: [Redline, Molt Efficiency]
+    expect_terms: [36]
+    answer_terms: [453]
+    max_chars: 600
+
+  - id: gauss-redline-duration-stack
+    question: What if Primed Continuity, Narrow Minded and Molt Efficiency?
+    fact_type: mechanics
+    context:
+      - What is the duration of Gauss' Redline?
+    expect_sources: [Primed Continuity, Narrow Minded, Molt Efficiency, Redline]
+    expect_terms: [55, 99, 36]
+    answer_terms: [87]
+    max_chars: 800
+
+  - id: duration-arcanes
+    question: List all arcanes that affect frame duration.
+    fact_type: mechanics
+    expect_sources: [Ability Duration]
+    expect_terms: [Molt Efficiency, Arcane Ice Storm, Arcane Concentration]
+    max_chars: 800

@@ -27,6 +27,7 @@ type Question struct {
 	ID             string   `yaml:"id"`
 	Question       string   `yaml:"question"`
 	FactType       string   `yaml:"fact_type"`
+	Context        []string `yaml:"context"`
 	ExpectSources  []string `yaml:"expect_sources"`
 	ExpectGuidance []string `yaml:"expect_guidance"`
 	ExpectTerms    []string `yaml:"expect_terms"`
@@ -117,6 +118,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 		retrieved, err := retriever.Retrieve(ctx, retrieve.Options{
 			Query:    query,
 			FactType: factType,
+			Context:  question.Context,
 		})
 		if err != nil {
 			return summary, fmt.Errorf("cannot retrieve %q: %w", question.ID, err)
@@ -169,6 +171,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 			response, err := ai.Ask(ctx, agent.Request{
 				Prompt:     query,
 				Author:     "eval",
+				History:    evalHistory(question.Context),
 				Guidance:   retrieved.Guidance,
 				Facts:      retrieved.Facts,
 				Items:      retrieved.Items,
@@ -248,6 +251,22 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 		summary.Results = append(summary.Results, result)
 	}
 	return summary, nil
+}
+
+// evalHistory turns the case context into the user turns the agent would see
+// in Discord, so a follow-up case is answered with the same conversation.
+func evalHistory(context []string) []agent.Turn {
+	if len(context) == 0 {
+		return nil
+	}
+	turns := make([]agent.Turn, 0, len(context))
+	for _, text := range context {
+		if strings.TrimSpace(text) == "" {
+			continue
+		}
+		turns = append(turns, agent.Turn{Role: "user", Author: "eval", Content: text})
+	}
+	return turns
 }
 
 // Print writes a readable report.
