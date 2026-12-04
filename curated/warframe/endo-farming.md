@@ -21,7 +21,11 @@ related_pages:
 
 ## How to choose an Endo farm
 
-Many Endo farms in video guides are crowded and need more setup than the payout is worth. The best farm is the one you can run today. A passive farm that pays Endo while you chase something else often beats a dedicated farm you can only run once a week.
+Early game, dissolve duplicate mods, do Maroo's weekly hunt, and run Cambion Drift bounties. Mid game, Arbitrations, the Sortie and the hub bounties open up. Late game, Vodyanoi with a squad and Teshin's Endo are the big ones. Many Endo farms in video guides are crowded and need more setup than the payout is worth. The best farm is the one you can run today, so pick the row that matches your progress.
+
+## Early game Endo: dissolve mods, Maroo, and Deimos bounties
+
+Dissolve every duplicate mod in the Orbiter, keep one copy of each, and sell the valuable extras for platinum. After Stolen Dreams, Maroo's weekly hunt gives one sculpture worth 1,425 to 2,700 Endo when filled. The level 15-25 Cambion Drift bounty pays 600 Endo at 31.58% on stage 1 and 17.65% on stage 2. Most missions can also spawn a hidden sculpture at 15%, so open the containers you pass. The Sortie waits until The War Within.
 
 ## Vodyanoi on Sedna is the best dedicated Endo farm
 
@@ -33,15 +37,11 @@ The clear pays only 250 Endo at 22%, so almost all the Endo comes from Execution
 
 ## Arbitrations pay 20,000 to 60,000 an hour
 
-Arbitrations are the second best farm and pay Vitus Essence too. A rotation pays 900 Endo at 44%, B rotation 1,200 at 44.5%, C rotation 1,500 at 35%, on AABBCCCC. That table alone is about 6,000 an hour, while enemy drops and filled sculptures push real runs to roughly 20,000 to 60,000 an hour depending on efficiency. Defense is the fastest mission type, and Survival falls behind because it only rolls every five minutes. Sculptures need stars, which can become the bottleneck.
+Arbitrations need the full star chart cleared, and they are the second best farm. They pay Vitus Essence too. A rotation pays 900 Endo at 44%, B rotation 1,200 at 44.5%, C rotation 1,500 at 35%, on AABBCCCC. That table alone is about 6,000 an hour, while enemy drops and filled sculptures push real runs to roughly 20,000 to 60,000 an hour depending on efficiency. Defense is the fastest mission type, and Survival falls behind because it only rolls every five minutes. Sculptures need stars, which can become the bottleneck.
 
-## Bounties are about 30,000 Endo an hour
+## Hub bounties are about 30,000 Endo an hour
 
-Bounties are the middle ground: repeatable, solo, and about 30,000 Endo an hour with quick clears. Höllvania, Zariman and Sanctum Anatomica roll the whole table once per mission, so a few minute run earns one roll. You are rolling for Endo rather than earning it steadily, so luck swings the result. Pick the easiest objective and the fastest mission.
-
-## Landscape bounties pay per stage but take longer
-
-Landscape bounties roll a reward at every stage, so one run is several chances and the total is higher, but the run takes longer. Narmer pays about 1,550 a run at level 50-70 and is always up on Cetus and Fortuna after The New War. Cambion Drift 40-60 pays about 1,250, Cetus 40-60 about 440, and Fortuna 40-60 about 360. Steel Path does not raise the Endo amount.
+Höllvania, Zariman and Sanctum Anatomica are the middle ground: repeatable, solo, and about 30,000 Endo an hour with quick clears. They roll the whole table once per mission, and luck swings the result. Pick the easiest objective and the fastest mission. Landscape bounties roll at every stage, so a run pays more but takes longer.
 
 ## Cambion Drift 40-60 is the best landscape bounty
 
@@ -62,7 +62,3 @@ The Sortie pays a 28% Anasa sculpture, worth 3,450 filled, or 4,000 Endo at 12%.
 ## Railjack and events are worth catching
 
 Railjack pays decent Endo alongside other resources, and salvaged components scrap for more, but it sits below the farms above. Limited-time events are worth playing while they run: Ascension, the mission Belly of the Beast ran on, pays 3,000 Endo at 13% on its A rotation.
-
-## Dissolve duplicates and fill sculptures first
-
-Duplicate mods dissolve to Endo in the Orbiter with no timer and no RNG. Keep one copy of each mod and sell the valuable extras for platinum instead. Fill every sculpture before selling, and keep Anasa and Kitha because they pay the most.
