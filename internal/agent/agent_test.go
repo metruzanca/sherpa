@@ -125,6 +125,22 @@ func TestPromptKeepsAnswersShort(t *testing.T) {
 	}
 }
 
+func TestPromptPlacesSherpaInSimarisSanctuary(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"You are stuck in Cephalon Simaris' Sanctuary and answer from there",
+		"If someone asks where you are or what you are doing",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 type fakePriceClient struct{}
 
 func (fakePriceClient) Price(_ context.Context, item, platform string, filter price.VariantFilter) (price.Result, error) {
