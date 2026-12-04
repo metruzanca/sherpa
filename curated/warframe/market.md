@@ -34,6 +34,23 @@ The site has a Sellers tab and a Buyers tab. They are not the same market.
 
 A ranked mod or arcane is a different product at each rank. Unranked and max rank trade at very different prices. Always say which rank a price is for. Do not mix ranks in an average.
 
+## Bulk trades
+
+Some items are bulk tradable. The listed price is for one trade, not for one item. A trade can hold up to six items. Say both numbers: "14p for 6, about 2.3p each." Do not quote the trade price as the unit price.
+
+If the seller only trades in bundles, a buyer who wants one item may need a single-item listing. Check the single price separately.
+
+## Item states are different products
+
+Several item families trade in separate states. Do not average across them.
+
+- Void relics: intact, exceptional, flawless, and radiant.
+- Weapon and set parts: blueprint or crafted.
+- Fish: basic, adorned, or magnificent, or small, medium, or large.
+- Mods: regular or the cosmetic Atragraph version.
+- Veiled rivens: unrevealed or revealed.
+- Ayatan sculptures: amber and cyan stars. A fully filled sculpture and an unfilled one are different prices.
+
 ## How to read a price
 
 - Quote the top-five sell average as the typical price.
@@ -59,7 +76,9 @@ Default to PC with crossplay. Crossplay orders are reachable when both players h
 
 - Name warframe.market.
 - Say "the cheapest sell listing is X platinum" and "the top-five sell average is about Y".
+- For bulk items, say the trade price and the unit price, and name the bundle size.
 - If you mention the Buyers tab, call it the instant-sale or flip price and say it is below the normal market.
+- If you quote an item state, name it: radiant relic, crafted part, filled sculpture, and so on.
 - Do not invent a price.
 - Link the item page only if the user asks where the price came from.
 
