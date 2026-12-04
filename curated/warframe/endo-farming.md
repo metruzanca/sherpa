@@ -2,7 +2,7 @@
 title: Ayatan sculptures and Endo
 audience: returning
 patch: current
-reviewed_at: 2026-12-03
+reviewed_at: 2026-12-04
 fact_type: builds
 priority: 9
 related_pages:
@@ -48,16 +48,42 @@ Cyan stars are common, amber stars are not. Do not dump amber stars into a low s
 - Arbitrations can drop sculptures.
 - Any eligible mission can spawn a hidden sculpture at 15%. Defense, Interception, free roam, Archwing and tutorial missions do not.
 
-## Where Endo actually comes from, best first
+## Endo sources by cadence
 
-1. Archon Hunt. The rotation A Endo drop is 8,000 at 12.1%, about 968 per roll, the best single source. It is once a day.
-2. Höllvania Central Mall bounties. The level 105-110 bounty is the best repeatable one, about 660 Endo per roll once you have finished The Hex.
-3. Arbitrations. About 530 Endo per B rotation. Run them anyway for Vitus.
-4. Daily Sortie. About 480 Endo per roll, plus the Anasa chance at the end.
-5. Dissolve duplicate and unused mods in the Orbiter. No timer, no RNG, and it costs nothing.
+The odds are per rotation or per run. Endo per hour depends on the mission type and how fast your squad clears, so do not read the averages as a fixed rate.
+
+### Arbitrations, repeatable
+
+- A rotation: 44% chance at 900 Endo.
+- B rotation: 44.5% chance at 1,200 Endo.
+- C rotation: 35% chance at 1,500 Endo.
+
+Arbitrations run AABBCCCC, so after the first two Bs you stay on C. For planners, the expected Endo is about 396, 534 and 525 per rotation. That is supporting math, not a payout.
+
+### Höllvania Central Mall bounty, repeatable
+
+The level 105-120 bounties are the good ones. The best rolls are 4,200 Endo at about 14% to 16%, and 3,300 at about 14%. Bounties are repeatable, and clear speed decides how many you get through.
+
+### Sortie, one roll per day
+
+- 28% Anasa, worth 2,000 unfilled or 3,450 filled.
+- 12% chance at 4,000 Endo.
+
+One reward per day. For planners, expect about 1,000 to 1,450 Endo per day depending on whether you fill the Anasa.
+
+### Archon Hunt, one roll per week
+
+- 28% Anasa.
+- 12.1% chance at 8,000 Endo.
+
+One reward per week, resets Monday 00:00 UTC. For planners, expect about 1,500 to 1,950 Endo, plus the guaranteed Archon Shard. Do it for the shard, not as an Endo farm.
+
+### Always
+
+Dissolve duplicate and unused mods in the Orbiter. No timer, no RNG, and it costs nothing.
 
 Maroo's weekly sculpture and any sculpture you find are a bonus on top, not a farming plan.
 
 ## The weekly routine
 
-Run the Archon Hunt and Sortie, do Maroo's treasure hunt, dissolve duplicates, and fill any sculpture before selling. Keep Anasa and Kitha. Sell the rest when you need Endo for a build.
+Run the daily Sortie, the weekly Archon Hunt, and Maroo's treasure hunt. Dissolve duplicates, and fill any sculpture before selling. Keep Anasa and Kitha. Sell the rest when you need Endo for a build.

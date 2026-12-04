@@ -490,8 +490,26 @@ questions:
     fact_type: mechanics
     expect_guidance: [Ayatan sculptures and Endo]
     expect_sources: [Endo]
-    answer_terms: [archon]
+    answer_terms: [arbitration, hollvania]
+    forbid_terms: [archon hunt is once a day, daily archon, archon hunt daily]
     max_chars: 800
+
+  - id: archon-hunt-weekly
+    question: How often can you run an Archon Hunt?
+    fact_type: mechanics
+    expect_sources: [Archon Hunt]
+    expect_terms: [weekly]
+    answer_terms: [weekly]
+    forbid_terms: [once a day]
+    max_chars: 400
+
+  - id: arbitration-b-endo
+    question: What does an Arbitration B rotation pay?
+    fact_type: mechanics
+    expect_sources: [Mission Rewards, Endo, Arbitrations]
+    expect_terms: [44.5%, 1,200]
+    answer_terms: [1,200, 44.5%]
+    max_chars: 500
 
   - id: devshort-kuva
     question: What did Devshort 123 say about Kuva?
