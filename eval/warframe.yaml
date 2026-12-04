@@ -479,7 +479,7 @@ questions:
   - id: ayatan-ranking
     question: In order, what are the best Ayatan sculptures for Endo?
     fact_type: mechanics
-    expect_guidance: [Ayatan sculptures and Endo]
+    expect_guidance: [Ayatan sculptures]
     expect_sources: [Ayatan Treasures]
     expect_terms: [anasa, kitha]
     answer_terms: [anasa, kitha]
@@ -488,11 +488,19 @@ questions:
   - id: endo-farming
     question: How do I get lots of Endo fast?
     fact_type: mechanics
-    expect_guidance: [Ayatan sculptures and Endo]
+    expect_guidance: ["Endo farming methods, ranked"]
     expect_sources: [Endo]
-    answer_terms: [arbitration, hollvania]
+    answer_terms: [vodyanoi, rathuum]
     forbid_terms: [archon hunt is once a day, daily archon, archon hunt daily]
     max_chars: 800
+
+  - id: endo-bounties
+    question: What are the best Endo bounties?
+    fact_type: mechanics
+    expect_guidance: ["Endo farming methods, ranked"]
+    expect_sources: [Endo]
+    answer_terms: [cambion, narmer]
+    max_chars: 900
 
   - id: archon-hunt-weekly
     question: How often can you run an Archon Hunt?
