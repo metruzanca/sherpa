@@ -156,6 +156,9 @@ sources:
       - Prime
       - Vendor
       - Commercial
+      # Developer announcements. New Devshorts join this category, so the
+      # refresh loop picks them up without a config change.
+      - Devshorts
     # The categories bound the corpus. Keep the cap off so a new category does
     # not silently truncate the pages listed after it.
     max_pages: 0

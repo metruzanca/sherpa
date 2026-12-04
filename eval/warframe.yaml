@@ -475,3 +475,19 @@ questions:
     expect_terms: [vaulted]
     answer_terms: [vaulted]
     max_chars: 400
+
+  - id: devshort-kuva
+    question: What did Devshort 123 say about Kuva?
+    fact_type: mechanics
+    expect_sources: [Devshort 123]
+    expect_terms: [kuva, tau]
+    answer_terms: [kuva]
+    max_chars: 700
+
+  - id: devshort-latest
+    question: What did the latest Devshort reveal?
+    fact_type: mechanics
+    expect_sources: [Devshort 123]
+    expect_terms: [devshort]
+    answer_terms: [tau, laika, kuva]
+    max_chars: 800

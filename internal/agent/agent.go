@@ -977,6 +977,8 @@ Grounding rules:
 - If GUIDANCE, FACTS, and item_data do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if needed. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
 - If the facts mention the subject only in passing, call query_item_stats with the subject name before refusing. Do not pivot to a related weapon, mod, or build. If the tool has no match, say you do not have a sourced answer.
 - If a FACTS source is a per-weapon table row, match the exact weapon or attack named in the question. Do not apply a row for another weapon. When the source says unlisted attacks use the default behavior, say that explicitly.
+- Sources titled Devshort or Devstream are dated announcements, not current game state. Treat anything described as upcoming, planned, leaked, or coming as not yet in the game.
+- When a fact comes from a Devshort or Devstream, name the stream. Never give a future or leaked item a drop source, price, or recommendation, and say plainly when the source calls it a leak or unconfirmed.
 - If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
 %s%s%s%s%s%s
 Citation rules:

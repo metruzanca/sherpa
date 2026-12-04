@@ -103,6 +103,24 @@ func TestPromptMatchesTableRowsBySubject(t *testing.T) {
 	}
 }
 
+func TestPromptTreatsDevshortsAsAnnouncements(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"Sources titled Devshort or Devstream are dated announcements",
+		"not current game state",
+		"leaked",
+		"Never give a future or leaked item a drop source, price, or recommendation",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 func TestPromptKeepsAnswersShort(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,
