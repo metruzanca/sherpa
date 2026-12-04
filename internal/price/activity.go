@@ -24,7 +24,8 @@ type ActivityItem struct {
 	Buys        int      `json:"buys"`
 	LowestSell  *int     `json:"lowest_sell,omitempty"`
 	AverageSell *float64 `json:"average_sell,omitempty"`
-	Rank        *int     `json:"rank,omitempty"`
+	PerTrade    *int     `json:"per_trade,omitempty"`
+	Variant     string   `json:"variant,omitempty"`
 	Volume48h   *int     `json:"volume_48h,omitempty"`
 }
 
@@ -85,8 +86,10 @@ type activityBucket struct {
 	listings   int
 	sells      int
 	buys       int
-	rank       *int
-	rankMixed  bool
+	key        string
+	variant    string
+	perTrade   int
+	mixed      bool
 	sellPrices []int
 }
 
@@ -125,10 +128,13 @@ func (c *WarframeMarket) fetchActivity(ctx context.Context, platform string) (Ac
 		bucket.listings++
 		switch order.Type {
 		case "sell":
+			variant := orderKey(order)
 			if bucket.sells == 0 {
-				bucket.rank = order.Rank
-			} else if !sameRank(bucket.rank, order.Rank) {
-				bucket.rankMixed = true
+				bucket.key = variant.String()
+				bucket.variant = variantLabel(variant)
+				bucket.perTrade = perTradeOf(order)
+			} else if bucket.key != variant.String() || bucket.perTrade != perTradeOf(order) {
+				bucket.mixed = true
 			}
 			bucket.sells++
 			if order.Platinum > 0 {
@@ -149,8 +155,9 @@ func (c *WarframeMarket) fetchActivity(ctx context.Context, platform string) (Ac
 			Sells:    bucket.sells,
 			Buys:     bucket.buys,
 		}
-		if len(bucket.sellPrices) > 0 && !bucket.rankMixed {
-			entry.Rank = bucket.rank
+		if len(bucket.sellPrices) > 0 && !bucket.mixed {
+			entry.Variant = bucket.variant
+			entry.PerTrade = &bucket.perTrade
 			sort.Ints(bucket.sellPrices)
 			lowest := bucket.sellPrices[0]
 			entry.LowestSell = &lowest
@@ -217,11 +224,4 @@ func activityVolume(entry ActivityItem) int {
 		return -1
 	}
 	return *entry.Volume48h
-}
-
-func sameRank(a, b *int) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }

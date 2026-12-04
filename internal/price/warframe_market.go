@@ -11,61 +11,81 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	defaultBaseURL = "https://api.warframe.market"
-	defaultSiteURL = "https://warframe.market"
-	defaultUA      = "SherpaBot/0.1 (Discord game guide)"
-	topOrderCount  = 5
+	defaultBaseURL  = "https://api.warframe.market"
+	defaultSiteURL  = "https://warframe.market"
+	defaultUA       = "SherpaBot/0.1 (Discord game guide)"
+	topListingCount = 5
+	maxCachedBooks  = 512
+	bookCacheCutoff = time.Hour
 )
+
+// Listing is one order after bulk normalization. Platinum is the price for
+// one trade, and PerTrade is how many items that trade covers.
+type Listing struct {
+	Platinum int     `json:"platinum"`
+	PerTrade int     `json:"per_trade"`
+	Unit     float64 `json:"unit_platinum"`
+	Quantity int     `json:"quantity"`
+}
 
 // Orders is one side of the market: sell listings or buy offers.
 type Orders struct {
-	Best    *int     `json:"best,omitempty"`    // lowest sell or highest buy
-	Average *float64 `json:"average,omitempty"` // average of the top five
-	Prices  []int    `json:"prices,omitempty"`
-	Count   int      `json:"count"`
+	Best        *Listing `json:"best,omitempty"`
+	Single      *Listing `json:"single,omitempty"`
+	AverageUnit *float64 `json:"average_unit,omitempty"`
+	Count       int      `json:"count"`
 }
 
-// Variant is the buy and sell side at one rank.
+// Variant is the buy and sell side for one item state.
 type Variant struct {
 	Rank          *int     `json:"rank,omitempty"`
+	Subtype       string   `json:"subtype,omitempty"`
+	AmberStars    *int     `json:"amber_stars,omitempty"`
+	CyanStars     *int     `json:"cyan_stars,omitempty"`
+	Charges       *int     `json:"charges,omitempty"`
 	Sell          Orders   `json:"sell"`
 	Buy           Orders   `json:"buy"`
-	Spread        *int     `json:"spread,omitempty"`
+	Spread        *float64 `json:"spread,omitempty"`
 	SpreadPercent *float64 `json:"spread_percent,omitempty"`
 }
 
 // Result is one live price lookup. Sell orders are the normal market price.
 // Buy orders are the lower instant-sale offers, mostly from flippers.
 type Result struct {
-	Item       string    `json:"item"`
-	Slug       string    `json:"slug"`
-	URL        string    `json:"url"`
-	Platform   string    `json:"platform"`
-	Crossplay  bool      `json:"crossplay"`
-	Variants   []Variant `json:"variants,omitempty"`
-	FetchedAt  string    `json:"fetched_at"`
-	Candidates []string  `json:"candidates,omitempty"`
+	Item         string    `json:"item"`
+	Slug         string    `json:"slug"`
+	URL          string    `json:"url"`
+	Platform     string    `json:"platform"`
+	Crossplay    bool      `json:"crossplay"`
+	BulkTradable bool      `json:"bulk_tradable,omitempty"`
+	Variants     []Variant `json:"variants,omitempty"`
+	Note         string    `json:"note,omitempty"`
+	FetchedAt    string    `json:"fetched_at"`
+	Candidates   []string  `json:"candidates,omitempty"`
 }
 
 // Client looks up live item prices and market activity.
 type Client interface {
-	Price(ctx context.Context, item, platform string, rank *int) (Result, error)
+	Price(ctx context.Context, item, platform string, filter VariantFilter) (Result, error)
 	Activity(ctx context.Context, platform string, limit int) (ActivityResult, error)
-	History(ctx context.Context, item, platform string, rank *int) (HistoryResult, error)
+	History(ctx context.Context, item, platform string, filter VariantFilter) (HistoryResult, error)
 }
 
 type item struct {
-	ID      string
-	Slug    string
-	Name    string
-	MaxRank *int
+	ID            string
+	Slug          string
+	Name          string
+	MaxRank       *int
+	Subtypes      []string
+	MaxAmberStars *int
+	MaxCyanStars  *int
+	BulkTradable  bool
 }
 
 type catalog struct {
@@ -73,33 +93,38 @@ type catalog struct {
 	byID   map[string]item
 }
 
-type cachedVariant struct {
-	Variant Variant
-	At      time.Time
-}
-
 type marketOrder struct {
-	ID        string `json:"id"`
-	Type      string `json:"type"`
-	Platinum  int    `json:"platinum"`
-	Quantity  int    `json:"quantity"`
-	Rank      *int   `json:"rank"`
-	Visible   bool   `json:"visible"`
-	ItemID    string `json:"itemId"`
-	CreatedAt string `json:"createdAt"`
-	User      struct {
+	ID         string `json:"id"`
+	Type       string `json:"type"`
+	Platinum   int    `json:"platinum"`
+	Quantity   int    `json:"quantity"`
+	PerTrade   int    `json:"perTrade"`
+	Subtype    string `json:"subtype"`
+	Rank       *int   `json:"rank"`
+	Charges    *int   `json:"charges"`
+	AmberStars *int   `json:"amberStars"`
+	CyanStars  *int   `json:"cyanStars"`
+	Visible    bool   `json:"visible"`
+	ItemID     string `json:"itemId"`
+	CreatedAt  string `json:"createdAt"`
+	User       struct {
 		Status string `json:"status"`
 	} `json:"user"`
 }
 
-type topOrdersResponse struct {
-	Data struct {
-		Sell []marketOrder `json:"sell"`
-		Buy  []marketOrder `json:"buy"`
-	} `json:"data"`
-	Error *struct {
-		Message string `json:"message"`
-	} `json:"error"`
+type orderBucket struct {
+	key   variantKey
+	sells []marketOrder
+	buys  []marketOrder
+}
+
+type orderBook struct {
+	buckets map[string]*orderBucket
+}
+
+type cachedBook struct {
+	Book orderBook
+	At   time.Time
 }
 
 // WarframeMarket calls the public warframe.market API.
@@ -121,7 +146,7 @@ type WarframeMarket struct {
 	itemsAt time.Time
 
 	cacheMu sync.Mutex
-	prices  map[string]cachedVariant
+	books   map[string]cachedBook
 
 	statsMu sync.Mutex
 	stats   map[string]cachedStatistics
@@ -161,16 +186,16 @@ func NewWarframeMarket(baseURL, siteURL, userAgent string, cacheTTL time.Duratio
 		ActivityTTL: 10 * time.Minute,
 		MinSpacing:  350 * time.Millisecond,
 		catalog:     catalog{byName: make(map[string]item), byID: make(map[string]item)},
-		prices:      make(map[string]cachedVariant),
+		books:       make(map[string]cachedBook),
 		stats:       make(map[string]cachedStatistics),
 		activity:    make(map[string]cachedActivity),
 	}
 }
 
 // Price returns the live sell and buy side for an item. Sell orders are the
-// normal market price. Buy orders are the lower instant-sale offers. A ranked
-// item with no rank returns rank 0 and max rank.
-func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string, rank *int) (Result, error) {
+// normal market price. Buy orders are the lower instant-sale offers. Variants
+// separate rank, subtype, sculpture stars, and charges.
+func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string, filter VariantFilter) (Result, error) {
 	platform, err := normalizePlatform(platform)
 	if err != nil {
 		return Result{}, err
@@ -193,32 +218,46 @@ func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string, r
 			FetchedAt:  time.Now().UTC().Format(time.RFC3339),
 		}, nil
 	}
-	if rank != nil {
-		if found.MaxRank == nil {
-			rank = nil
-		} else if *rank < 0 || *rank > *found.MaxRank {
-			return Result{}, fmt.Errorf("rank %d is out of range for %s", *rank, found.Name)
+	if err := validateFilter(found, filter); err != nil {
+		return Result{}, err
+	}
+
+	book, err := c.book(ctx, found, platform)
+	if err != nil {
+		return Result{}, err
+	}
+	keys := candidateVariantKeys(found, filter)
+	variants := make([]Variant, 0, len(keys))
+	for _, key := range keys {
+		bucket := book.buckets[key.String()]
+		if bucket == nil || (len(bucket.sells) == 0 && len(bucket.buys) == 0) {
+			continue
+		}
+		variants = append(variants, buildVariant(key, bucket))
+		if len(variants) >= maxPriceVariants {
+			break
 		}
 	}
 
-	ranks := priceRanks(found, rank)
-	variants := make([]Variant, 0, len(ranks))
-	for _, r := range ranks {
-		variant, err := c.variant(ctx, found, platform, r)
-		if err != nil {
-			return Result{}, err
-		}
-		variants = append(variants, variant)
+	result := Result{
+		Item:         found.Name,
+		Slug:         found.Slug,
+		URL:          c.SiteURL + "/items/" + found.Slug,
+		Platform:     platform,
+		Crossplay:    true,
+		BulkTradable: found.BulkTradable,
+		Variants:     variants,
+		FetchedAt:    time.Now().UTC().Format(time.RFC3339),
 	}
-	return Result{
-		Item:      found.Name,
-		Slug:      found.Slug,
-		URL:       c.SiteURL + "/items/" + found.Slug,
-		Platform:  platform,
-		Crossplay: true,
-		Variants:  variants,
-		FetchedAt: time.Now().UTC().Format(time.RFC3339),
-	}, nil
+	if len(variants) == 0 {
+		result.Variants = []Variant{buildVariant(keys[0], nil)}
+		if filter.explicit() {
+			result.Note = "No online or in-game orders for this variant."
+		} else {
+			result.Note = "No online or in-game orders for the default variants. Check another rank, subtype, or star count."
+		}
+	}
+	return result, nil
 }
 
 // Warm loads the item catalogue in the background.
@@ -226,120 +265,165 @@ func (c *WarframeMarket) Warm(ctx context.Context) {
 	_, _ = c.loadCatalog(ctx)
 }
 
-func (c *WarframeMarket) variant(ctx context.Context, found item, platform string, rank *int) (Variant, error) {
-	key := platform + ":" + found.Slug + ":" + rankKey(rank)
+func (c *WarframeMarket) book(ctx context.Context, found item, platform string) (orderBook, error) {
+	key := platform + ":" + found.Slug
 	c.cacheMu.Lock()
-	cached, ok := c.prices[key]
+	cached, ok := c.books[key]
 	c.cacheMu.Unlock()
 	if ok && time.Since(cached.At) < c.CacheTTL {
-		return cached.Variant, nil
+		return cached.Book, nil
 	}
 
-	variant, err := c.fetchVariant(ctx, found, platform, rank)
-	if err != nil {
-		return Variant{}, err
+	var response struct {
+		Data  []marketOrder `json:"data"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
 	}
-	c.cacheMu.Lock()
-	c.prices[key] = cachedVariant{Variant: variant, At: time.Now()}
-	c.cacheMu.Unlock()
-	return variant, nil
-}
-
-func (c *WarframeMarket) fetchVariant(ctx context.Context, found item, platform string, rank *int) (Variant, error) {
-	endpoint := "/v2/orders/item/" + url.PathEscape(found.Slug) + "/top"
-	if rank != nil {
-		endpoint += "?rank=" + strconv.Itoa(*rank)
-	}
-	var response topOrdersResponse
+	endpoint := "/v2/orders/item/" + url.PathEscape(found.Slug)
 	if err := c.getJSON(ctx, endpoint, &response, map[string]string{
 		"Platform":  platform,
 		"Crossplay": "true",
 		"Language":  "en",
 	}); err != nil {
-		return Variant{}, err
+		return orderBook{}, err
 	}
 	if response.Error != nil {
-		return Variant{}, fmt.Errorf("warframe.market orders: %s", response.Error.Message)
+		return orderBook{}, fmt.Errorf("warframe.market orders: %s", response.Error.Message)
 	}
-	return variantFromTop(response, rank), nil
+
+	book := orderBook{buckets: make(map[string]*orderBucket)}
+	for _, order := range response.Data {
+		if !order.Visible || !online(order.User.Status) {
+			continue
+		}
+		orderVariant := orderKey(order)
+		bucket := book.buckets[orderVariant.String()]
+		if bucket == nil {
+			bucket = &orderBucket{key: orderVariant}
+			book.buckets[orderVariant.String()] = bucket
+		}
+		switch order.Type {
+		case "sell":
+			bucket.sells = append(bucket.sells, order)
+		case "buy":
+			bucket.buys = append(bucket.buys, order)
+		}
+	}
+
+	c.cacheMu.Lock()
+	c.books[key] = cachedBook{Book: book, At: time.Now()}
+	if len(c.books) > maxCachedBooks {
+		cutoff := time.Now().Add(-bookCacheCutoff)
+		for cachedKey, cached := range c.books {
+			if cached.At.Before(cutoff) {
+				delete(c.books, cachedKey)
+			}
+		}
+	}
+	c.cacheMu.Unlock()
+	return book, nil
 }
 
-func variantFromTop(response topOrdersResponse, rank *int) Variant {
-	sell := summarizeSell(response.Data.Sell)
-	buy := summarizeBuy(response.Data.Buy)
-	variant := Variant{Rank: rank, Sell: sell, Buy: buy}
-	if sell.Best != nil && buy.Best != nil {
-		spread := *sell.Best - *buy.Best
+func buildVariant(key variantKey, bucket *orderBucket) Variant {
+	var sells, buys []marketOrder
+	if bucket != nil {
+		sells, buys = bucket.sells, bucket.buys
+	}
+	variant := Variant{
+		Rank:       key.rank,
+		Subtype:    key.subtype,
+		AmberStars: key.amber,
+		CyanStars:  key.cyan,
+		Charges:    key.charges,
+		Sell:       summarizeSells(sells),
+		Buy:        summarizeBuys(buys),
+	}
+	if variant.Sell.Best != nil && variant.Buy.Best != nil {
+		spread := round2(variant.Sell.Best.Unit - variant.Buy.Best.Unit)
 		variant.Spread = &spread
-		if *sell.Best > 0 {
-			percent := math.Round(float64(spread)/float64(*sell.Best)*1000) / 10
+		if variant.Sell.Best.Unit > 0 {
+			percent := round1(spread / variant.Sell.Best.Unit * 100)
 			variant.SpreadPercent = &percent
 		}
 	}
 	return variant
 }
 
-func summarizeSell(orders []marketOrder) Orders {
-	prices := make([]int, 0, len(orders))
+func summarizeSells(orders []marketOrder) Orders {
+	listings := make([]Listing, 0, len(orders))
 	for _, order := range orders {
-		if order.Visible && online(order.User.Status) {
-			prices = append(prices, order.Platinum)
-		}
+		perTrade := perTradeOf(order)
+		listings = append(listings, Listing{
+			Platinum: order.Platinum,
+			PerTrade: perTrade,
+			Unit:     round2(float64(order.Platinum) / float64(perTrade)),
+			Quantity: order.Quantity,
+		})
 	}
-	sort.Ints(prices)
-	if len(prices) > topOrderCount {
-		prices = prices[:topOrderCount]
-	}
-	return summarize(prices)
+	sort.SliceStable(listings, func(i, j int) bool { return listings[i].Unit < listings[j].Unit })
+	return summarizeListings(listings)
 }
 
-func summarizeBuy(orders []marketOrder) Orders {
-	prices := make([]int, 0, len(orders))
+func summarizeBuys(orders []marketOrder) Orders {
+	listings := make([]Listing, 0, len(orders))
 	for _, order := range orders {
-		if order.Visible && online(order.User.Status) {
-			prices = append(prices, order.Platinum)
-		}
+		perTrade := perTradeOf(order)
+		listings = append(listings, Listing{
+			Platinum: order.Platinum,
+			PerTrade: perTrade,
+			Unit:     round2(float64(order.Platinum) / float64(perTrade)),
+			Quantity: order.Quantity,
+		})
 	}
-	sort.Sort(sort.Reverse(sort.IntSlice(prices)))
-	if len(prices) > topOrderCount {
-		prices = prices[:topOrderCount]
-	}
-	return summarize(prices)
+	sort.SliceStable(listings, func(i, j int) bool { return listings[i].Unit > listings[j].Unit })
+	return summarizeListings(listings)
 }
 
-func summarize(prices []int) Orders {
-	orders := Orders{Prices: prices, Count: len(prices)}
-	if len(prices) == 0 {
-		return orders
+func summarizeListings(listings []Listing) Orders {
+	if len(listings) == 0 {
+		return Orders{}
 	}
-	best := prices[0]
-	orders.Best = &best
-	sum := 0
-	for _, price := range prices {
-		sum += price
+	best := listings[0]
+	orders := Orders{Best: &best, Count: len(listings)}
+	if best.PerTrade > 1 {
+		for _, listing := range listings {
+			if listing.PerTrade == 1 {
+				single := listing
+				orders.Single = &single
+				break
+			}
+		}
 	}
-	average := math.Round(float64(sum)/float64(len(prices))*10) / 10
-	orders.Average = &average
+	sameTrade := make([]Listing, 0, len(listings))
+	for _, listing := range listings {
+		if listing.PerTrade == best.PerTrade {
+			sameTrade = append(sameTrade, listing)
+		}
+	}
+	count := min(topListingCount, len(sameTrade))
+	sum := 0.0
+	for _, listing := range sameTrade[:count] {
+		sum += listing.Unit
+	}
+	average := round2(sum / float64(count))
+	orders.AverageUnit = &average
 	return orders
 }
 
-func priceRanks(found item, rank *int) []*int {
-	if rank != nil {
-		return []*int{rank}
+func perTradeOf(order marketOrder) int {
+	if order.PerTrade > 1 {
+		return order.PerTrade
 	}
-	if found.MaxRank != nil && *found.MaxRank > 0 {
-		zero := 0
-		max := *found.MaxRank
-		return []*int{&zero, &max}
-	}
-	return []*int{nil}
+	return 1
 }
 
-func rankKey(rank *int) string {
-	if rank == nil {
-		return "all"
-	}
-	return strconv.Itoa(*rank)
+func round1(value float64) float64 {
+	return math.Round(value*10) / 10
+}
+
+func round2(value float64) float64 {
+	return math.Round(value*100) / 100
 }
 
 func resolveItem(cat catalog, name string) (item, []string, error) {
@@ -392,10 +476,14 @@ func (c *WarframeMarket) loadCatalog(ctx context.Context) (catalog, error) {
 
 	var response struct {
 		Data []struct {
-			ID      string `json:"id"`
-			Slug    string `json:"slug"`
-			MaxRank *int   `json:"maxRank"`
-			I18n    struct {
+			ID            string   `json:"id"`
+			Slug          string   `json:"slug"`
+			MaxRank       *int     `json:"maxRank"`
+			Subtypes      []string `json:"subtypes"`
+			MaxAmberStars *int     `json:"maxAmberStars"`
+			MaxCyanStars  *int     `json:"maxCyanStars"`
+			BulkTradable  bool     `json:"bulkTradable"`
+			I18n          struct {
 				En struct {
 					Name string `json:"name"`
 				} `json:"en"`
@@ -423,7 +511,16 @@ func (c *WarframeMarket) loadCatalog(ctx context.Context) (catalog, error) {
 		if name == "" || slug == "" {
 			continue
 		}
-		found := item{ID: entry.ID, Slug: slug, Name: name, MaxRank: entry.MaxRank}
+		found := item{
+			ID:            entry.ID,
+			Slug:          slug,
+			Name:          name,
+			MaxRank:       entry.MaxRank,
+			Subtypes:      entry.Subtypes,
+			MaxAmberStars: entry.MaxAmberStars,
+			MaxCyanStars:  entry.MaxCyanStars,
+			BulkTradable:  entry.BulkTradable,
+		}
 		byName[normalizeName(name)] = found
 		if entry.ID != "" {
 			byID[entry.ID] = found
@@ -486,7 +583,7 @@ func (c *WarframeMarket) doJSON(ctx context.Context, path string, destination an
 		return true, fmt.Errorf("market request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		return true, fmt.Errorf("cannot read market response: %w", err)
 	}

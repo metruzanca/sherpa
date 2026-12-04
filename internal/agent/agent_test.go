@@ -127,10 +127,8 @@ func TestPromptKeepsAnswersShort(t *testing.T) {
 
 type fakePriceClient struct{}
 
-func (fakePriceClient) Price(_ context.Context, item, platform string, rank *int) (price.Result, error) {
-	lowestSell := 61
+func (fakePriceClient) Price(_ context.Context, item, platform string, filter price.VariantFilter) (price.Result, error) {
 	sellAverage := 62.5
-	highestBuy := 50
 	buyAverage := 49.5
 	return price.Result{
 		Item:      item,
@@ -139,9 +137,17 @@ func (fakePriceClient) Price(_ context.Context, item, platform string, rank *int
 		Platform:  platform,
 		Crossplay: true,
 		Variants: []price.Variant{{
-			Rank: rank,
-			Sell: price.Orders{Best: &lowestSell, Average: &sellAverage, Prices: []int{61, 62}, Count: 2},
-			Buy:  price.Orders{Best: &highestBuy, Average: &buyAverage, Prices: []int{50, 49}, Count: 2},
+			Rank: filter.Rank,
+			Sell: price.Orders{
+				Best:        &price.Listing{Platinum: 61, PerTrade: 1, Unit: 61, Quantity: 2},
+				AverageUnit: &sellAverage,
+				Count:       2,
+			},
+			Buy: price.Orders{
+				Best:        &price.Listing{Platinum: 50, PerTrade: 1, Unit: 50, Quantity: 1},
+				AverageUnit: &buyAverage,
+				Count:       1,
+			},
 		}},
 		FetchedAt: "now",
 	}, nil
@@ -167,8 +173,7 @@ func (fakePriceClient) Activity(_ context.Context, platform string, limit int) (
 	}, nil
 }
 
-func (fakePriceClient) History(_ context.Context, item, platform string, rank *int) (price.HistoryResult, error) {
-	volume := 148
+func (fakePriceClient) History(_ context.Context, item, platform string, filter price.VariantFilter) (price.HistoryResult, error) {
 	average := 62.5
 	return price.HistoryResult{
 		Item:     item,
@@ -176,8 +181,8 @@ func (fakePriceClient) History(_ context.Context, item, platform string, rank *i
 		URL:      "https://warframe.market/items/mirage_prime_set",
 		Platform: platform,
 		Variants: []price.HistoryVariant{{
-			Rank:        rank,
-			Volume48h:   volume,
+			Rank:        filter.Rank,
+			Volume48h:   148,
 			Volume90d:   10985,
 			Average48h:  &average,
 			LastTradeAt: "2026-12-03T20:00:00Z",
@@ -215,10 +220,10 @@ func TestRunPriceTool(t *testing.T) {
 			Arguments: `{"item":"Mirage Prime","platform":"pc"}`,
 		},
 	})
-	if !strings.Contains(content, `"best":61`) {
+	if !strings.Contains(content, `"unit_platinum":61`) {
 		t.Fatalf("unexpected tool result %q", content)
 	}
-	if !strings.Contains(content, `"best":50`) {
+	if !strings.Contains(content, `"unit_platinum":50`) {
 		t.Fatalf("tool result is missing the buy side %q", content)
 	}
 	if len(urls) != 1 || urls[0] != "https://warframe.market/items/mirage_prime_set" {

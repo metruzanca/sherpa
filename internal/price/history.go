@@ -4,15 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/url"
 	"sort"
 	"time"
 )
 
-// HistoryVariant is closed-trade history at one rank.
+// HistoryVariant is closed-trade history for one item state.
 type HistoryVariant struct {
 	Rank            *int     `json:"rank,omitempty"`
+	Subtype         string   `json:"subtype,omitempty"`
+	AmberStars      *int     `json:"amber_stars,omitempty"`
+	CyanStars       *int     `json:"cyan_stars,omitempty"`
+	Charges         *int     `json:"charges,omitempty"`
 	Volume48h       int      `json:"volume_48h"`
 	Volume90d       int      `json:"volume_90d"`
 	Average48h      *float64 `json:"average_48h,omitempty"`
@@ -43,6 +46,10 @@ type statisticEntry struct {
 	MovingAvg   float64 `json:"moving_avg"`
 	ClosedPrice float64 `json:"closed_price"`
 	ModRank     *int    `json:"mod_rank"`
+	Subtype     string  `json:"subtype"`
+	AmberStars  *int    `json:"amber_stars"`
+	CyanStars   *int    `json:"cyan_stars"`
+	Charges     *int    `json:"charges"`
 }
 
 type statisticsResponse struct {
@@ -55,14 +62,15 @@ type statisticsResponse struct {
 	Error json.RawMessage `json:"error"`
 }
 
-type rankStatistics struct {
-	rank    *int
+type variantStatistics struct {
+	key     variantKey
 	hours48 []statisticEntry
 	days90  []statisticEntry
 }
 
 type statistics struct {
-	ranks []rankStatistics
+	variants []variantStatistics
+	byKey    map[string]variantStatistics
 }
 
 type cachedStatistics struct {
@@ -70,9 +78,9 @@ type cachedStatistics struct {
 	At    time.Time
 }
 
-// History returns closed-trade volume and price trend for an item. A ranked
-// item with no rank returns rank 0 and max rank.
-func (c *WarframeMarket) History(ctx context.Context, itemName, platform string, rank *int) (HistoryResult, error) {
+// History returns closed-trade volume and price trend for an item. Variants
+// separate rank, subtype, sculpture stars, and charges.
+func (c *WarframeMarket) History(ctx context.Context, itemName, platform string, filter VariantFilter) (HistoryResult, error) {
 	platform, err := normalizePlatform(platform)
 	if err != nil {
 		return HistoryResult{}, err
@@ -94,12 +102,8 @@ func (c *WarframeMarket) History(ctx context.Context, itemName, platform string,
 			FetchedAt:  time.Now().UTC().Format(time.RFC3339),
 		}, nil
 	}
-	if rank != nil {
-		if found.MaxRank == nil {
-			rank = nil
-		} else if *rank < 0 || *rank > *found.MaxRank {
-			return HistoryResult{}, fmt.Errorf("rank %d is out of range for %s", *rank, found.Name)
-		}
+	if err := validateFilter(found, filter); err != nil {
+		return HistoryResult{}, err
 	}
 
 	stats, err := c.statistics(ctx, found.Slug, platform)
@@ -107,20 +111,22 @@ func (c *WarframeMarket) History(ctx context.Context, itemName, platform string,
 		return HistoryResult{}, err
 	}
 
-	groups := stats.ranks
-	if rank != nil {
-		groups = filterRanks(groups, *rank)
-		if len(groups) == 0 {
-			return HistoryResult{}, fmt.Errorf("no trade history for %s at rank %d", found.Name, *rank)
+	keys := candidateVariantKeys(found, filter)
+	variants := make([]HistoryVariant, 0, len(keys))
+	for _, key := range keys {
+		group, ok := stats.byKey[key.String()]
+		if !ok {
+			continue
 		}
-	} else if found.MaxRank != nil && *found.MaxRank > 0 {
-		groups = rankZeroAndMax(groups, *found.MaxRank)
+		if sumVolume(group.hours48)+sumVolume(group.days90) == 0 {
+			continue
+		}
+		variants = append(variants, historyVariant(group))
+		if len(variants) >= maxPriceVariants {
+			break
+		}
 	}
 
-	variants := make([]HistoryVariant, 0, len(groups))
-	for _, group := range groups {
-		variants = append(variants, historyVariant(group))
-	}
 	result := HistoryResult{
 		Item:      found.Name,
 		Slug:      found.Slug,
@@ -130,7 +136,13 @@ func (c *WarframeMarket) History(ctx context.Context, itemName, platform string,
 		FetchedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 	if len(variants) == 0 {
-		result.Note = "No closed trades in the last 90 days."
+		empty := variantStatistics{key: keys[0]}
+		result.Variants = []HistoryVariant{historyVariant(empty)}
+		if filter.explicit() {
+			result.Note = "No closed trades for this variant in the last 90 days."
+		} else {
+			result.Note = "No closed trades for the default variants in the last 90 days. Check another rank, subtype, or star count."
+		}
 	}
 	return result, nil
 }
@@ -141,7 +153,7 @@ func (c *WarframeMarket) volume48h(ctx context.Context, slug, platform string) (
 		return 0, err
 	}
 	total := 0
-	for _, group := range stats.ranks {
+	for _, group := range stats.variants {
 		total += sumVolume(group.hours48)
 	}
 	return total, nil
@@ -185,15 +197,16 @@ func (c *WarframeMarket) statistics(ctx context.Context, slug, platform string) 
 }
 
 func groupStatistics(hours48, days90 []statisticEntry) statistics {
-	byRank := make(map[string]*rankStatistics)
+	byVariant := make(map[string]*variantStatistics)
 	order := make([]string, 0, 6)
-	add := func(entry statisticEntry) *rankStatistics {
-		key := rankKey(entry.ModRank)
-		group, ok := byRank[key]
+	add := func(entry statisticEntry) *variantStatistics {
+		key := statisticKey(entry)
+		id := key.String()
+		group, ok := byVariant[id]
 		if !ok {
-			group = &rankStatistics{rank: entry.ModRank}
-			byRank[key] = group
-			order = append(order, key)
+			group = &variantStatistics{key: key}
+			byVariant[id] = group
+			order = append(order, id)
 		}
 		return group
 	}
@@ -206,63 +219,27 @@ func groupStatistics(hours48, days90 []statisticEntry) statistics {
 		group.days90 = append(group.days90, entry)
 	}
 
-	ranks := make([]rankStatistics, 0, len(byRank))
-	for _, key := range order {
-		group := byRank[key]
+	variants := make([]variantStatistics, 0, len(byVariant))
+	byKey := make(map[string]variantStatistics, len(byVariant))
+	for _, id := range order {
+		group := byVariant[id]
 		sort.SliceStable(group.hours48, func(i, j int) bool { return group.hours48[i].Datetime < group.hours48[j].Datetime })
 		sort.SliceStable(group.days90, func(i, j int) bool { return group.days90[i].Datetime < group.days90[j].Datetime })
-		ranks = append(ranks, *group)
+		variants = append(variants, *group)
+		byKey[id] = *group
 	}
-	sort.SliceStable(ranks, func(i, j int) bool {
-		return rankValue(ranks[i].rank) < rankValue(ranks[j].rank)
-	})
-	return statistics{ranks: ranks}
+	return statistics{variants: variants, byKey: byKey}
 }
 
-func rankValue(rank *int) int {
-	if rank == nil {
-		return -1
-	}
-	return *rank
-}
-
-func filterRanks(groups []rankStatistics, rank int) []rankStatistics {
-	out := make([]rankStatistics, 0, 1)
-	for _, group := range groups {
-		if group.rank != nil && *group.rank == rank {
-			out = append(out, group)
-		}
-	}
-	return out
-}
-
-func rankZeroAndMax(groups []rankStatistics, maxRank int) []rankStatistics {
-	selected := make(map[int]rankStatistics)
-	for _, group := range groups {
-		if group.rank == nil {
-			continue
-		}
-		if *group.rank == 0 || *group.rank == maxRank {
-			selected[*group.rank] = group
-		}
-	}
-	if len(selected) == 0 {
-		return groups
-	}
-	out := make([]rankStatistics, 0, len(selected))
-	for _, rank := range []int{0, maxRank} {
-		if group, ok := selected[rank]; ok {
-			out = append(out, group)
-		}
-	}
-	return out
-}
-
-func historyVariant(group rankStatistics) HistoryVariant {
+func historyVariant(group variantStatistics) HistoryVariant {
 	variant := HistoryVariant{
-		Rank:      group.rank,
-		Volume48h: sumVolume(group.hours48),
-		Volume90d: sumVolume(group.days90),
+		Rank:       group.key.rank,
+		Subtype:    group.key.subtype,
+		AmberStars: group.key.amber,
+		CyanStars:  group.key.cyan,
+		Charges:    group.key.charges,
+		Volume48h:  sumVolume(group.hours48),
+		Volume90d:  sumVolume(group.days90),
 	}
 	variant.Average48h = weightedAverage(group.hours48)
 	variant.Change7dPercent = change7d(group.days90)
@@ -306,7 +283,7 @@ func weightedAverage(entries []statisticEntry) *float64 {
 	if volume == 0 {
 		return nil
 	}
-	average := math.Round(sum/float64(volume)*10) / 10
+	average := round1(sum / float64(volume))
 	return &average
 }
 
@@ -341,7 +318,7 @@ func change7d(days []statisticEntry) *float64 {
 	if priorAverage == 0 {
 		return nil
 	}
-	change := math.Round((recentAverage-priorAverage)/priorAverage*1000) / 10
+	change := round1((recentAverage - priorAverage) / priorAverage * 100)
 	return &change
 }
 

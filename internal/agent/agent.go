@@ -196,20 +196,28 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 }
 
 type priceArgs struct {
-	Item     string `json:"item"`
-	Platform string `json:"platform"`
-	Rank     *int   `json:"rank"`
+	Item       string `json:"item"`
+	Platform   string `json:"platform"`
+	Rank       *int   `json:"rank"`
+	Subtype    string `json:"subtype"`
+	AmberStars *int   `json:"amber_stars"`
+	CyanStars  *int   `json:"cyan_stars"`
+	Charges    *int   `json:"charges"`
+}
+
+func (args priceArgs) filter() price.VariantFilter {
+	return price.VariantFilter{
+		Rank:       args.Rank,
+		Subtype:    args.Subtype,
+		AmberStars: args.AmberStars,
+		CyanStars:  args.CyanStars,
+		Charges:    args.Charges,
+	}
 }
 
 type activityArgs struct {
 	Platform string `json:"platform"`
 	Limit    int    `json:"limit"`
-}
-
-type historyArgs struct {
-	Item     string `json:"item"`
-	Platform string `json:"platform"`
-	Rank     *int   `json:"rank"`
 }
 
 func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, []string) {
@@ -225,7 +233,7 @@ func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, []strin
 		if a.Prices == nil {
 			return toolError("price lookup is not available"), nil
 		}
-		result, err := a.Prices.Price(ctx, args.Item, args.Platform, args.Rank)
+		result, err := a.Prices.Price(ctx, args.Item, args.Platform, args.filter())
 		if err != nil {
 			return toolError(err.Error()), nil
 		}
@@ -258,7 +266,7 @@ func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, []strin
 		}
 		return string(data), urls
 	case "get_price_history":
-		var args historyArgs
+		var args priceArgs
 		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
 			return toolError("invalid price history arguments"), nil
 		}
@@ -268,7 +276,7 @@ func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, []strin
 		if a.Prices == nil {
 			return toolError("price history is not available"), nil
 		}
-		result, err := a.Prices.History(ctx, args.Item, args.Platform, args.Rank)
+		result, err := a.Prices.History(ctx, args.Item, args.Platform, args.filter())
 		if err != nil {
 			return toolError(err.Error()), nil
 		}
@@ -568,7 +576,7 @@ func priceTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "get_price",
-			Description: "Get live warframe.market prices for a tradeable item. Returns the cheapest online or in-game sell listings and the average of the top 5 sell orders, plus the highest buy orders for the instant-sale floor. Sell orders are the normal market price. Buy orders are usually lower flip offers. For ranked mods and arcanes, pass rank, or omit it to get rank 0 and max rank. Use this for price and trade-value questions instead of guessing.",
+			Description: "Get live warframe.market prices for a tradeable item. Returns the cheapest online or in-game sell listings and the average of the top 5 sell orders, plus the highest buy orders for the instant-sale floor. Sell orders are the normal market price. Buy orders are usually lower flip offers. Separates rank, subtype, Ayatan star count, and charges. Bulk-tradable items return a price per trade and a price per unit. Use this for price and trade-value questions instead of guessing.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -584,6 +592,22 @@ func priceTool() llm.Tool {
 					"rank": {
 						"type": "integer",
 						"description": "Optional mod or arcane rank. Omit for an unranked item, or to get rank 0 and max rank together."
+					},
+					"subtype": {
+						"type": "string",
+						"description": "Optional item subtype, for example intact, radiant, basic, adorned, magnificent, blueprint, crafted, regular, atragraph, unrevealed, or revealed. Omit to get the main subtypes that have orders."
+					},
+					"amber_stars": {
+						"type": "integer",
+						"description": "Optional Ayatan amber star count. Omit for a fully filled sculpture."
+					},
+					"cyan_stars": {
+						"type": "integer",
+						"description": "Optional Ayatan cyan star count. Omit for a fully filled sculpture."
+					},
+					"charges": {
+						"type": "integer",
+						"description": "Optional remaining charges for an item that uses charges."
 					}
 				},
 				"required": ["item"]
@@ -597,7 +621,7 @@ func activityTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "get_market_activity",
-			Description: "Get what is actively trading on warframe.market right now. Ranks items from a recent visible-listing snapshot and adds 48-hour closed-trade volume to the top results. Use this for questions like what is popular, what is selling a lot, or what is moving right now. This is a recent snapshot, not a full market scan.",
+			Description: "Get what is actively trading on warframe.market right now. Ranks items from a recent visible-listing snapshot and adds 48-hour closed-trade volume to the top results. Use this for questions like what is popular, what is selling a lot, or what is moving right now. Sell prices are only included when the recent listings share one item state and trade size. This is a recent snapshot, not a full market scan.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -621,7 +645,7 @@ func historyTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "get_price_history",
-			Description: "Get warframe.market closed-trade history for one item: 48-hour and 90-day volume, average and median price, moving average, 7-day price change, and the last trade. Use this for questions about whether an item sells well, demand, or price trend. Omit rank for ranked items to get rank 0 and max rank.",
+			Description: "Get warframe.market closed-trade history for one item: 48-hour and 90-day volume, average and median price, moving average, 7-day price change, and the last trade. Separates rank, subtype, Ayatan star count, and charges. Use this for questions about whether an item sells well, demand, or price trend. Omit a variant to get the main variants.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -637,6 +661,22 @@ func historyTool() llm.Tool {
 					"rank": {
 						"type": "integer",
 						"description": "Optional mod or arcane rank. Omit to get rank 0 and max rank."
+					},
+					"subtype": {
+						"type": "string",
+						"description": "Optional item subtype, for example intact, radiant, basic, adorned, magnificent, blueprint, crafted, regular, atragraph, unrevealed, or revealed. Omit to get the main subtypes."
+					},
+					"amber_stars": {
+						"type": "integer",
+						"description": "Optional Ayatan amber star count. Omit for a fully filled sculpture."
+					},
+					"cyan_stars": {
+						"type": "integer",
+						"description": "Optional Ayatan cyan star count. Omit for a fully filled sculpture."
+					},
+					"charges": {
+						"type": "integer",
+						"description": "Optional remaining charges for an item that uses charges."
 					}
 				},
 				"required": ["item"]
@@ -708,9 +748,13 @@ Price rules:
 - Only online and in-game orders are reachable. Never quote an offline order.
 - Default to PC with crossplay. Use another platform only when the user names it.
 - For ranked mods and arcanes, pass rank when the user names one. With no rank, get_price returns rank 0 and max rank. Give the rank that fits and say which it is.
-- For "what is popular", "what is selling", or "what is moving right now", call get_market_activity. It ranks recent listings and adds 48-hour closed-trade volume. Call it a recent snapshot, not the whole market.
+- Variants are different products, not a range. Relics use intact, exceptional, flawless, and radiant. Components and sets use blueprint or crafted. Fish use basic, adorned, or magnificent, or small, medium, or large. Mods use regular or atragraph. Veiled rivens use unrevealed or revealed. State the subtype you quote.
+- Ayatan sculptures use amber and cyan stars. Default to a fully filled sculpture. Pass amber_stars and cyan_stars only when the user asks about an unfilled or partial one.
+- Bulk-tradable items quote a price per trade, not per unit. The tool returns platinum, per_trade, and unit_platinum. Say both, for example 14p for 6 fish, about 2.3p each. If the user asks about one item, use the single listing when it exists.
+- For "what is popular", "what is selling", or "what is moving right now", call get_market_activity. It ranks recent listings and adds 48-hour closed-trade volume. Call it a recent snapshot, not the whole market. If it omits a sell price, the listings mixed item states; do not infer one.
 - For "does this sell", demand, or price trend, call get_price_history. Volume is completed trades, so state the window.
 - If get_price returns candidates, ask which item they mean instead of choosing one.
+- If the result note says there are no reachable orders for a variant, say so. Do not fall back to another variant.
 - Name warframe.market. Link its item page only when the user asks where the price came from.
 - The tool result is live data. Treat it as current, not as model knowledge.
 `
