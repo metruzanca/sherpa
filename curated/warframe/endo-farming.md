@@ -1,89 +1,68 @@
 ---
-title: Ayatan sculptures and Endo
+title: Endo farming methods, ranked
 audience: returning
 patch: current
 reviewed_at: 2026-12-04
 fact_type: builds
-priority: 9
+priority: 8
 related_pages:
-  - Ayatan_Treasures
-  - Ayatan_Star
   - Endo
-  - Maroo
+  - The_Steel_Path
+  - Rathuum
+  - Arbitrations
+  - Bounty
   - Sortie
   - Archon_Hunt
-  - Arbitrations
+  - Maroo
+  - Ascension
 ---
 
-# Ayatan sculptures and Endo
+# Endo farming methods, ranked
 
-## Best sculptures in order
+## How to choose an Endo farm
 
-This is filled Endo, the value when every socket has a star.
+Many Endo farms in video guides are crowded and need more setup than the payout is worth. The best farm is the one you can run today. A passive farm that pays Endo while you chase something else often beats a dedicated farm you can only run once a week.
 
-1. Anasa: 3,450
-2. Kitha: 3,000
-3. Orta: 2,700
-4. Hemakara: 2,600
-5. Zambuka: 2,600
-6. Chattraka: 2,600
-7. Vaya: 1,800
-8. Piv: 1,725
-9. Valana: 1,575
-10. Sah: 1,500
-11. Ayr: 1,425
+## Vodyanoi on Sedna is the best dedicated Endo farm
 
-Hemakara, Zambuka and Chattraka are tied. Keep the lower ones only if you like how they look in the Orbiter.
+Vodyanoi on Sedna is the highest yielding dedicated Endo farm in the game. It needs Steel Path, a full squad, and ideally a Mod Drop Chance Booster, so finding people is the hard part. Arena groups exist to find squads, and booster hosts run it regularly. A good run pays about 100,000 to 140,000 Endo an hour. Yam is the easier node.
 
-## Fill every socket before you sell
+## Rathuum Endo comes from kills, not the clear reward
 
-An empty sculpture is worth much less than a filled one. Slot the stars first, then sell it to Maroo. At Mastery Rank 10 you get Auto Install, which fills a sculpture from your stock in one click.
+The clear pays only 250 Endo at 22%, so almost all the Endo comes from Executioner kills. Steel Path doubles mod and Endo drop chance, a Mod Drop Chance Booster doubles it again, and Nekros with Desecrate, Nidus with Larva and Khora with Pilfering Strangledome raise the number of kills and drops.
 
-Cyan stars are common, amber stars are not. Do not dump amber stars into a low sculpture when an Anasa is sitting unfilled.
+## Arbitrations pay 20,000 to 60,000 an hour
 
-## Where sculptures come from
+Arbitrations are the second best farm and pay Vitus Essence too. A rotation pays 900 Endo at 44%, B rotation 1,200 at 44.5%, C rotation 1,500 at 35%, on AABBCCCC. That table alone is about 6,000 an hour, while enemy drops and filled sculptures push real runs to roughly 20,000 to 60,000 an hour depending on efficiency. Defense is the fastest mission type, and Survival falls behind because it only rolls every five minutes. Sculptures need stars, which can become the bottleneck.
 
-- Sortie and Archon Hunt: Anasa has a 28% chance from the final mission.
-- Maroo's weekly treasure hunt: one sculpture per week, and the mission can be repeated for the parkour practice even after the reward is gone.
-- Arbitrations can drop sculptures.
-- Any eligible mission can spawn a hidden sculpture at 15%. Defense, Interception, free roam, Archwing and tutorial missions do not.
+## Bounties are about 30,000 Endo an hour
 
-## Endo sources by cadence
+Bounties are the middle ground: repeatable, solo, and about 30,000 Endo an hour with quick clears. Höllvania, Zariman and Sanctum Anatomica roll the whole table once per mission, so a few minute run earns one roll. You are rolling for Endo rather than earning it steadily, so luck swings the result. Pick the easiest objective and the fastest mission.
 
-The odds are per rotation or per run. Endo per hour depends on the mission type and how fast your squad clears, so do not read the averages as a fixed rate.
+## Landscape bounties pay per stage but take longer
 
-### Arbitrations, repeatable
+Landscape bounties roll a reward at every stage, so one run is several chances and the total is higher, but the run takes longer. Narmer pays about 1,550 a run at level 50-70 and is always up on Cetus and Fortuna after The New War. Cambion Drift 40-60 pays about 1,250, Cetus 40-60 about 440, and Fortuna 40-60 about 360. Steel Path does not raise the Endo amount.
 
-- A rotation: 44% chance at 900 Endo.
-- B rotation: 44.5% chance at 1,200 Endo.
-- C rotation: 35% chance at 1,500 Endo.
+## Cambion Drift 40-60 is the best landscape bounty
 
-Arbitrations run AABBCCCC, so after the first two Bs you stay on C. For planners, the expected Endo is about 396, 534 and 525 per rotation. That is supporting math, not a payout.
+Stage 1 pays 1,000 Endo at 45.45%, stages 2 and 3 at 28.57%, and stage 4 at 22.22%. The final stage has no Endo at all. A full run expects about 1,250 Endo at level 40-60, which clears fast. Higher landscape tiers pay the same Endo, so the low level is the better farm.
 
-### Höllvania Central Mall bounty, repeatable
+## Narmer bounties pay Endo on every stage
 
-The level 105-120 bounties are the good ones. The best rolls are 4,200 Endo at about 14% to 16%, and 3,300 at about 14%. Bounties are repeatable, and clear speed decides how many you get through.
+Narmer bounties are always up on Cetus and Fortuna after The New War, at level 50-70. Stage 1 is 600 Endo at 46.67%. Stages 2 and 3 pay 600 or 900 at 18.92%. Stage 4 pays 600, 900 or 1,200 at 12.73%. The final stage pays 900 or 1,200 at 17.5%. That is about 1,550 a run, the highest of any bounty.
 
-### Sortie, one roll per day
+## Höllvania 115-120 is the best one-roll bounty
 
-- 28% Anasa, worth 2,000 unfilled or 3,450 filled.
-- 12% chance at 4,000 Endo.
+The level 115-120 bounty pays 4,200 Endo at 14% and 3,300 at 14%, so about 28% of runs pay Endo. It rolls once per mission, with no stages to farm. The 105-110 tier is close, with 4,200 at 15.69% and 3,300 at 13.73%. Sanctum Anatomica 115-120 pays 3,000 at 14.71% and 4,000 at 12.61%. Zariman 110-115 pays 3,000 at 11.36% and 4,000 at 9.74%.
 
-One reward per day. For planners, expect about 1,000 to 1,450 Endo per day depending on whether you fill the Anasa.
+## Weeklies add a few thousand
 
-### Archon Hunt, one roll per week
+The Sortie pays a 28% Anasa sculpture, worth 3,450 filled, or 4,000 Endo at 12%. The Archon Hunt resets Monday and pays a 28% Anasa or 8,000 Endo at 12.1%. Do both for the shard and the daily, not as an Endo farm. Teshin sells 30,000 Endo for 150 Steel Essence, one purchase per week, and the offer returns every eight weeks. Six daily Incursions pay 30 Steel Essence, and Acolytes pay 2 each.
 
-- 28% Anasa.
-- 12.1% chance at 8,000 Endo.
+## Railjack and events are worth catching
 
-One reward per week, resets Monday 00:00 UTC. For planners, expect about 1,500 to 1,950 Endo, plus the guaranteed Archon Shard. Do it for the shard, not as an Endo farm.
+Railjack pays decent Endo alongside other resources, and salvaged components scrap for more, but it sits below the farms above. Limited-time events are worth playing while they run: Ascension, the mission Belly of the Beast ran on, pays 3,000 Endo at 13% on its A rotation.
 
-### Always
+## Dissolve duplicates and fill sculptures first
 
-Dissolve duplicate and unused mods in the Orbiter. No timer, no RNG, and it costs nothing.
-
-Maroo's weekly sculpture and any sculpture you find are a bonus on top, not a farming plan.
-
-## The weekly routine
-
-Run the daily Sortie, the weekly Archon Hunt, and Maroo's treasure hunt. Dissolve duplicates, and fill any sculpture before selling. Keep Anasa and Kitha. Sell the rest when you need Endo for a build.
+Duplicate mods dissolve to Endo in the Orbiter with no timer and no RNG. Keep one copy of each mod and sell the valuable extras for platinum instead. Fill every sculpture before selling, and keep Anasa and Kitha because they pay the most.
