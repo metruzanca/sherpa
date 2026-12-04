@@ -527,6 +527,38 @@ questions:
     answer_terms: [1,200, 44.5%]
     max_chars: 500
 
+  - id: dark-split-sword-void-fissure
+    question: Does the Dark Split-Sword get the melee buff in Void Fissures?
+    fact_type: items
+    expect_sources: [Dark Split-Sword]
+    expect_terms: [void fissure, melee damage]
+    answer_terms: [ability strength, melee damage buff, not considered]
+    max_chars: 600
+
+  - id: bombard-spawn
+    question: Where does a Bombard spawn?
+    fact_type: mechanics
+    expect_sources: [Bombard]
+    expect_terms: [ceres, kiste]
+    answer_terms: [ceres, kiste]
+    max_chars: 700
+
+  - id: bombard-drop
+    question: What does a Bombard drop?
+    fact_type: items
+    expect_sources: [Bombard]
+    expect_terms: [true steel, endo]
+    answer_terms: [true steel, endo]
+    max_chars: 600
+
+  - id: hydron-rewards
+    question: What does Hydron reward?
+    fact_type: mechanics
+    expect_sources: [Hydron]
+    expect_terms: [defense, sedna]
+    answer_terms: [sedna, affinity]
+    max_chars: 700
+
   - id: devshort-kuva
     question: What did Devshort 123 say about Kuva?
     fact_type: mechanics
