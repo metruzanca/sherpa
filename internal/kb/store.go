@@ -784,6 +784,42 @@ func (s *Store) DocumentChunks(ctx context.Context, documentID string) ([]Chunk,
 	return chunks, nil
 }
 
+// DocumentChunksByTitle returns the chunks of every active document with the
+// exact title, in reading order. Titles come from TitlesMentioned, so the match
+// is exact and needs no fuzzy lookup.
+func (s *Store) DocumentChunksByTitle(ctx context.Context, title, role string) ([]Chunk, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT c.id, c.document_id, c.ordinal, c.heading, c.text,
+			d.title, d.url, d.source_id, d.fact_type, d.patch, d.revision, d.published_at,
+			d.role, d.audience, d.priority
+		FROM chunks c
+		JOIN documents d ON d.id = c.document_id
+		WHERE d.status = 'active' AND lower(d.title) = lower(?)
+			AND (? = '' OR d.role = ?)
+		ORDER BY d.id, c.ordinal
+		LIMIT 24
+	`, title, role, role)
+	if err != nil {
+		return nil, fmt.Errorf("cannot load document chunks by title: %w", err)
+	}
+	defer rows.Close()
+
+	var chunks []Chunk
+	for rows.Next() {
+		var chunk Chunk
+		if err := rows.Scan(&chunk.ID, &chunk.DocumentID, &chunk.Ordinal, &chunk.Heading, &chunk.Text,
+			&chunk.Title, &chunk.URL, &chunk.SourceID, &chunk.FactType, &chunk.Patch, &chunk.Revision,
+			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &chunk.Priority); err != nil {
+			return nil, fmt.Errorf("cannot scan document chunk by title: %w", err)
+		}
+		chunks = append(chunks, chunk)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read document chunks by title: %w", err)
+	}
+	return chunks, nil
+}
+
 // DocumentRelatedPages returns the curated guide's explicit fact anchors.
 func (s *Store) DocumentRelatedPages(ctx context.Context, documentID string) ([]string, error) {
 	var raw string

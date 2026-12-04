@@ -32,6 +32,15 @@ type Config struct {
 // duplicates before a related page can receive its anchor boost.
 const minFactCandidates = 100
 
+// maxContextTitles caps how many titles the earlier turns may add to the fact
+// query. A follow-up names one thing, so a handful of anchors is enough to
+// keep the subject in reach without dragging the whole conversation along.
+const maxContextTitles = 6
+
+// maxTurnTitles keeps one long answer from spending the whole context title
+// budget before the turn that actually named the subject is read.
+const maxTurnTitles = 3
+
 // Engine retrieves curated guidance and current facts.
 type Engine struct {
 	Store    *kb.Store
@@ -43,6 +52,9 @@ type Engine struct {
 type Options struct {
 	Query    string
 	FactType string
+	// Context holds recent conversation turns, oldest first. Only their titles
+	// reach the fact query, so a follow-up keeps the subject of earlier turns.
+	Context []string
 }
 
 // Result is one two-lane retrieval.
@@ -104,9 +116,21 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		intent.subject = title
 	}
 
+	mentioned, err := e.Store.TitlesMentioned(ctx, searchQuery)
+	if err != nil {
+		result.Warnings = append(result.Warnings, "title lookup failed: "+err.Error())
+	}
+	mentioned = dropTitleSubsets(mentioned)
+	contextTitles, err := e.contextTitles(ctx, opts.Context)
+	if err != nil {
+		result.Warnings = append(result.Warnings, "context title lookup failed: "+err.Error())
+	}
+	contextTitles = dropTitleSubsets(subtractTitles(contextTitles, mentioned))
+	factQuery := withContextTitles(searchQuery, contextTitles)
+
 	var queryVector []float32
 	if !e.Config.DisableVector {
-		queryVector = e.embed(ctx, searchQuery, &result)
+		queryVector = e.embed(ctx, factQuery, &result)
 	}
 	if useGuidance {
 		guidanceLimit := e.Config.GuidanceLimit * 2
@@ -158,24 +182,22 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		anchors, warnings = e.relatedTitles(ctx, result.Guidance)
 		result.Warnings = append(result.Warnings, warnings...)
 	}
-	mentioned, err := e.Store.TitlesMentioned(ctx, searchQuery)
-	if err != nil {
-		result.Warnings = append(result.Warnings, "title lookup failed: "+err.Error())
-	} else {
-		mentioned = subtractTitles(mentioned, anchors)
-	}
+	mentioned = subtractTitles(mentioned, anchors)
+	contextTitles = subtractTitles(contextTitles, anchors)
+	factQuery = withContextTitles(searchQuery, contextTitles)
 
 	factLimit := e.Config.FactLimit
 	if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
 		factLimit = e.Config.PointedFactLimit
 	}
+	factLimit = titleFactLimit(factLimit, len(mentioned)+len(contextTitles), e.Config.FactLimit)
 	factCandidates := e.Config.Candidates
 	if factCandidates < minFactCandidates {
 		factCandidates = minFactCandidates
 	}
 
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{
-		Query:            searchQuery,
+		Query:            factQuery,
 		Vector:           queryVector,
 		FactType:         opts.FactType,
 		Role:             "facts",
@@ -187,10 +209,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		ExactTitle:       intent.subject,
 		AnchorTitles:     anchors,
 		MentionTitles:    mentioned,
+		ContextTitles:    contextTitles,
 	})
 	if err != nil {
 		return result, err
 	}
+	facts, warnings := e.coverSubjects(ctx, intentSections(intent.acquisition), append(append([]string{}, mentioned...), contextTitles...), facts)
+	result.Warnings = append(result.Warnings, warnings...)
 	result.Facts = facts
 
 	items, err := e.Store.FindItemMentions(ctx, opts.Query, 3)
@@ -288,6 +313,191 @@ func subtractTitles(all, exclude []string) []string {
 		out = append(out, title)
 	}
 	return out
+}
+
+// contextTitles returns titles named in the earlier turns, newest turn first.
+// Each turn is read on its own so one long answer cannot spend the whole
+// budget before the turn that named the subject.
+func (e *Engine) contextTitles(ctx context.Context, turns []string) ([]string, error) {
+	if len(turns) == 0 {
+		return nil, nil
+	}
+	out := make([]string, 0, maxContextTitles)
+	seen := make(map[string]bool, maxContextTitles)
+	for i := len(turns) - 1; i >= 0 && len(out) < maxContextTitles; i-- {
+		text := strings.TrimSpace(turns[i])
+		if text == "" {
+			continue
+		}
+		titles, err := e.Store.TitlesMentioned(ctx, text)
+		if err != nil {
+			return out, err
+		}
+		perTurn := 0
+		for _, title := range titles {
+			key := titleKey(title)
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, title)
+			perTurn++
+			if perTurn >= maxTurnTitles || len(out) >= maxContextTitles {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// withContextTitles appends the conversation's subject titles to a query. The
+// titles are short, so they survive the FTS token cap next to the question.
+func withContextTitles(query string, titles []string) string {
+	if len(titles) == 0 {
+		return query
+	}
+	return strings.TrimSpace(query + " " + strings.Join(titles, " "))
+}
+
+// maxCoveredSubjects caps how many extra chunks the coverage pass may add.
+const maxCoveredSubjects = 4
+
+// coverSubjects makes sure every subject title has one section with its
+// numbers in the facts. A three-mod question otherwise loses its third subject
+// to See Also rows and near duplicates of the first two, and a "where does it
+// drop" question can miss the acquisition section entirely.
+func (e *Engine) coverSubjects(ctx context.Context, sections, titles []string, facts []kb.Chunk) ([]kb.Chunk, []string) {
+	var warnings []string
+	added := 0
+	for _, title := range titles {
+		if added >= maxCoveredSubjects {
+			break
+		}
+		if hasSubjectSection(facts, title, sections) {
+			continue
+		}
+		chunks, err := e.Store.DocumentChunksByTitle(ctx, title, "facts")
+		if err != nil {
+			warnings = append(warnings, "subject coverage failed for "+title+": "+err.Error())
+			continue
+		}
+		chunk, ok := subjectChunk(chunks, sections)
+		if !ok {
+			continue
+		}
+		facts = append(facts, chunk)
+		added++
+	}
+	return facts, warnings
+}
+
+// intentSections orders the sections that answer the question. An acquisition
+// question wants the vendor or drop table before the stat description.
+func intentSections(acquisition bool) []string {
+	if acquisition {
+		return []string{"acquisition", "drop location", "overview", "stats", "notes"}
+	}
+	return []string{"overview", "effect", "stats", "notes"}
+}
+
+// hasSubjectSection reports whether the facts already hold a section that is
+// likely to answer the question about the title.
+func hasSubjectSection(facts []kb.Chunk, title string, sections []string) bool {
+	for _, fact := range facts {
+		if !strings.EqualFold(fact.Title, title) {
+			continue
+		}
+		for _, section := range sections {
+			if strings.Contains(strings.ToLower(fact.Heading), section) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// subjectChunk picks the first section from the preference list that exists,
+// then any section that is not a pointer or a changelog.
+func subjectChunk(chunks []kb.Chunk, sections []string) (kb.Chunk, bool) {
+	for _, want := range sections {
+		for _, chunk := range chunks {
+			if strings.Contains(strings.ToLower(chunk.Heading), want) {
+				return chunk, true
+			}
+		}
+	}
+	for _, chunk := range chunks {
+		heading := strings.ToLower(chunk.Heading)
+		if !strings.Contains(heading, "see also") && !strings.Contains(heading, "patch history") {
+			return chunk, true
+		}
+	}
+	if len(chunks) > 0 {
+		return chunks[0], true
+	}
+	return kb.Chunk{}, false
+}
+
+// dropTitleSubsets removes a mentioned title when another mentioned title
+// already contains all of its words, so "Continuity" does not ride along with
+// "Primed Continuity" and "Molt" with "Molt Efficiency".
+func dropTitleSubsets(titles []string) []string {
+	out := make([]string, 0, len(titles))
+	for i, title := range titles {
+		words := titleWords(title)
+		subset := false
+		for j, other := range titles {
+			if i == j {
+				continue
+			}
+			otherWords := titleWords(other)
+			if len(otherWords) <= len(words) {
+				continue
+			}
+			if containsWords(otherWords, words) {
+				subset = true
+				break
+			}
+		}
+		if !subset {
+			out = append(out, title)
+		}
+	}
+	return out
+}
+
+func titleWords(title string) []string {
+	return strings.FieldsFunc(strings.ToLower(strings.ReplaceAll(title, "_", " ")), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+}
+
+func containsWords(haystack, needles []string) bool {
+	set := make(map[string]bool, len(haystack))
+	for _, word := range haystack {
+		set[word] = true
+	}
+	for _, word := range needles {
+		if !set[word] {
+			return false
+		}
+	}
+	return true
+}
+
+// titleFactLimit grows the fact budget when a question names several subjects,
+// so the third named page is not pushed out by See Also rows for the first two.
+func titleFactLimit(limit, named, ceiling int) int {
+	if named <= 0 {
+		return limit
+	}
+	if want := named + 1; want > limit {
+		limit = want
+	}
+	if ceiling > 0 && limit > ceiling {
+		limit = ceiling
+	}
+	return limit
 }
 
 func titleKey(title string) string {
@@ -426,7 +636,11 @@ func detectQueryIntent(query string) queryIntent {
 			strings.HasPrefix(query, "explain"),
 		acquisition: strings.Contains(query, "where") ||
 			strings.Contains(query, "how do i get") ||
+			strings.Contains(query, "how do you get") ||
+			strings.Contains(query, "how can i get") ||
 			strings.Contains(query, "how to get") ||
+			strings.Contains(query, "how to obtain") ||
+			strings.Contains(query, "how do you obtain") ||
 			strings.Contains(query, "drop") ||
 			strings.Contains(query, "farm") ||
 			strings.Contains(query, "obtain") ||

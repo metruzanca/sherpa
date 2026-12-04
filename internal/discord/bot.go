@@ -701,17 +701,23 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		go func() { historyCh <- b.replyHistory(s, m, referenced, botID) }()
 	}
 
-	var memoryCh chan userContext
+	var memoryStored userContext
+	var memoryLoaded bool
 	if b.Config.MemoryEnabled && b.Memory != nil {
-		memoryCh = make(chan userContext, 1)
-		go func() {
-			loadCtx, cancelLoad := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancelLoad()
-			memoryCh <- b.loadUserContext(loadCtx, m.Author.ID, !replyToBot)
-		}()
+		// The stored turns feed the retrieval query, so this load cannot race
+		// the lookup. It is a local read, so the wait is negligible.
+		loadCtx, cancelLoad := context.WithTimeout(context.Background(), 2*time.Second)
+		memoryStored = b.loadUserContext(loadCtx, m.Author.ID, !replyToBot)
+		cancelLoad()
+		memoryLoaded = true
 	}
 
-	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
+	var retrievalContext []string
+	if memoryLoaded && !replyToBot && isFollowUp(prompt) {
+		retrievalContext = conversationContext(memoryStored.Turns)
+	}
+
+	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType, Context: retrievalContext})
 	if err != nil {
 		b.errors.Add(1)
 		b.recordGuildError(m.GuildID, err)
@@ -739,11 +745,10 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		history = <-historyCh
 	}
 	var memory []string
-	if memoryCh != nil {
-		stored := <-memoryCh
-		memory = stored.Facts
-		if history == nil && len(stored.Turns) > 0 {
-			history = memoryTurns(stored.Turns, m.Author.Username)
+	if memoryLoaded {
+		memory = memoryStored.Facts
+		if history == nil && len(memoryStored.Turns) > 0 {
+			history = memoryTurns(memoryStored.Turns, m.Author.Username)
 		}
 	}
 
@@ -973,6 +978,44 @@ func memoryTurns(turns []kb.UserTurn, username string) []agent.Turn {
 		out = append(out, agent.Turn{Role: role, Author: author, Content: turn.Content})
 	}
 	return out
+}
+
+// conversationContext returns the newest stored turns as retrieval context,
+// oldest first. The retriever pulls subject titles from it so a follow-up
+// keeps the topic of the earlier turns without repeating the whole message.
+func conversationContext(turns []kb.UserTurn) []string {
+	const maxTurns = 3
+	const maxTurnChars = 300
+	out := make([]string, 0, maxTurns)
+	for i := len(turns) - 1; i >= 0 && len(out) < maxTurns; i-- {
+		text := strings.TrimSpace(turns[i].Content)
+		if text == "" {
+			continue
+		}
+		out = append(out, truncateRunes(text, maxTurnChars))
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// isFollowUp reports whether a message leans on the earlier turns for its
+// subject. Self-contained questions keep the current single-turn lookup.
+func isFollowUp(prompt string) bool {
+	lower := strings.ToLower(strings.TrimSpace(prompt))
+	markers := []string{
+		"what if", "how much longer", "how much more", "how much extra",
+		"how long would", "how long does that", "what about", "and if",
+		"what else", "longer", "shorter", "instead", "same build", "that build",
+		"this build",
+	}
+	for _, marker := range markers {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // saveTurns stores the exchange in the background. Storage failures never

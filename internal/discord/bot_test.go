@@ -698,3 +698,46 @@ func TestStoreTurns(t *testing.T) {
 		t.Fatalf("unexpected appended turns: %+v", memory.appended)
 	}
 }
+
+func TestIsFollowUp(t *testing.T) {
+	followUps := []string{
+		"What if arcane efficiency is active?",
+		"How much longer if molt efficiency is active?",
+		"What about Primed Continuity?",
+		"And if I add Narrow Minded?",
+	}
+	for _, prompt := range followUps {
+		if !isFollowUp(prompt) {
+			t.Fatalf("expected follow-up: %q", prompt)
+		}
+	}
+	selfContained := []string{
+		"give me a list of all arcanes that affect frame duration",
+		"What does Serration do?",
+		"Where does Blood Rush drop?",
+	}
+	for _, prompt := range selfContained {
+		if isFollowUp(prompt) {
+			t.Fatalf("did not expect follow-up: %q", prompt)
+		}
+	}
+}
+
+func TestConversationContextKeepsNewestTurns(t *testing.T) {
+	turns := []kb.UserTurn{
+		{Role: "user", Content: "What is the duration of Gauss' Redline?"},
+		{Role: "assistant", Content: "Redline lasts 30 seconds at max rank."},
+		{Role: "user", Content: "How much longer if Molt Efficiency is active?"},
+		{Role: "assistant", Content: strings.Repeat("x", 400)},
+	}
+	got := conversationContext(turns)
+	if len(got) != 3 {
+		t.Fatalf("expected 3 turns, got %d", len(got))
+	}
+	if got[0] != "Redline lasts 30 seconds at max rank." {
+		t.Fatalf("expected oldest first, got %q", got[0])
+	}
+	if len([]rune(got[2])) != 300 {
+		t.Fatalf("expected the newest turn to be capped, got %d chars", len([]rune(got[2])))
+	}
+}

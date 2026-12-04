@@ -245,6 +245,8 @@ func TestDetectQueryIntent(t *testing.T) {
 		{"How does trading work?", true, false, "trading"},
 		{"Where do you get Mirage Prime?", false, true, ""},
 		{"How do I farm Forma?", false, true, ""},
+		{"How do you get Primed Continuity?", false, true, ""},
+		{"How to obtain a Kuva Lich?", false, true, ""},
 		{"How should I mod a rifle?", false, false, ""},
 	}
 	for _, tc := range cases {
@@ -393,5 +395,212 @@ func TestRetrieveAttachesItemMentions(t *testing.T) {
 	}
 	if result.Items[0].Name != "Primed Streamline" || !result.Items[0].Unreleased {
 		t.Fatalf("unexpected item match: %#v", result.Items[0])
+	}
+}
+
+func TestContextTitlesReadsNewestTurnFirst(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Redline", "Molt Efficiency"} {
+		insertDoc(t, store, kb.Document{
+			SourceID: "wiki", ExternalID: strings.ToLower(title), URL: "https://wiki.warframe.com/w/" + strings.ReplaceAll(title, " ", "_"),
+			Title: title, ContentHash: title, FactType: "mechanics", Role: "facts",
+		}, []kb.ChunkInput{{Heading: title + " > Overview", Text: title + " overview text."}})
+	}
+
+	engine := New(store, nil, Config{})
+	titles, err := engine.contextTitles(ctx, []string{
+		"Redline lasts 30 seconds at max rank.",
+		"How much longer if Molt Efficiency is active?",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(titles) != 2 || titles[0] != "Molt Efficiency" || titles[1] != "Redline" {
+		t.Fatalf("unexpected context titles: %#v", titles)
+	}
+}
+
+func TestContextTitlesCapsEachTurn(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Alpha", "Bravo", "Charlie", "Delta"} {
+		insertDoc(t, store, kb.Document{
+			SourceID: "wiki", ExternalID: title, URL: "https://wiki.warframe.com/w/" + title,
+			Title: title, ContentHash: title, FactType: "mechanics", Role: "facts",
+		}, []kb.ChunkInput{{Heading: title + " > Overview", Text: title + " overview text."}})
+	}
+
+	engine := New(store, nil, Config{})
+	titles, err := engine.contextTitles(ctx, []string{"Alpha Bravo Charlie Delta"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(titles) != maxTurnTitles {
+		t.Fatalf("expected %d titles, got %#v", maxTurnTitles, titles)
+	}
+	for _, title := range titles {
+		if title == "Delta" {
+			t.Fatalf("per-turn cap ignored: %#v", titles)
+		}
+	}
+}
+
+func TestTitleFactLimitGrowsWithNamedSubjects(t *testing.T) {
+	cases := []struct {
+		limit, named, max, want int
+	}{
+		{4, 0, 6, 4},
+		{4, 2, 6, 4},
+		{4, 3, 6, 4},
+		{4, 5, 6, 6},
+		{4, 20, 6, 6},
+	}
+	for _, tc := range cases {
+		if got := titleFactLimit(tc.limit, tc.named, tc.max); got != tc.want {
+			t.Fatalf("titleFactLimit(%d, %d, %d) = %d, want %d", tc.limit, tc.named, tc.max, got, tc.want)
+		}
+	}
+}
+
+func TestRetrieveCarriesContextSubject(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "redline", URL: "https://wiki.warframe.com/w/Redline",
+		Title: "Redline", ContentHash: "redline", FactType: "mechanics", Role: "facts",
+	}, []kb.ChunkInput{
+		{Heading: "Redline > Overview", Text: "Duration : 15 / 20 / 25 / 30 s (duration). Push Gauss' battery beyond the redline."},
+	})
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "molt-efficiency", URL: "https://wiki.warframe.com/w/Molt_Efficiency",
+		Title: "Molt Efficiency", ContentHash: "molt", FactType: "mechanics", Role: "facts",
+	}, []kb.ChunkInput{
+		{Heading: "Molt Efficiency > Effect", Text: "Grants 6% Ability Duration per second while shields are active, capping at 36%."},
+	})
+
+	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4, PointedFactLimit: 4})
+	question := Options{Query: "How much longer if Molt Efficiency is active?", FactType: "mechanics"}
+
+	without, err := engine.Retrieve(ctx, question)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kb.HasDocument(without.Facts, "Redline") {
+		t.Fatalf("expected the follow-up alone to miss Redline, got %#v", without.Facts)
+	}
+
+	question.Context = []string{"Redline lasts 30 seconds at max rank."}
+	with, err := engine.Retrieve(ctx, question)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !kb.HasDocument(with.Facts, "Redline") {
+		t.Fatalf("expected context to bring Redline back, got %#v", with.Facts)
+	}
+	if !kb.HasDocument(with.Facts, "Molt Efficiency") {
+		t.Fatalf("expected the current question to keep Molt Efficiency, got %#v", with.Facts)
+	}
+}
+
+func TestDropTitleSubsets(t *testing.T) {
+	got := dropTitleSubsets([]string{"Primed Continuity", "Molt Efficiency", "Narrow Minded", "Continuity", "Molt"})
+	want := []string{"Primed Continuity", "Molt Efficiency", "Narrow Minded"}
+	if len(got) != len(want) {
+		t.Fatalf("dropTitleSubsets = %#v, want %#v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("dropTitleSubsets = %#v, want %#v", got, want)
+		}
+	}
+}
+
+func TestSubjectChunkPrefersStatsSection(t *testing.T) {
+	chunks := []kb.Chunk{
+		{Heading: "Alpha > See Also", Text: "pointer"},
+		{Heading: "Alpha > Patch History", Text: "log"},
+		{Heading: "Alpha > Overview", Text: "numbers"},
+	}
+	chunk, ok := subjectChunk(chunks, intentSections(false))
+	if !ok || chunk.Text != "numbers" {
+		t.Fatalf("expected the overview chunk, got %#v", chunk)
+	}
+}
+
+func TestRetrieveCoversEveryNamedSubject(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Alpha", "Beta", "Gamma"} {
+		insertDoc(t, store, kb.Document{
+			SourceID: "wiki", ExternalID: strings.ToLower(title), URL: "https://wiki.warframe.com/w/" + title,
+			Title: title, ContentHash: title, FactType: "mechanics", Role: "facts",
+		}, []kb.ChunkInput{
+			{Heading: title + " > See Also", Text: "Alpha Beta Gamma cross references."},
+			{Heading: title + " > Overview", Text: title + " has a max duration of 30 seconds."},
+		})
+	}
+
+	engine := New(store, nil, Config{DisableVector: true, FactLimit: 2, PointedFactLimit: 1})
+	result, err := engine.Retrieve(ctx, Options{
+		Query:    "What about Alpha, Beta and Gamma?",
+		FactType: "mechanics",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	corpus := ""
+	for _, fact := range result.Facts {
+		corpus += fact.Text
+	}
+	for _, title := range []string{"Alpha", "Beta", "Gamma"} {
+		if !strings.Contains(corpus, title+" has a max duration") {
+			t.Fatalf("missing the %s overview, got %#v", title, result.Facts)
+		}
+	}
+}
+
+func TestRetrieveContextDoesNotOutrankCurrentSubject(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "shock", URL: "https://wiki.warframe.com/w/Shock",
+		Title: "Shock", ContentHash: "shock", FactType: "mechanics", Role: "facts",
+	}, []kb.ChunkInput{
+		{Heading: "Shock > Overview", Text: "Shock deals 200 Electricity damage and chains to nearby enemies."},
+	})
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "redline", URL: "https://wiki.warframe.com/w/Redline",
+		Title: "Redline", ContentHash: "redline", FactType: "mechanics", Role: "facts",
+	}, []kb.ChunkInput{
+		{Heading: "Redline > Overview", Text: "Redline lasts 30 seconds and boosts fire rate."},
+	})
+
+	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4, PointedFactLimit: 4})
+	result, err := engine.Retrieve(ctx, Options{
+		Query:    "How much damage does Shock deal?",
+		FactType: "mechanics",
+		Context:  []string{"Redline lasts 30 seconds at max rank."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Facts) == 0 || result.Facts[0].Title != "Shock" {
+		t.Fatalf("expected Shock to stay on top, got %#v", result.Facts)
 	}
 }

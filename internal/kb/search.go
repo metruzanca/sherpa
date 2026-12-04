@@ -22,6 +22,11 @@ const guidanceAnchorBoost = 0.030
 // mentions the subject in passing.
 const mentionedTitleBoost = 0.015
 
+// contextTitleBoost lifts the subject carried over from earlier turns. It stays
+// below a title the question names, so a new subject outranks the old one, and
+// it is backed by the coverage pass that fetches the carried title directly.
+const contextTitleBoost = 0.010
+
 // SearchOptions controls hybrid retrieval.
 type SearchOptions struct {
 	Query            string
@@ -36,6 +41,7 @@ type SearchOptions struct {
 	ExactTitle       string
 	AnchorTitles     []string
 	MentionTitles    []string
+	ContextTitles    []string
 }
 
 // Search runs FTS5 and vector search, merges them with reciprocal rank fusion,
@@ -171,6 +177,9 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 			}
 			if matchesAnyTitle(chunk.Title, opts.MentionTitles) {
 				chunk.Score += mentionedTitleBoost
+			}
+			if matchesAnyTitle(chunk.Title, opts.ContextTitles) {
+				chunk.Score += contextTitleBoost
 			}
 		}
 		chunks = append(chunks, chunk)
