@@ -358,6 +358,46 @@ questions:
     expect_terms: [lich]
     max_chars: 500
 
+  - id: nemesis-requiem-order
+    question: How do I find the right Requiem order for my Kuva Lich?
+    fact_type: builds
+    expect_guidance: ["Kuva Liches and Sisters of Parvos"]
+    expect_sources: [Kuva Lich, Requiem Mods]
+    expect_terms: [murmur, oull]
+    max_chars: 900
+
+  - id: nemesis-sister-spawn
+    question: How do I spawn a Sister of Parvos?
+    fact_type: builds
+    expect_guidance: ["Kuva Liches and Sisters of Parvos"]
+    expect_sources: [Sisters of Parvos, Granum Crown]
+    expect_terms: [zenith, candidate]
+    max_chars: 1400
+
+  - id: nemesis-coda-antivirus
+    question: How do I kill my Technocyte Coda?
+    fact_type: builds
+    expect_guidance: ["Technocyte Coda"]
+    expect_sources: [Technocyte Coda, Antivirus Mods]
+    expect_terms: [antivirus, disinfection]
+    max_chars: 1400
+
+  - id: nemesis-weapon-element
+    question: What element should I put on a Kuva weapon?
+    fact_type: builds
+    expect_guidance: ["Adversary Weapons"]
+    expect_sources: [Kuva Weapons, Elemental Vice]
+    expect_terms: [magnetic, toxin]
+    max_chars: 900
+
+  - id: nemesis-valence-fusion
+    question: How does Valence Fusion work?
+    fact_type: builds
+    expect_guidance: ["Adversary Weapons"]
+    expect_sources: [Valence Fusion]
+    expect_terms: [60, 1.1]
+    max_chars: 600
+
   - id: update-36
     question: "What changed in Update 36: Jade Shadows?"
     fact_type: mechanics
