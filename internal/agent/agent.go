@@ -22,6 +22,11 @@ type ItemQuerier interface {
 	CountItems(ctx context.Context, query kb.ItemQuery) (int, error)
 }
 
+// DevstreamQuerier finds Devstream recap chunks by topic.
+type DevstreamQuerier interface {
+	SearchDevstreams(ctx context.Context, topic string, limit int) ([]kb.DevstreamHit, error)
+}
+
 // MemoryStore stores durable personal facts about a user.
 type MemoryStore interface {
 	RememberFact(ctx context.Context, userID, fact string, limits kb.MemoryLimits) (bool, error)
@@ -38,6 +43,7 @@ type Agent struct {
 	BuildMaxTokens int
 	Prices         price.Client
 	Items          ItemQuerier
+	Devstreams     DevstreamQuerier
 	Memory         MemoryStore
 	MemoryLimits   kb.MemoryLimits
 }
@@ -126,6 +132,9 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	}
 	if a.Items != nil {
 		tools = append(tools, itemTool())
+	}
+	if a.Devstreams != nil {
+		tools = append(tools, devstreamTool())
 	}
 	if a.memoryEnabled(req) {
 		tools = append(tools, rememberTool())
@@ -375,9 +384,44 @@ func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (st
 			return toolError("invalid item stats arguments"), nil
 		}
 		return a.runItemTool(ctx, args)
+	case "search_devstreams":
+		var args devstreamArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid devstream arguments"), nil
+		}
+		if strings.TrimSpace(args.Topic) == "" {
+			return toolError("topic is required"), nil
+		}
+		if a.Devstreams == nil {
+			return toolError("devstream search is not available"), nil
+		}
+		hits, err := a.Devstreams.SearchDevstreams(ctx, args.Topic, args.Limit)
+		if err != nil {
+			return toolError(err.Error()), nil
+		}
+		data, err := json.Marshal(map[string]any{
+			"topic":   args.Topic,
+			"count":   len(hits),
+			"matches": hits,
+		})
+		if err != nil {
+			return toolError("cannot encode devstream result"), nil
+		}
+		urls := make([]string, 0, len(hits))
+		for _, hit := range hits {
+			if hit.URL != "" {
+				urls = append(urls, hit.URL)
+			}
+		}
+		return string(data), urls
 	default:
 		return toolError("unknown tool"), nil
 	}
+}
+
+type devstreamArgs struct {
+	Topic string `json:"topic"`
+	Limit int    `json:"limit"`
 }
 
 type itemArgs struct {
@@ -438,6 +482,30 @@ func (a *Agent) runItemTool(ctx context.Context, args itemArgs) (string, []strin
 		return toolError("cannot encode item result"), nil
 	}
 	return string(data), urls
+}
+
+func devstreamTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "search_devstreams",
+			Description: "Search Warframe Devstream recaps for a topic and return the earliest streams that mention it, with air dates. Use this for questions about when something was first mentioned, revealed, or discussed in a Devstream, or which Devstream covered a topic.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"topic": {
+						"type": "string",
+						"description": "The feature, item, or topic to look for, for example Vor rework or Tau."
+					},
+					"limit": {
+						"type": "integer",
+						"description": "How many matches to return, default 3, capped at 5."
+					}
+				},
+				"required": ["topic"]
+			}`),
+		},
+	}
 }
 
 func itemTool() llm.Tool {
@@ -1005,6 +1073,13 @@ Other rules:
 - Metru (metruzanca) made you. Nobo says Metru is the goat. Say either of these only when someone asks about you or your creator.`, game, now, guidanceRules, imageRules, priceRules, itemRules, itemDataRules, memoryRules)
 
 	prompt := base
+	if a.Devstreams != nil {
+		prompt += `
+Devstream rules:
+- For questions about when something was first mentioned, revealed, or discussed in a Devstream, call search_devstreams with the topic. The tool returns the earliest matching streams in order, with air dates.
+- Use the earliest result when the user asks when something was first mentioned. Name the stream and date, and do not claim an earlier mention than the tool returns.
+- Devstream content is a dated announcement. Treat upcoming or leaked items as not yet in the game.`
+	}
 	if strings.TrimSpace(req.ReplyToText) != "" {
 		prompt += "\n\nThe user is replying to this message"
 		if strings.TrimSpace(req.ReplyToAuthor) != "" {

@@ -694,3 +694,51 @@ func TestRunForgetTool(t *testing.T) {
 		t.Fatalf("unexpected forgotten facts: %v", memory.forgotten)
 	}
 }
+
+type fakeDevstreams struct{}
+
+func (fakeDevstreams) SearchDevstreams(_ context.Context, _ string, _ int) ([]kb.DevstreamHit, error) {
+	return []kb.DevstreamHit{{
+		Stream:  "Devstream 186",
+		Number:  186,
+		Date:    "March 28, 2025",
+		Heading: "Devstream 186 > Vor Rework",
+		Text:    "Vor rework details.",
+		URL:     "https://wiki.warframe.com/w/Devstream_186",
+	}}, nil
+}
+
+func TestRunDevstreamTool(t *testing.T) {
+	a := &Agent{Devstreams: fakeDevstreams{}}
+	content, urls := a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{Name: "search_devstreams", Arguments: `{"topic":"vor rework"}`},
+	})
+	for _, want := range []string{`"stream":"Devstream 186"`, `"date":"March 28, 2025"`, `"number":186`} {
+		if !strings.Contains(content, want) {
+			t.Fatalf("tool result missing %s: %q", want, content)
+		}
+	}
+	if len(urls) != 1 || urls[0] != "https://wiki.warframe.com/w/Devstream_186" {
+		t.Fatalf("unexpected allowed URLs %q", urls)
+	}
+	if devstreamTool().Function == nil || devstreamTool().Function.Name != "search_devstreams" {
+		t.Fatal("devstream tool schema is missing")
+	}
+}
+
+func TestDevstreamRulesPresent(t *testing.T) {
+	a := &Agent{
+		MaxChars:   2000,
+		Profile:    &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+		Devstreams: fakeDevstreams{},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"call search_devstreams with the topic",
+		"The tool returns the earliest matching streams in order, with air dates",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}

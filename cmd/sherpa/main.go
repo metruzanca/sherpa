@@ -87,6 +87,7 @@ func runBot() {
 	// context. Do not fall back to a global key here.
 	ai := newAgent(profile, "")
 	ai.Items = store
+	ai.Devstreams = store
 	if config.Bool("MEMORY_ENABLED") {
 		ai.Memory = store
 		ai.MemoryLimits = kb.MemoryLimits{
@@ -604,6 +605,7 @@ func runEval(args []string) {
 	if *answers {
 		ai = newAgent(profile, key)
 		ai.Items = store
+		ai.Devstreams = store
 	}
 	summary, err := eval.Run(context.Background(), newRetriever(store, key), profile, set, *limit, ai)
 	if err != nil {
@@ -659,6 +661,7 @@ func runAsk(args []string) {
 	agentStart := time.Now()
 	ai := newAgent(profile, key)
 	ai.Items = store
+	ai.Devstreams = store
 	answer, err := ai.Ask(ctx, agent.Request{
 		Prompt:     query,
 		Author:     "cli",
