@@ -559,6 +559,12 @@ questions:
     answer_terms: [sedna, affinity]
     max_chars: 700
 
+  - id: devstream-first-mention
+    question: When was Vor's rework first mentioned in a Devstream?
+    fact_type: mechanics
+    answer_terms: [186, march 28]
+    max_chars: 500
+
   - id: devshort-kuva
     question: What did Devshort 123 say about Kuva?
     fact_type: mechanics
