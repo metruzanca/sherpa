@@ -67,6 +67,21 @@ func insertDoc(t *testing.T, store *kb.Store, doc kb.Document, chunks []kb.Chunk
 	}
 }
 
+func TestBestQuestionUsesGuidance(t *testing.T) {
+	if !isAdviceQuery("in order whats the best ayatans", "mechanics") {
+		t.Fatal("best questions should use the guidance lane")
+	}
+	if !isAdviceQuery("rank the ayatans by endo", "mechanics") {
+		t.Fatal("ranking questions should use the guidance lane")
+	}
+	if !isAdviceQuery("how do I get lots of endo fast?", "mechanics") {
+		t.Fatal("farming questions should use the guidance lane")
+	}
+	if isAdviceQuery("what is a warframe?", "mechanics") {
+		t.Fatal("warframe must not match the farm marker")
+	}
+}
+
 func TestLatestSubjectWords(t *testing.T) {
 	got := latestSubjectWords("What did the latest Devshort reveal?")
 	want := []string{"devshort"}

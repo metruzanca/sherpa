@@ -536,7 +536,8 @@ func isAdviceQuery(query, factType string) bool {
 		"bad idea", "rate my", "rate this",
 		"how should", "how do i mod", "how to mod",
 		"recommend", "improve", "fix my", "help me",
-		"which is better", "better than", "good on", "best for",
+		"which is better", "better than", "good on", "best for", "best",
+		"ranking", "rank the", "get lots", "how do i farm", "how to farm", "farming",
 		"is it good", "is this good",
 	}
 	for _, marker := range markers {
