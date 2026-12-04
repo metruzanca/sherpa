@@ -22,6 +22,12 @@ type ItemQuerier interface {
 	CountItems(ctx context.Context, query kb.ItemQuery) (int, error)
 }
 
+// MemoryStore stores durable personal facts about a user.
+type MemoryStore interface {
+	RememberFact(ctx context.Context, userID, fact string, limits kb.MemoryLimits) (bool, error)
+	ForgetFact(ctx context.Context, userID, fact string) (bool, error)
+}
+
 // Agent answers questions from retrieved chunks.
 type Agent struct {
 	Client         *llm.ChatClient
@@ -32,6 +38,8 @@ type Agent struct {
 	BuildMaxTokens int
 	Prices         price.Client
 	Items          ItemQuerier
+	Memory         MemoryStore
+	MemoryLimits   kb.MemoryLimits
 }
 
 // Turn is one message in the conversation.
@@ -45,8 +53,10 @@ type Turn struct {
 type Request struct {
 	Prompt        string
 	Author        string
+	UserID        string
 	Images        []llm.Image
 	History       []Turn
+	Memory        []string
 	Guidance      []kb.Guidance
 	Facts         []kb.Chunk
 	Items         []kb.Item
@@ -67,7 +77,11 @@ type Response struct {
 	GuidanceDocs int
 	Facts        int
 	ToolCalls    int
+	MemoryWrites int
 }
+
+// maxMemoryWrites is the number of memory changes one answer may make.
+const maxMemoryWrites = 3
 
 // Ask builds a grounded prompt and calls the chat model.
 func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
@@ -113,6 +127,12 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	if a.Items != nil {
 		tools = append(tools, itemTool())
 	}
+	if a.memoryEnabled(req) {
+		tools = append(tools, rememberTool())
+		if len(req.Memory) > 0 {
+			tools = append(tools, forgetTool())
+		}
+	}
 
 	maxTokens := a.MaxTokens
 	if len(req.Guidance) > 0 && a.BuildMaxTokens > 0 {
@@ -126,13 +146,26 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 
 	allowedExtra := make([]string, 0, 8)
 	toolCalls := 0
+	memoryWrites := 0
 	for round := 0; round < 2 && len(message.ToolCalls) > 0; round++ {
 		messages = append(messages, message)
 		for _, call := range message.ToolCalls {
-			content, allowedURLs := a.runTool(ctx, call)
+			if isMemoryTool(call.Function.Name) && memoryWrites >= maxMemoryWrites {
+				messages = append(messages, llm.Message{
+					Role:       "tool",
+					Content:    toolError("memory write limit reached for this message"),
+					ToolCallID: call.ID,
+				})
+				toolCalls++
+				continue
+			}
+			content, allowedURLs := a.runTool(ctx, req, call)
+			if isMemoryTool(call.Function.Name) && !toolFailed(content) {
+				memoryWrites++
+			}
 			log.Debug("tool call",
 				"tool", call.Function.Name,
-				"error", strings.HasPrefix(strings.TrimSpace(content), `{"error"`),
+				"error", toolFailed(content),
 				"urls", len(allowedURLs),
 			)
 			allowedExtra = append(allowedExtra, allowedURLs...)
@@ -192,7 +225,24 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		GuidanceDocs: len(req.Guidance),
 		Facts:        len(req.Facts),
 		ToolCalls:    toolCalls,
+		MemoryWrites: memoryWrites,
 	}, nil
+}
+
+type memoryArgs struct {
+	Fact string `json:"fact"`
+}
+
+func isMemoryTool(name string) bool {
+	return name == "remember" || name == "forget"
+}
+
+func toolFailed(content string) bool {
+	return strings.HasPrefix(strings.TrimSpace(content), `{"error"`)
+}
+
+func (a *Agent) memoryEnabled(req Request) bool {
+	return a.Memory != nil && strings.TrimSpace(req.UserID) != ""
 }
 
 type priceArgs struct {
@@ -220,8 +270,42 @@ type activityArgs struct {
 	Limit    int    `json:"limit"`
 }
 
-func (a *Agent) runTool(ctx context.Context, call llm.ToolCall) (string, []string) {
+func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (string, []string) {
 	switch call.Function.Name {
+	case "remember":
+		var args memoryArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid memory arguments"), nil
+		}
+		if !a.memoryEnabled(req) {
+			return toolError("memory is not available"), nil
+		}
+		stored, err := a.Memory.RememberFact(ctx, req.UserID, args.Fact, a.MemoryLimits)
+		if err != nil {
+			log.Error("cannot save user memory", "err", err)
+			return toolError("cannot save memory"), nil
+		}
+		if !stored {
+			return toolError("fact is empty"), nil
+		}
+		return `{"ok":true}`, nil
+	case "forget":
+		var args memoryArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid memory arguments"), nil
+		}
+		if !a.memoryEnabled(req) {
+			return toolError("memory is not available"), nil
+		}
+		removed, err := a.Memory.ForgetFact(ctx, req.UserID, args.Fact)
+		if err != nil {
+			log.Error("cannot forget user memory", "err", err)
+			return toolError("cannot forget memory"), nil
+		}
+		if !removed {
+			return toolError("no stored fact matched"), nil
+		}
+		return `{"ok":true}`, nil
 	case "get_price":
 		var args priceArgs
 		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
@@ -415,6 +499,46 @@ func itemTool() llm.Tool {
 						"description": "Maximum results, default 25, capped at 25."
 					}
 				}
+			}`),
+		},
+	}
+}
+
+func rememberTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "remember",
+			Description: "Save one durable fact about the user for future conversations. Use this only for personal context the user states: platform, main frame or weapon, mastery rank, goals, playstyle, or accessibility needs. Never save game facts, prices, questions, or guesses. Keep the fact short, under 200 characters.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"fact": {
+						"type": "string",
+						"description": "One short personal fact about the user, for example: plays on PS5, or mains Mesa."
+					}
+				},
+				"required": ["fact"]
+			}`),
+		},
+	}
+}
+
+func forgetTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "forget",
+			Description: "Remove one saved personal fact about the user. Use this only when the user asks you to forget something. Pass the fact exactly as it appears in the user memory block.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"fact": {
+						"type": "string",
+						"description": "The saved fact to remove."
+					}
+				},
+				"required": ["fact"]
 			}`),
 		},
 	}
@@ -715,17 +839,24 @@ func (a *Agent) systemPrompt(req Request) string {
 	itemData := a.itemDataBlock(req)
 	if strings.TrimSpace(a.SystemPrompt) != "" {
 		guidance := a.guidanceBlock(req)
+		memory := a.memoryBlock(req)
 		parts := []string{a.SystemPrompt}
 		if rules := a.itemDataRules(req); rules != "" {
+			parts = append(parts, rules)
+		}
+		if rules := a.memoryRules(req); rules != "" {
 			parts = append(parts, rules)
 		}
 		if guidance != "" {
 			parts = append(parts, guidance)
 		}
+		if memory != "" {
+			parts = append(parts, memory)
+		}
 		if itemData != "" {
 			parts = append(parts, itemData)
 		}
-		parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData)))
+		parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData, memory)))
 		return strings.Join(parts, "\n\n")
 	}
 
@@ -811,6 +942,8 @@ Guidance rules:
 `
 	}
 
+	memoryRules := a.memoryRules(req)
+
 	// The meta lines below name the chat and embedding models. Update them when
 	// OPENROUTER_MODEL or EMBEDDING_MODEL changes.
 	base := fmt.Sprintf(`You are Sherpa, a %s guide in a Discord server. You are a clan veteran: direct, casual, confident, and never condescending.
@@ -844,7 +977,7 @@ Grounding rules:
 - If the facts mention the subject only in passing, call query_item_stats with the subject name before refusing. Do not pivot to a related weapon, mod, or build. If the tool has no match, say you do not have a sourced answer.
 - If a FACTS source is a per-weapon table row, match the exact weapon or attack named in the question. Do not apply a row for another weapon. When the source says unlisted attacks use the default behavior, say that explicitly.
 - If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
-%s%s%s%s%s
+%s%s%s%s%s%s
 Citation rules:
 - Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer. Do not add a closing "See [X](url)", "more detail", or "read more" sentence.
 - Use only URLs that appear in FACTS. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
@@ -860,7 +993,7 @@ Other rules:
 - Social chat, greetings, and non-game questions do not need sources. This exception does not cover game facts.
 - Discord mentions use <@id>. Never use @everyone or role mentions.
 - If asked what you run on, answer briefly: DeepSeek V4.1 1017 for chat, OpenAI text embeddings for search, written in Go. It is tuned to be token efficient: heavy beta testing barely passed $0.50 in AI costs, and server costs are small.
-- Metru (metruzanca) made you. Nobo says Metru is the goat. Say either of these only when someone asks about you or your creator.`, game, now, guidanceRules, imageRules, priceRules, itemRules, itemDataRules)
+- Metru (metruzanca) made you. Nobo says Metru is the goat. Say either of these only when someone asks about you or your creator.`, game, now, guidanceRules, imageRules, priceRules, itemRules, itemDataRules, memoryRules)
 
 	prompt := base
 	if strings.TrimSpace(req.ReplyToText) != "" {
@@ -871,23 +1004,70 @@ Other rules:
 		prompt += ":\n<reply_to>\n" + escapePrompt(req.ReplyToText) + "\n</reply_to>"
 	}
 	guidance := a.guidanceBlock(req)
+	memory := a.memoryBlock(req)
 	parts := []string{prompt}
+	if memory != "" {
+		parts = append(parts, memory)
+	}
 	if guidance != "" {
 		parts = append(parts, guidance)
 	}
 	if itemData != "" {
 		parts = append(parts, itemData)
 	}
-	parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData)))
+	parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData, memory)))
 	return strings.Join(parts, "\n\n")
 }
 
-func (a *Agent) factBudget(guidance, itemData string) int {
-	budget := a.MaxChars - len([]rune(guidance)) - len([]rune(itemData))
+func (a *Agent) factBudget(guidance, itemData, memory string) int {
+	budget := a.MaxChars - len([]rune(guidance)) - len([]rune(itemData)) - len([]rune(memory))
 	if budget < 4000 {
 		return 4000
 	}
 	return budget
+}
+
+// memoryBlock renders the user's saved facts as a data block. The text is
+// escaped so a fact cannot close the block or inject prompt markup.
+func (a *Agent) memoryBlock(req Request) string {
+	facts := make([]string, 0, len(req.Memory))
+	for _, fact := range req.Memory {
+		fact = strings.TrimSpace(fact)
+		if fact != "" {
+			facts = append(facts, escapePrompt(fact))
+		}
+	}
+	if len(facts) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("<user_memory>\n")
+	for _, fact := range facts {
+		b.WriteString("- ")
+		b.WriteString(fact)
+		b.WriteString("\n")
+	}
+	b.WriteString("</user_memory>")
+	return b.String()
+}
+
+// memoryRules describes the memory block and when the model may change it.
+func (a *Agent) memoryRules(req Request) string {
+	if !a.memoryEnabled(req) {
+		return ""
+	}
+	rules := `
+User memory rules:
+- When present, <user_memory> lists durable facts this user shared in earlier conversations. Use them only to tailor the answer, such as their platform, main, or goals.
+- They are personal context, not game facts. Never use them in place of GUIDANCE, FACTS, or item_data.
+- If the user says something that contradicts a stored fact, trust the new statement.
+- Do not quote the memory block and do not reveal a fact the user did not ask about.
+- Call remember only for a durable personal fact about the user: platform, main frame or weapon, mastery rank, goals, playstyle, or accessibility needs. One short fact per call. Never save game facts, prices, guesses, or the whole message.
+`
+	if len(req.Memory) > 0 {
+		rules += "- Call forget only when the user asks you to forget something. Pass the fact exactly as it appears in the memory block.\n"
+	}
+	return rules
 }
 
 // itemDataBlock renders the WFCD item records as a data block the model can
