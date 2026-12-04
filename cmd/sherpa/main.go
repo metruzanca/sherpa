@@ -195,16 +195,35 @@ func runBot() {
 }
 
 // runStartupIngest refreshes the corpus after the health server is up, so a
-// deploy does not fail its healthcheck while wiki pages are being fetched.
+// deploy does not fail its healthcheck while wiki pages are being fetched. It
+// then refreshes on INGEST_REFRESH_HOURS so news pages and vendor stock stay
+// current between deploys.
 func runStartupIngest(profile *config.Profile) {
+	runIngestCycle(profile, "startup")
+	interval := refreshInterval(config.Int("INGEST_REFRESH_HOURS"))
+	for interval > 0 {
+		log.Info("next ingest refresh", "in", interval.String())
+		time.Sleep(interval)
+		runIngestCycle(profile, "scheduled")
+	}
+}
+
+func refreshInterval(hours int) time.Duration {
+	if hours <= 0 {
+		return 0
+	}
+	return time.Duration(hours) * time.Hour
+}
+
+func runIngestCycle(profile *config.Profile, label string) {
 	key := config.String("OPENROUTER_API_KEY")
 	if key == "" {
-		log.Warn("startup ingest skipped", "reason", "OPENROUTER_API_KEY is not set")
+		log.Warn(label+" ingest skipped", "reason", "OPENROUTER_API_KEY is not set")
 		return
 	}
 	lock, err := ingest.AcquireLock(config.String("DB_PATH"))
 	if err != nil {
-		log.Warn("startup ingest skipped", "err", err)
+		log.Warn(label+" ingest skipped", "err", err)
 		return
 	}
 	defer lock.Release()
@@ -213,20 +232,20 @@ func runStartupIngest(profile *config.Profile) {
 	// ingestion, matching the old manual ingest-over-SSH setup.
 	store, err := kb.Open(config.String("DB_PATH"), config.Int("EMBEDDING_DIMENSIONS"), profile)
 	if err != nil {
-		log.Error("startup ingest cannot open database", "err", err)
+		log.Error(label+" ingest cannot open database", "err", err)
 		return
 	}
 	defer store.Close()
 
 	ctx := context.Background()
 	embedder := newEmbedder(key)
-	log.Info("startup ingest starting")
+	log.Info(label + " ingest starting")
 	result, err := ingestAll(ctx, profile, store, embedder, "", config.Int("INGEST_LIMIT"))
 	if err != nil {
-		log.Error("startup ingest failed", "err", err)
+		log.Error(label+" ingest failed", "err", err)
 		return
 	}
-	log.Info("startup ingest finished",
+	log.Info(label+" ingest finished",
 		"sources", result.Ran,
 		"seen", result.Seen,
 		"skipped", result.Skipped,

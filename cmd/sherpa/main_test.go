@@ -3,6 +3,7 @@ package main
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestSplitRoleIDs(t *testing.T) {
@@ -10,6 +11,23 @@ func TestSplitRoleIDs(t *testing.T) {
 	want := []string{"123", "456", "789"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("splitRoleIDs = %v, want %v", got, want)
+	}
+}
+
+func TestRefreshInterval(t *testing.T) {
+	cases := []struct {
+		hours int
+		want  time.Duration
+	}{
+		{-1, 0},
+		{0, 0},
+		{6, 6 * time.Hour},
+		{24, 24 * time.Hour},
+	}
+	for _, tc := range cases {
+		if got := refreshInterval(tc.hours); got != tc.want {
+			t.Fatalf("refreshInterval(%d) = %s, want %s", tc.hours, got, tc.want)
+		}
 	}
 }
 
