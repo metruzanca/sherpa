@@ -8,6 +8,10 @@ import (
 	"time"
 )
 
+// memoryTimeLayout keeps timestamps fixed width so SQL text ordering matches
+// time ordering.
+const memoryTimeLayout = "2006-01-02T15:04:05.000000000Z07:00"
+
 const (
 	defaultMaxFacts      = 8
 	defaultMaxFactChars  = 200
@@ -90,7 +94,7 @@ func (s *Store) RememberFact(ctx context.Context, userID, fact string, limits Me
 	}
 	defer tx.Rollback()
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := time.Now().UTC().Format(memoryTimeLayout)
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO user_memory(user_id, fact, fact_key, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?)
