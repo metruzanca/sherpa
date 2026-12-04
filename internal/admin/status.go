@@ -3,45 +3,14 @@ package admin
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/charmbracelet/log"
 	"github.com/metruzanca/sherpa/internal/backup"
-	"github.com/metruzanca/sherpa/internal/kb"
 )
 
-type statusData struct {
-	baseData
-	Version       string
-	Commit        string
-	BuildTime     string
-	Uptime        string
-	DiscordOK     bool
-	Stats         Stats
-	DatabaseOK    bool
-	DatabaseError string
-	Documents     int
-	Chunks        int
-	Items         kb.ItemSyncInfo
-	Runs          []kb.IngestionRun
-	Sources       []kb.SourceFreshness
-	Backups       []backup.Info
-	LastBackup    backup.Info
-	HasBackup     bool
-	Warnings      []string
-	Notices       []string
-	Environment   Environment
-	BackupDir     string
-	BackupKeep    int
-}
-
-func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, sess session) {
-	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-	defer cancel()
-
-	data := statusData{
-		baseData:    baseData{CSRF: sess.CSRF, Flash: flashFor(r)},
+func (s *Server) loadStatus(ctx context.Context) (StatusData, error) {
+	data := StatusData{
 		Environment: s.environment,
 		BackupDir:   s.backupDir,
 		BackupKeep:  s.backupKeep,
@@ -74,17 +43,38 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, sess sessi
 		if items, err := s.store.ItemSnapshot(ctx); err != nil {
 			log.Error("admin item snapshot failed", "err", err)
 		} else {
-			data.Items = items
+			data.Items = ItemView{
+				Version:     items.Version,
+				DataVersion: items.DataVersion,
+				Fetched:     humanWhen(items.FetchedAt),
+				Items:       items.Items,
+			}
 		}
 		if runs, err := s.store.RecentRuns(ctx, 10); err != nil {
 			log.Error("admin recent runs failed", "err", err)
 		} else {
-			data.Runs = runs
+			for _, run := range runs {
+				data.Runs = append(data.Runs, RunView{
+					SourceID: run.SourceID,
+					Started:  humanWhen(run.StartedAt),
+					Status:   run.Status,
+					Seen:     run.Seen,
+					Changed:  run.Changed,
+					Chunks:   run.Chunks,
+					Errors:   run.Errors,
+				})
+			}
 		}
 		if sources, err := s.store.SourceFreshness(ctx); err != nil {
 			log.Error("admin source freshness failed", "err", err)
 		} else {
-			data.Sources = sources
+			for _, source := range sources {
+				data.Sources = append(data.Sources, SourceView{
+					SourceID:  source.SourceID,
+					Documents: source.Documents,
+					Fetched:   humanWhen(source.FetchedAt),
+				})
+			}
 		}
 	}
 
@@ -92,10 +82,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, sess sessi
 		log.Error("admin list backups failed", "err", err)
 		data.Warnings = append(data.Warnings, "Could not read the backup directory.")
 	} else {
-		data.Backups = backups
+		for _, info := range backups {
+			data.Backups = append(data.Backups, BackupView{
+				Name:    info.Name,
+				Size:    humanBytes(info.Size),
+				Written: humanWhen(info.ModTime),
+			})
+		}
 		if len(backups) > 0 {
-			data.LastBackup = backups[0]
 			data.HasBackup = true
+			data.LastBackup = humanWhen(backups[0].ModTime)
+			data.lastBackupAt = backups[0].ModTime
 		}
 	}
 
@@ -106,11 +103,10 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, sess sessi
 	if !s.environment.VectorSearch {
 		data.Notices = append(data.Notices, "Vector search is off: retrieval uses keyword search only.")
 	}
-
-	s.render(w, "status.html", data, http.StatusOK)
+	return data, nil
 }
 
-func (s *Server) statusWarnings(ctx context.Context, data statusData) []string {
+func (s *Server) statusWarnings(ctx context.Context, data StatusData) []string {
 	var warnings []string
 	if !data.DatabaseOK {
 		warnings = append(warnings, "Database is not reachable.")
@@ -131,8 +127,8 @@ func (s *Server) statusWarnings(ctx context.Context, data statusData) []string {
 		warnings = append(warnings, "Backups are disabled: BACKUP_DIR is empty.")
 	} else if !data.HasBackup {
 		warnings = append(warnings, "No database backup exists yet.")
-	} else if time.Since(data.LastBackup.ModTime) > 48*time.Hour {
-		warnings = append(warnings, fmt.Sprintf("The newest backup is %s old.", humanWhen(data.LastBackup.ModTime)))
+	} else if time.Since(data.lastBackupAt) > 48*time.Hour {
+		warnings = append(warnings, fmt.Sprintf("The newest backup is %s old.", humanWhen(data.lastBackupAt)))
 	}
 	if len(s.password) < 12 {
 		warnings = append(warnings, "The admin password is shorter than 12 characters.")
@@ -149,26 +145,4 @@ func (s *Server) statusWarnings(ctx context.Context, data statusData) []string {
 		}
 	}
 	return warnings
-}
-
-func (s *Server) handleBackupNow(w http.ResponseWriter, r *http.Request, _ session) {
-	if s.backupDir == "" {
-		http.Redirect(w, r, "/admin/status?msg=backupfail", http.StatusSeeOther)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-	defer cancel()
-	info, err := backup.Create(ctx, s.store, s.backupDir)
-	if err != nil {
-		log.Error("admin backup failed", "err", err)
-		http.Redirect(w, r, "/admin/status?msg=backupfail", http.StatusSeeOther)
-		return
-	}
-	if s.backupKeep > 0 {
-		if err := backup.Prune(s.backupDir, s.backupKeep); err != nil {
-			log.Warn("admin backup prune failed", "err", err)
-		}
-	}
-	log.Info("admin backup written", "path", info.Path, "size", info.Size)
-	http.Redirect(w, r, "/admin/status?msg=backedup", http.StatusSeeOther)
 }

@@ -1,0 +1,76 @@
+package admin
+
+import (
+	"context"
+
+	"github.com/metruzanca/gothic"
+)
+
+type procedures struct {
+	server *Server
+}
+
+func (p procedures) session(ctx context.Context) error {
+	if _, ok := p.server.requestSession(ctx); !ok {
+		return gothic.Unauthorized("Session expired. Log in again.")
+	}
+	return nil
+}
+
+func (p procedures) SaveGuild(ctx context.Context, input GuildInput) (GuildSaveResult, error) {
+	if err := p.session(ctx); err != nil {
+		return GuildSaveResult{}, err
+	}
+	return p.server.saveGuild(ctx, input)
+}
+
+func (p procedures) DeleteGuild(ctx context.Context, id string) error {
+	if err := p.session(ctx); err != nil {
+		return err
+	}
+	return p.server.deleteGuild(ctx, id)
+}
+
+func (p procedures) TestGuildKey(ctx context.Context, id string) (KeyTestResult, error) {
+	if err := p.session(ctx); err != nil {
+		return KeyTestResult{}, err
+	}
+	return p.server.testGuildKey(ctx, id)
+}
+
+func (p procedures) BackupNow(ctx context.Context) (StatusModel, error) {
+	if err := p.session(ctx); err != nil {
+		return StatusModel{}, err
+	}
+	data, err := p.server.backupNow(ctx)
+	if err != nil {
+		return StatusModel{}, err
+	}
+	model := statusModel(data)
+	model.Message = "Backup written."
+	return model, nil
+}
+
+func (p procedures) ForgetUser(ctx context.Context, id, query string) (UsageModel, error) {
+	if err := p.session(ctx); err != nil {
+		return UsageModel{}, err
+	}
+	data, err := p.server.forgetUser(ctx, id, query)
+	if err != nil {
+		return UsageModel{}, err
+	}
+	model := usageModel(data)
+	model.Message = "User record deleted."
+	return model, nil
+}
+
+func (p procedures) LoadUsage(ctx context.Context, query string) (UsageModel, error) {
+	if err := p.session(ctx); err != nil {
+		return UsageModel{}, err
+	}
+	data, err := p.server.loadUsage(ctx, query)
+	if err != nil {
+		return UsageModel{}, err
+	}
+	return usageModel(data), nil
+}

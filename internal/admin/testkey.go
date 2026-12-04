@@ -6,39 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
-
-	"github.com/charmbracelet/log"
 )
-
-func (s *Server) handleTestKey(w http.ResponseWriter, r *http.Request, _ session) {
-	id := strings.TrimSpace(r.PathValue("id"))
-	guild, ok, err := s.store.Guild(r.Context(), id)
-	if err != nil {
-		log.Error("admin key test read guild failed", "err", err, "guild", id)
-		http.Error(w, "cannot read guild", http.StatusInternalServerError)
-		return
-	}
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-	status, err := probeOpenRouterKey(ctx, s.openRouterURL, guild.APIKey)
-	switch {
-	case err != nil:
-		log.Warn("admin key test unreachable", "guild", id, "err", err)
-		http.Redirect(w, r, "/admin/guilds/"+id+"?msg=keyunreachable", http.StatusSeeOther)
-	case status == http.StatusOK:
-		log.Info("admin key test passed", "guild", id)
-		http.Redirect(w, r, "/admin/guilds/"+id+"?msg=keyok", http.StatusSeeOther)
-	default:
-		log.Warn("admin key test rejected", "guild", id, "status", status)
-		http.Redirect(w, r, "/admin/guilds/"+id+"?msg=keybad", http.StatusSeeOther)
-	}
-}
 
 func probeOpenRouterKey(ctx context.Context, baseURL, apiKey string) (int, error) {
 	apiKey = strings.TrimSpace(apiKey)

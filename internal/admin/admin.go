@@ -1,11 +1,17 @@
 // Package admin serves the guild admin UI.
 package admin
 
+// The generator runs with an explicit version. Its LSP dependency pulls a
+// newer charmbracelet/x/ansi than the bot uses, so it must not enter this
+// module graph. Keep the version in sync with go.mod.
+//go:generate go run github.com/metruzanca/gothic/cmd/gothic@v0.5.1-0.20261203003141-b60b393b08bc generate .
+
 import (
-	"embed"
-	"errors"
+	"context"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
 	"fmt"
-	"html/template"
 	"net"
 	"net/http"
 	"strings"
@@ -13,14 +19,13 @@ import (
 	"time"
 
 	"github.com/charmbracelet/log"
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/route"
 	"github.com/metruzanca/sherpa/internal/kb"
 )
 
-//go:embed templates/*.html
-var templateFS embed.FS
-
-//go:embed static/*
-var staticFS embed.FS
+//go:embed static/admin.css
+var adminCSS []byte
 
 const (
 	defaultSessionTTL = 12 * time.Hour
@@ -81,9 +86,20 @@ type Server struct {
 	openRouterURL string
 	runtime       *Runtime
 	environment   Environment
-	tmpl          *template.Template
-	mux           *http.ServeMux
+	doc           gothic.Document
+	handler       http.Handler
 	limiter       *loginLimiter
+}
+
+type serverContextKey struct{}
+
+func withServer(ctx context.Context, s *Server) context.Context {
+	return context.WithValue(ctx, serverContextKey{}, s)
+}
+
+func serverFromContext(ctx context.Context) *Server {
+	s, _ := ctx.Value(serverContextKey{}).(*Server)
+	return s
 }
 
 // New creates an admin server.
@@ -105,17 +121,40 @@ func New(cfg Config) *Server {
 		openRouterURL: strings.TrimRight(baseURL, "/"),
 		runtime:       cfg.Runtime,
 		environment:   cfg.Environment,
-		mux:           http.NewServeMux(),
 		limiter:       newLoginLimiter(),
 	}
-	server.tmpl = template.Must(template.New("admin").Funcs(template.FuncMap{
-		"join": strings.Join,
-		"when": humanWhen,
-		"size": humanBytes,
-		"kind": errorKindLabel,
-	}).ParseFS(templateFS, "templates/*.html"))
-	server.routes()
+	server.doc = gothic.Document{
+		Title:       "Sherpa Admin",
+		Description: "Sherpa guild administration.",
+		SiteName:    "Sherpa Admin",
+		Styles:      []string{adminCSSHref()},
+	}
+	if !server.Enabled() {
+		server.handler = http.NotFoundHandler()
+		return server
+	}
+	server.setup()
 	return server
+}
+
+func (s *Server) setup() {
+	root := gothic.NewServer(
+		gothic.WithoutDefaultMiddleware(),
+		gothic.WithCSRF(gothic.WithCSRFSecret(s.csrfKey())),
+		gothic.WithMaxBodyBytes(maxFormBytes),
+	)
+	admin := root.Scope("/admin")
+	admin.Use(s.contextMiddleware)
+	admin.Use(s.authMiddleware)
+	RegisterProcedures(admin, procedures{server: s})
+	RegisterComponentLoaders(admin)
+	admin.Asset("/static/admin.css", adminCSS)
+	admin.Get("/login", s.handleLoginForm)
+	admin.Post("/login", s.handleLogin)
+	admin.Post("/logout", s.handleLogout)
+	admin.Get("/usage.csv", s.handleUsageCSV)
+	admin.MountApp("/", gothic.NewAppFunc(s.newModel), gothic.WithDocument(s.doc))
+	s.handler = root
 }
 
 // Enabled reports whether credentials and a store are configured.
@@ -128,45 +167,53 @@ func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy",
-			"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+			"default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		if isHTTPS(r) {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		}
-		s.mux.ServeHTTP(w, r)
+		if r.Method == http.MethodPost && !strings.HasPrefix(r.URL.Path, "/admin/_gothic/") {
+			r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
+		}
+		s.handler.ServeHTTP(w, r)
 	})
 }
 
-func (s *Server) routes() {
-	if !s.Enabled() {
-		s.mux.HandleFunc("/", http.NotFound)
-		return
-	}
-	s.mux.HandleFunc("GET /admin/login", s.handleLoginForm)
-	s.mux.HandleFunc("POST /admin/login", s.handleLogin)
-	s.mux.HandleFunc("GET /admin/static/admin.css", s.handleCSS)
-	s.mux.HandleFunc("POST /admin/logout", s.requireAuth(s.handleLogout))
-	s.mux.HandleFunc("GET /admin/", s.requireAuth(s.handleList))
-	s.mux.HandleFunc("GET /admin/status", s.requireAuth(s.handleStatus))
-	s.mux.HandleFunc("POST /admin/backup", s.requireAuth(s.handleBackupNow))
-	s.mux.HandleFunc("GET /admin/usage", s.requireAuth(s.handleUsage))
-	s.mux.HandleFunc("GET /admin/usage.csv", s.requireAuth(s.handleUsageCSV))
-	s.mux.HandleFunc("POST /admin/users/{id}/delete", s.requireAuth(s.handleForgetUser))
-	s.mux.HandleFunc("GET /admin/guilds/new", s.requireAuth(s.handleNewForm))
-	s.mux.HandleFunc("POST /admin/guilds", s.requireAuth(s.handleCreate))
-	s.mux.HandleFunc("GET /admin/guilds/{id}", s.requireAuth(s.handleEditForm))
-	s.mux.HandleFunc("POST /admin/guilds/{id}", s.requireAuth(s.handleUpdate))
-	s.mux.HandleFunc("POST /admin/guilds/{id}/test-key", s.requireAuth(s.handleTestKey))
-	s.mux.HandleFunc("GET /admin/guilds/{id}/delete", s.requireAuth(s.handleDeleteConfirm))
-	s.mux.HandleFunc("POST /admin/guilds/{id}/delete", s.requireAuth(s.handleDelete))
+func adminCSSHref() string {
+	sum := sha256.Sum256(adminCSS)
+	return "/admin/static/admin.css?v=" + hex.EncodeToString(sum[:6])
 }
 
-func (s *Server) requireAuth(next func(http.ResponseWriter, *http.Request, session)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		sess, ok := s.sessionFromRequest(r)
-		if !ok {
+func (s *Server) csrfKey() []byte {
+	sum := sha256.Sum256([]byte("sherpa-admin-csrf-v1|" + s.password))
+	return sum[:]
+}
+
+func (s *Server) contextMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := withServer(r.Context(), s)
+		ctx = gothic.WithBasePath(ctx, "/admin")
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func adminExempt(path string) bool {
+	switch path {
+	case "/admin/login", "/admin/logout":
+		return true
+	}
+	return strings.HasPrefix(path, "/admin/_gothic/") || strings.HasPrefix(path, "/admin/static/")
+}
+
+func (s *Server) authMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if adminExempt(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if _, ok := s.sessionFromRequest(r); !ok {
 			if r.Method == http.MethodGet {
 				http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 				return
@@ -174,29 +221,58 @@ func (s *Server) requireAuth(next func(http.ResponseWriter, *http.Request, sessi
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		if r.Method == http.MethodPost {
-			r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
-			if err := r.ParseForm(); err != nil {
-				http.Error(w, "bad form", http.StatusBadRequest)
-				return
-			}
-			if !constantTimeEqual(r.PostFormValue("csrf"), sess.CSRF) {
-				http.Error(w, "invalid csrf token", http.StatusForbidden)
-				return
-			}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) newModel(r *http.Request) Model {
+	m := Model{
+		Path:  r.URL.Path,
+		Page:  "notfound",
+		Query: strings.TrimSpace(r.URL.Query().Get("q")),
+		CSRF:  gothic.CSRFToken(r),
+	}
+	switch {
+	case r.URL.Path == "/admin" || r.URL.Path == "/admin/":
+		m.Page = "guilds"
+	case r.URL.Path == "/admin/status":
+		m.Page = "status"
+	case r.URL.Path == "/admin/usage":
+		m.Page = "usage"
+	case r.URL.Path == "/admin/login":
+		m.Page = "login"
+	case r.URL.Path == "/admin/guilds/new":
+		m.Page = "guild-new"
+	}
+	if r.URL.Path != "/admin/guilds/new" {
+		if params := route.Params("/admin/guilds/:id/delete", r.URL.Path); params != nil {
+			m.Page = "guild-delete"
+			m.GuildID = params["id"]
 		}
-		next(w, r, sess)
+		if params := route.Params("/admin/guilds/:id", r.URL.Path); params != nil {
+			m.Page = "guild-edit"
+			m.GuildID = params["id"]
+		}
+	}
+	return m
+}
+
+func loginModel(r *http.Request, username, message string) Model {
+	return Model{
+		Path:       r.URL.Path,
+		Page:       "login",
+		CSRF:       gothic.CSRFToken(r),
+		Username:   username,
+		LoginError: message,
 	}
 }
 
-func (s *Server) handleCSS(w http.ResponseWriter, r *http.Request) {
-	data, err := staticFS.ReadFile("static/admin.css")
-	if err != nil {
-		http.NotFound(w, r)
-		return
+func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, status int, model Model) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	if err := gothic.WriteDocument(w, r, s.doc, App(model)); err != nil {
+		log.Error("admin render failed", "err", err)
 	}
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	_, _ = w.Write(data)
 }
 
 func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
@@ -204,20 +280,17 @@ func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 		return
 	}
-	s.render(w, "login.html", loginData{}, http.StatusOK)
+	s.renderPage(w, r, http.StatusOK, loginModel(r, "", ""))
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 	if err := r.ParseForm(); err != nil {
-		s.render(w, "login.html", loginData{Username: s.username, Error: "Invalid request."}, http.StatusBadRequest)
+		s.renderPage(w, r, http.StatusBadRequest, loginModel(r, "", "Invalid request."))
 		return
 	}
 	ip := clientIP(r)
 	if !s.limiter.allow(ip) {
-		s.render(w, "login.html", loginData{
-			Error: "Too many failed attempts. Try again later.",
-		}, http.StatusTooManyRequests)
+		s.renderPage(w, r, http.StatusTooManyRequests, loginModel(r, "", "Too many failed attempts. Try again later."))
 		return
 	}
 
@@ -228,10 +301,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !userOK || !passwordOK {
 		s.limiter.fail(ip)
 		log.Warn("admin login failed", "ip", ip)
-		s.render(w, "login.html", loginData{
-			Username: username,
-			Error:    "Invalid username or password.",
-		}, http.StatusUnauthorized)
+		s.renderPage(w, r, http.StatusUnauthorized, loginModel(r, username, "Invalid username or password."))
 		return
 	}
 
@@ -245,331 +315,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 }
 
-func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, _ session) {
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	s.clearSession(w, r)
 	http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 }
 
-func (s *Server) handleList(w http.ResponseWriter, r *http.Request, sess session) {
-	guilds, err := s.store.ListGuilds(r.Context())
-	if err != nil {
-		log.Error("admin list guilds failed", "err", err)
-		http.Error(w, "cannot list guilds", http.StatusInternalServerError)
-		return
+func (s *Server) requestSession(ctx context.Context) (session, bool) {
+	r := gothic.Request(ctx)
+	if r == nil {
+		return session{}, false
 	}
-	usage, err := s.store.GuildUsageByGuild(r.Context())
-	if err != nil {
-		log.Error("admin guild usage failed", "err", err)
-	}
-	views := make([]guildView, 0, len(guilds))
-	for _, guild := range guilds {
-		views = append(views, guildViewFrom(guild).withUsage(usage[guild.ID]))
-	}
-	s.render(w, "list.html", listData{
-		baseData:  baseData{CSRF: sess.CSRF, Flash: flashFor(r)},
-		Guilds:    views,
-		InviteURL: s.inviteURL(),
-	}, http.StatusOK)
-}
-
-// inviteURL asks the running bot for its invite link. It is empty until the
-// gateway has reported the bot user ID.
-func (s *Server) inviteURL() string {
-	if s.runtime == nil || s.runtime.InviteURL == nil {
-		return ""
-	}
-	return s.runtime.InviteURL()
-}
-
-func (s *Server) handleNewForm(w http.ResponseWriter, r *http.Request, sess session) {
-	s.render(w, "form.html", formData{
-		baseData: baseData{CSRF: sess.CSRF},
-		IsNew:    true,
-		Title:    "Add guild",
-		Action:   "/admin/guilds",
-	}, http.StatusOK)
-}
-
-func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request, sess session) {
-	values := readGuildForm(r)
-	roles, err := parseRolesText(values.rolesText)
-	if err == nil {
-		err = s.store.UpsertGuild(r.Context(), kb.Guild{
-			ID:           values.id,
-			Name:         values.name,
-			APIKey:       values.key,
-			AllowedRoles: roles,
-		})
-	}
-	if err != nil {
-		s.renderFormError(w, sess, true, values, err, http.StatusBadRequest)
-		return
-	}
-	log.Info("admin guild added", "guild", strings.TrimSpace(values.id))
-	http.Redirect(w, r, "/admin/?msg=saved", http.StatusSeeOther)
-}
-
-func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request, sess session) {
-	guild, ok, err := s.store.Guild(r.Context(), r.PathValue("id"))
-	if err != nil {
-		log.Error("admin read guild failed", "err", err, "guild", r.PathValue("id"))
-		http.Error(w, "cannot read guild", http.StatusInternalServerError)
-		return
-	}
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-	usage, err := s.store.GuildUsageFor(r.Context(), guild.ID)
-	if err != nil {
-		log.Error("admin guild usage failed", "err", err, "guild", guild.ID)
-	}
-	s.renderEditForm(w, sess, guild, usage, "", flashFor(r), http.StatusOK)
-}
-
-func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request, sess session) {
-	id := r.PathValue("id")
-	values := readGuildForm(r)
-	values.id = id
-	roles, err := parseRolesText(values.rolesText)
-	if err != nil {
-		s.renderUpdateError(w, r, sess, id, values, err)
-		return
-	}
-	err = s.store.UpdateGuild(r.Context(), id, values.name, roles)
-	if err == nil && strings.TrimSpace(values.key) != "" {
-		err = s.store.RotateGuildKey(r.Context(), id, values.key)
-	}
-	if err != nil {
-		s.renderUpdateError(w, r, sess, id, values, err)
-		return
-	}
-	message := "saved"
-	if strings.TrimSpace(values.key) != "" {
-		message = "rotated"
-	}
-	log.Info("admin guild updated", "guild", id, "key_rotated", message == "rotated")
-	http.Redirect(w, r, "/admin/?msg="+message, http.StatusSeeOther)
-}
-
-func (s *Server) handleDeleteConfirm(w http.ResponseWriter, r *http.Request, sess session) {
-	guild, ok, err := s.store.Guild(r.Context(), r.PathValue("id"))
-	if err != nil {
-		log.Error("admin read guild failed", "err", err, "guild", r.PathValue("id"))
-		http.Error(w, "cannot read guild", http.StatusInternalServerError)
-		return
-	}
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-	s.render(w, "delete.html", deleteData{
-		baseData: baseData{CSRF: sess.CSRF},
-		Guild:    guildViewFrom(guild),
-	}, http.StatusOK)
-}
-
-func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request, sess session) {
-	id := r.PathValue("id")
-	removed, err := s.store.RemoveGuild(r.Context(), id)
-	if err != nil {
-		log.Error("admin remove guild failed", "err", err, "guild", id)
-		http.Error(w, "cannot remove guild", http.StatusInternalServerError)
-		return
-	}
-	if removed {
-		log.Info("admin guild removed", "guild", id)
-	}
-	http.Redirect(w, r, "/admin/?msg=deleted", http.StatusSeeOther)
-}
-
-func (s *Server) renderUpdateError(w http.ResponseWriter, r *http.Request, sess session, id string, values guildFormValues, cause error) {
-	status := http.StatusBadRequest
-	if errors.Is(cause, kb.ErrGuildNotFound) {
-		http.NotFound(w, r)
-		return
-	}
-	guild, ok, err := s.store.Guild(r.Context(), id)
-	if err != nil || !ok {
-		http.NotFound(w, r)
-		return
-	}
-	guild.Name = values.name
-	guild.AllowedRoles = splitRoleTokens(values.rolesText)
-	usage, usageErr := s.store.GuildUsageFor(r.Context(), id)
-	if usageErr != nil {
-		log.Error("admin guild usage failed", "err", usageErr, "guild", id)
-	}
-	s.renderEditForm(w, sess, guild, usage, cause.Error(), "", status)
-}
-
-func (s *Server) renderEditForm(w http.ResponseWriter, sess session, guild kb.Guild, usage kb.GuildUsage, message, flash string, status int) {
-	s.render(w, "form.html", formData{
-		baseData:  baseData{CSRF: sess.CSRF, Error: message, Flash: flash},
-		Guild:     guildViewFrom(guild).withUsage(usage),
-		IsNew:     false,
-		Title:     "Edit guild",
-		Action:    "/admin/guilds/" + guild.ID,
-		RolesText: strings.Join(guild.AllowedRoles, "\n"),
-	}, status)
-}
-
-func (s *Server) renderFormError(w http.ResponseWriter, sess session, isNew bool, values guildFormValues, cause error, status int) {
-	guild := kb.Guild{
-		ID:           strings.TrimSpace(values.id),
-		Name:         strings.TrimSpace(values.name),
-		AllowedRoles: splitRoleTokens(values.rolesText),
-	}
-	title := "Edit guild"
-	action := "/admin/guilds/" + guild.ID
-	if isNew {
-		title = "Add guild"
-		action = "/admin/guilds"
-	}
-	s.render(w, "form.html", formData{
-		baseData:  baseData{CSRF: sess.CSRF, Error: cause.Error()},
-		Guild:     guildViewFrom(guild),
-		IsNew:     isNew,
-		Title:     title,
-		Action:    action,
-		RolesText: values.rolesText,
-	}, status)
-}
-
-func (s *Server) render(w http.ResponseWriter, name string, data any, status int) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	if err := s.tmpl.ExecuteTemplate(w, name, data); err != nil {
-		log.Error("admin template failed", "err", err, "template", name)
-	}
-}
-
-type baseData struct {
-	CSRF  string
-	Flash string
-	Error string
-}
-
-type loginData struct {
-	Username string
-	Error    string
-}
-
-type listData struct {
-	baseData
-	Guilds    []guildView
-	InviteURL string
-}
-
-type formData struct {
-	baseData
-	Guild     guildView
-	IsNew     bool
-	Title     string
-	Action    string
-	RolesText string
-}
-
-type deleteData struct {
-	baseData
-	Guild guildView
-}
-
-type guildView struct {
-	ID            string
-	Name          string
-	MaskedKey     string
-	Roles         []string
-	Updated       string
-	NoRoles       bool
-	Users         int
-	Uses          int64
-	LastSeen      string
-	LastErrorAt   string
-	LastErrorKind string
-	HasError      bool
-}
-
-func guildViewFrom(guild kb.Guild) guildView {
-	updated := ""
-	if !guild.UpdatedAt.IsZero() {
-		updated = guild.UpdatedAt.UTC().Format("2006-01-02 15:04")
-	}
-	view := guildView{
-		ID:        guild.ID,
-		Name:      guild.Name,
-		MaskedKey: kb.MaskKey(guild.APIKey),
-		Roles:     guild.AllowedRoles,
-		Updated:   updated,
-		NoRoles:   len(guild.AllowedRoles) == 0,
-	}
-	if !guild.LastErrorAt.IsZero() {
-		view.HasError = true
-		view.LastErrorAt = guild.LastErrorAt.UTC().Format("2006-01-02 15:04")
-		view.LastErrorKind = guild.LastErrorKind
-	}
-	return view
-}
-
-func (v guildView) withUsage(usage kb.GuildUsage) guildView {
-	v.Users = usage.Users
-	v.Uses = usage.Uses
-	if !usage.LastSeen.IsZero() {
-		v.LastSeen = usage.LastSeen.UTC().Format("2006-01-02 15:04")
-	}
-	return v
-}
-
-type guildFormValues struct {
-	id        string
-	name      string
-	key       string
-	rolesText string
-}
-
-func readGuildForm(r *http.Request) guildFormValues {
-	return guildFormValues{
-		id:        r.PostFormValue("guild_id"),
-		name:      r.PostFormValue("name"),
-		key:       r.PostFormValue("key"),
-		rolesText: r.PostFormValue("roles"),
-	}
-}
-
-func parseRolesText(value string) ([]string, error) {
-	return kb.NormalizeRoleIDs(splitRoleTokens(value))
-}
-
-func splitRoleTokens(value string) []string {
-	fields := strings.FieldsFunc(value, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\n' || r == '\r' || r == '\t'
-	})
-	return fields
-}
-
-func flashFor(r *http.Request) string {
-	switch r.URL.Query().Get("msg") {
-	case "saved":
-		return "Guild settings saved."
-	case "rotated":
-		return "Guild settings saved and the key was rotated."
-	case "deleted":
-		return "Guild authorization removed."
-	case "forgotten":
-		return "User record deleted."
-	case "backedup":
-		return "Backup written."
-	case "backupfail":
-		return "Backup failed. Check the logs."
-	case "keyok":
-		return "OpenRouter accepted the stored key."
-	case "keybad":
-		return "OpenRouter rejected the stored key. Rotate it."
-	case "keyunreachable":
-		return "Could not reach OpenRouter to test the key."
-	default:
-		return ""
-	}
+	return s.sessionFromRequest(r)
 }
 
 func humanWhen(value time.Time) string {

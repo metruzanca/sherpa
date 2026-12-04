@@ -1,0 +1,1205 @@
+package admin
+
+import (
+	"context"
+	"net/http"
+	"strings"
+
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/browser"
+	"github.com/metruzanca/gothic/route"
+)
+
+// Model is the root admin app model.
+type Model struct {
+	Path       string
+	Page       string
+	GuildID    string
+	Query      string
+	CSRF       string
+	Username   string
+	LoginError string
+}
+
+// LocationChanged is dispatched on client navigation.
+type LocationChanged struct {
+	Path  string
+	Query string
+	Hash  string
+}
+
+// NavigateRequested asks the App to move to another admin page.
+type NavigateRequested struct {
+	Path string
+}
+
+// GuildInput is the guild form submitted to SaveGuild.
+type GuildInput struct {
+	IsNew     bool
+	ID        string
+	Name      string
+	Key       string
+	RolesText string
+}
+
+// GuildSaveResult reports the saved guild.
+type GuildSaveResult struct {
+	GuildID   string
+	Name      string
+	MaskedKey string
+	RolesText string
+	Message   string
+	Created   bool
+	Rotated   bool
+}
+
+// KeyTestResult reports the OpenRouter key check.
+type KeyTestResult struct {
+	Kind    string
+	Message string
+}
+
+// Procedures are the admin operations the pages call.
+type Procedures interface {
+	gothic.RPCService
+	SaveGuild(ctx context.Context, input GuildInput) (GuildSaveResult, error)
+	DeleteGuild(ctx context.Context, id string) error
+	TestGuildKey(ctx context.Context, id string) (KeyTestResult, error)
+	BackupNow(ctx context.Context) (StatusModel, error)
+	ForgetUser(ctx context.Context, id string, query string) (UsageModel, error)
+	LoadUsage(ctx context.Context, query string) (UsageModel, error)
+}
+
+func (m Model) Init() gothic.Cmd { return nil }
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case LocationChanged:
+		m.Path = msg.Path
+		m.Page = "notfound"
+		m.GuildID = ""
+		m.Query = ""
+		if msg.Path == "/admin" {
+			m.Page = "guilds"
+		}
+		if msg.Path == "/admin/" {
+			m.Page = "guilds"
+		}
+		if msg.Path == "/admin/status" {
+			m.Page = "status"
+		}
+		if msg.Path == "/admin/usage" {
+			m.Page = "usage"
+		}
+		if msg.Path == "/admin/login" {
+			m.Page = "login"
+		}
+		if msg.Path == "/admin/guilds/new" {
+			m.Page = "guild-new"
+		}
+		deleteParams := route.Params("/admin/guilds/:id/delete", msg.Path)
+		if deleteParams != nil {
+			m.Page = "guild-delete"
+			m.GuildID = deleteParams["id"]
+		}
+		editParams := route.Params("/admin/guilds/:id", msg.Path)
+		if editParams != nil {
+			if msg.Path != "/admin/guilds/new" {
+				m.Page = "guild-edit"
+				m.GuildID = editParams["id"]
+			}
+		}
+	case NavigateRequested:
+		path := msg.Path
+		return m, func() gothic.Msg {
+			browser.Navigate(path)
+			return nil
+		}
+	}
+	return m, nil
+}
+
+type LoginProps struct {
+	Username   string
+	LoginError string
+	CSRF       string
+}
+
+type ExpiredProps struct {
+	Message string
+}
+
+type GuildsModel struct {
+	Guilds         []GuildView
+	InviteURL      string
+	Failure          string
+	SessionExpired bool
+}
+
+func (m GuildsModel) Init() gothic.Cmd { return nil }
+
+func (m GuildsModel) Update(msg gothic.Msg) (GuildsModel, gothic.Cmd) {
+	return m, nil
+}
+
+func (m GuildsModel) Load(ctx context.Context, r *http.Request) (GuildsModel, error) {
+	s := serverFromContext(ctx)
+	if s == nil {
+		return GuildsModel{Failure: "Admin is unavailable."}, nil
+	}
+	if _, ok := s.requestSession(ctx); !ok {
+		return GuildsModel{SessionExpired: true}, nil
+	}
+	data, err := s.loadGuilds(ctx)
+	if err != nil {
+		return GuildsModel{Failure: "Could not load guilds."}, nil
+	}
+	return GuildsModel{Guilds: data.Guilds, InviteURL: data.InviteURL}, nil
+}
+
+type StatusModel struct {
+	Version         string
+	Commit          string
+	BuildTime       string
+	Uptime          string
+	DiscordOK       bool
+	Answered        uint64
+	Errors          uint64
+	Denied          uint64
+	QueueDrops      uint64
+	DatabaseOK      bool
+	DatabaseError   string
+	Documents       int
+	Chunks          int
+	ItemVersion     string
+	ItemDataVersion int
+	ItemFetched     string
+	ItemItems       int
+	Runs            []RunView
+	Sources         []SourceView
+	Backups         []BackupView
+	LastBackup      string
+	HasBackup       bool
+	Warnings        []string
+	Notices         []string
+	BetaMode        bool
+	VectorSearch    bool
+	ItemsSync       bool
+	ChatModel       string
+	EmbeddingModel  string
+	BackupDir       string
+	BackupKeep      int
+	Message         string
+	Failure           string
+	BackingUp       bool
+	SessionExpired  bool
+}
+
+type BackupClicked struct{}
+type BackupDone struct{ Model StatusModel }
+type BackupFailed struct{ Message string }
+
+func (m StatusModel) Init() gothic.Cmd { return nil }
+
+func (m StatusModel) Update(msg gothic.Msg) (StatusModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case BackupClicked:
+		if m.BackingUp {
+			return m, nil
+		}
+		m.BackingUp = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := BackupNow()
+			if err != nil {
+				return BackupFailed{Message: err.Error()}
+			}
+			return BackupDone{Model: model}
+		}
+	case BackupDone:
+		m = msg.Model
+		m.BackingUp = false
+		m.Message = "Backup written."
+	case BackupFailed:
+		m.BackingUp = false
+		m.Failure = msg.Message
+	}
+	return m, nil
+}
+
+func (m StatusModel) Load(ctx context.Context, r *http.Request) (StatusModel, error) {
+	s := serverFromContext(ctx)
+	if s == nil {
+		return StatusModel{Failure: "Admin is unavailable."}, nil
+	}
+	if _, ok := s.requestSession(ctx); !ok {
+		return StatusModel{SessionExpired: true}, nil
+	}
+	data, err := s.loadStatus(ctx)
+	if err != nil {
+		return StatusModel{Failure: "Could not load status."}, nil
+	}
+	return statusModel(data), nil
+}
+
+type UsageProps struct {
+	Query string
+}
+
+type UsageModel struct {
+	TotalUsers     int
+	TotalUses      int64
+	Active24h      int
+	Active7d       int
+	Active30d      int
+	New7d          int
+	Guilds         []GuildUsageView
+	Users          []UserView
+	Query          string
+	Draft          string
+	Message        string
+	Failure          string
+	Busy           bool
+	SessionExpired bool
+}
+
+type UsageDraftChanged struct{ Text string }
+type UsageSearchClicked struct{}
+type UsageClearClicked struct{}
+type UsageLoaded struct{ Model UsageModel }
+type UsageFailed struct{ Message string }
+type ForgetUserClicked struct{ ID string }
+type UserForgotten struct{ Model UsageModel }
+
+func (m UsageModel) Init() gothic.Cmd { return nil }
+
+func (m UsageModel) Update(msg gothic.Msg) (UsageModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case UsageDraftChanged:
+		m.Draft = msg.Text
+	case UsageSearchClicked:
+		if m.Busy {
+			return m, nil
+		}
+		m.Busy = true
+		m.Message = ""
+		m.Failure = ""
+		query := m.Draft
+		return m, func() gothic.Msg {
+			model, err := LoadUsage(query)
+			if err != nil {
+				return UsageFailed{Message: err.Error()}
+			}
+			return UsageLoaded{Model: model}
+		}
+	case UsageClearClicked:
+		if m.Busy {
+			return m, nil
+		}
+		m.Draft = ""
+		m.Busy = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := LoadUsage("")
+			if err != nil {
+				return UsageFailed{Message: err.Error()}
+			}
+			return UsageLoaded{Model: model}
+		}
+	case UsageLoaded:
+		m = msg.Model
+		m.Busy = false
+	case UsageFailed:
+		m.Busy = false
+		m.Failure = msg.Message
+	case ForgetUserClicked:
+		if m.Busy {
+			return m, nil
+		}
+		id := msg.ID
+		query := m.Query
+		m.Busy = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := ForgetUser(id, query)
+			if err != nil {
+				return UsageFailed{Message: err.Error()}
+			}
+			return UserForgotten{Model: model}
+		}
+	case UserForgotten:
+		m = msg.Model
+		m.Busy = false
+		m.Message = "User record deleted."
+	}
+	return m, nil
+}
+
+func (m UsageModel) Load(ctx context.Context, r *http.Request, props UsageProps) (UsageModel, error) {
+	s := serverFromContext(ctx)
+	if s == nil {
+		return UsageModel{Failure: "Admin is unavailable."}, nil
+	}
+	if _, ok := s.requestSession(ctx); !ok {
+		return UsageModel{SessionExpired: true}, nil
+	}
+	query := props.Query
+	if query == "" {
+		query = strings.TrimSpace(r.URL.Query().Get("q"))
+	}
+	data, err := s.loadUsage(ctx, query)
+	if err != nil {
+		return UsageModel{Failure: "Could not load usage."}, nil
+	}
+	return usageModel(data), nil
+}
+
+type GuildFormProps struct {
+	ID string
+}
+
+type GuildFormModel struct {
+	ID             string
+	LoadedID       string
+	IsNew          bool
+	Name           string
+	Key            string
+	RolesText      string
+	MaskedKey      string
+	Users          int
+	Uses           int64
+	LastSeen       string
+	LastErrorAt    string
+	LastErrorKind  string
+	HasError       bool
+	Message        string
+	Failure          string
+	Saving         bool
+	Testing        bool
+	NotFound       bool
+	SessionExpired bool
+}
+
+type FormGuildIDChanged struct{ Text string }
+type FormNameChanged struct{ Text string }
+type FormKeyChanged struct{ Text string }
+type FormRolesChanged struct{ Text string }
+type SaveClicked struct{}
+type TestKeyClicked struct{}
+type GuildSaved struct{ Result GuildSaveResult }
+type GuildSaveFailed struct{ Message string }
+type KeyTested struct{ Result KeyTestResult }
+type KeyTestFailed struct{ Message string }
+
+func (m GuildFormModel) Init() gothic.Cmd { return nil }
+
+func (m GuildFormModel) Update(msg gothic.Msg, props GuildFormProps) (GuildFormModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case gothic.PropsChanged:
+		if !msg.Initial && props.ID != m.LoadedID {
+			return m, func() gothic.Msg {
+				browser.Reload()
+				return nil
+			}
+		}
+	case FormGuildIDChanged:
+		m.ID = msg.Text
+	case FormNameChanged:
+		m.Name = msg.Text
+	case FormKeyChanged:
+		m.Key = msg.Text
+	case FormRolesChanged:
+		m.RolesText = msg.Text
+	case SaveClicked:
+		if m.Saving {
+			return m, nil
+		}
+		input := GuildInput{
+			IsNew:     m.IsNew,
+			ID:        m.ID,
+			Name:      m.Name,
+			Key:       m.Key,
+			RolesText: m.RolesText,
+		}
+		m.Saving = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			result, err := SaveGuild(input)
+			if err != nil {
+				return GuildSaveFailed{Message: err.Error()}
+			}
+			return GuildSaved{Result: result}
+		}
+	case GuildSaved:
+		m.Saving = false
+		if msg.Result.Created {
+			return m, gothic.Emit(NavigateRequested{Path: "/admin/"})
+		}
+		m.Name = msg.Result.Name
+		m.MaskedKey = msg.Result.MaskedKey
+		m.RolesText = msg.Result.RolesText
+		m.Key = ""
+		m.Message = msg.Result.Message
+	case GuildSaveFailed:
+		m.Saving = false
+		m.Failure = msg.Message
+	case TestKeyClicked:
+		if m.Testing || m.IsNew {
+			return m, nil
+		}
+		id := m.ID
+		m.Testing = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			result, err := TestGuildKey(id)
+			if err != nil {
+				return KeyTestFailed{Message: err.Error()}
+			}
+			return KeyTested{Result: result}
+		}
+	case KeyTested:
+		m.Testing = false
+		if msg.Result.Kind == "ok" {
+			m.Message = msg.Result.Message
+		} else {
+			m.Failure = msg.Result.Message
+		}
+	case KeyTestFailed:
+		m.Testing = false
+		m.Failure = msg.Message
+	}
+	return m, nil
+}
+
+func (m GuildFormModel) Load(ctx context.Context, r *http.Request, props GuildFormProps) (GuildFormModel, error) {
+	s := serverFromContext(ctx)
+	if s == nil {
+		return GuildFormModel{Failure: "Admin is unavailable."}, nil
+	}
+	if _, ok := s.requestSession(ctx); !ok {
+		return GuildFormModel{SessionExpired: true}, nil
+	}
+	data, err := s.loadGuildEdit(ctx, props.ID)
+	if err != nil {
+		return GuildFormModel{Failure: "Could not load guild."}, nil
+	}
+	if data.NotFound {
+		return GuildFormModel{NotFound: true}, nil
+	}
+	return GuildFormModel{
+		ID:            data.ID,
+		LoadedID:      data.ID,
+		IsNew:         data.IsNew,
+		Name:          data.Name,
+		RolesText:     data.RolesText,
+		MaskedKey:     data.MaskedKey,
+		Users:         data.Users,
+		Uses:          data.Uses,
+		LastSeen:      data.LastSeen,
+		LastErrorAt:   data.LastErrorAt,
+		LastErrorKind: data.LastErrorKind,
+		HasError:      data.HasError,
+	}, nil
+}
+
+type DeleteProps struct {
+	ID string
+}
+
+type DeleteModel struct {
+	GuildID        string
+	LoadedID       string
+	GuildName      string
+	Found          bool
+	Failure          string
+	Deleting       bool
+	SessionExpired bool
+}
+
+type DeleteClicked struct{}
+type DeleteDone struct{}
+type DeleteFailed struct{ Message string }
+
+func (m DeleteModel) Init() gothic.Cmd { return nil }
+
+func (m DeleteModel) Update(msg gothic.Msg, props DeleteProps) (DeleteModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case gothic.PropsChanged:
+		if !msg.Initial && props.ID != m.LoadedID {
+			return m, func() gothic.Msg {
+				browser.Reload()
+				return nil
+			}
+		}
+	case DeleteClicked:
+		if m.Deleting {
+			return m, nil
+		}
+		id := m.GuildID
+		m.Deleting = true
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			err := DeleteGuild(id)
+			if err != nil {
+				return DeleteFailed{Message: err.Error()}
+			}
+			return DeleteDone{}
+		}
+	case DeleteDone:
+		return m, gothic.Emit(NavigateRequested{Path: "/admin/"})
+	case DeleteFailed:
+		m.Deleting = false
+		m.Failure = msg.Message
+	}
+	return m, nil
+}
+
+func (m DeleteModel) Load(ctx context.Context, r *http.Request, props DeleteProps) (DeleteModel, error) {
+	s := serverFromContext(ctx)
+	if s == nil {
+		return DeleteModel{Failure: "Admin is unavailable."}, nil
+	}
+	if _, ok := s.requestSession(ctx); !ok {
+		return DeleteModel{SessionExpired: true}, nil
+	}
+	guild, found, err := s.loadGuildDelete(ctx, props.ID)
+	if err != nil {
+		return DeleteModel{Failure: "Could not load guild."}, nil
+	}
+	return DeleteModel{GuildID: guild.ID, LoadedID: guild.ID, GuildName: guild.Name, Found: found}, nil
+}
+
+view LoginPage(props LoginProps) {
+	<main class="login-card">
+		<h1>Sherpa Admin</h1>
+		if props.LoginError != "" {
+			<p class="error">{ props.LoginError }</p>
+		}
+		<form method="post" action="/admin/login">
+			<input type="hidden" name="csrf_token" value={ props.CSRF } />
+			<label>Username
+				<input name="username" value={ props.Username } autocomplete="username" required autofocus />
+			</label>
+			<label>Password
+				<input name="password" type="password" autocomplete="current-password" required />
+			</label>
+			<button type="submit">Log in</button>
+		</form>
+	</main>
+}
+
+view Expired(props ExpiredProps) {
+	<p class="error">{ props.Message } <a href="/admin/login">Log in again</a>.</p>
+}
+
+view GuildsPage(model GuildsModel) {
+	<section class="page">
+		<div class="page-head">
+			<h1>Guilds</h1>
+			<div class="actions">
+				if model.InviteURL != "" {
+					<a class="button" href={ model.InviteURL } target="_blank" rel="noopener">Invite bot</a>
+				}
+				<a class="button" href="/admin/guilds/new">Add guild</a>
+			</div>
+		</div>
+		if model.SessionExpired {
+			<Expired message="Session expired." />
+		}
+		if model.Failure != "" {
+			<p class="error">{ model.Failure }</p>
+		}
+		if !model.SessionExpired {
+			if len(model.Guilds) == 0 {
+				<p class="muted">No guilds authorized yet.</p>
+			} else {
+				<div class="table-wrap">
+					<table>
+						<thead>
+							<tr>
+								<th>Guild</th>
+								<th>Name</th>
+								<th>Key</th>
+								<th>Roles</th>
+								<th>Users</th>
+								<th>Last use</th>
+								<th>Updated</th>
+								<th></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, guild := range model.Guilds {
+								<tr>
+									<td><code>{ guild.ID }</code></td>
+									<td>
+										if guild.Name != "" {
+											{ guild.Name }
+										} else {
+											<span class="muted">(no name)</span>
+										}
+										if guild.HasError {
+											<span class="badge danger">{ guild.LastErrorKind }</span>
+										}
+									</td>
+									<td><code>{ guild.MaskedKey }</code></td>
+									<td>
+										if guild.NoRoles {
+											<span class="warn">No roles: owner and admins only</span>
+										} else {
+											for _, role := range guild.Roles {
+												<code class="chip">{ role }</code>
+											}
+										}
+									</td>
+									<td>{ guild.Users }</td>
+									<td>
+										if guild.LastSeen != "" {
+											{ guild.LastSeen }
+										} else {
+											<span class="muted">never</span>
+										}
+									</td>
+									<td>{ guild.Updated }</td>
+									<td class="actions">
+										<a href={ "/admin/guilds/" + guild.ID }>Edit</a>
+										<a class="danger" href={ "/admin/guilds/" + guild.ID + "/delete" }>Delete</a>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		}
+	</section>
+}
+
+view StatusPage(model StatusModel) {
+	<section class="page">
+		<div class="page-head">
+			<h1>Status</h1>
+			<button onclick={ BackupClicked{} } disabled={ model.BackingUp }>
+				if model.BackingUp {
+					{ "Backing up..." }
+				} else {
+					{ "Back up now" }
+				}
+			</button>
+		</div>
+		if model.SessionExpired {
+			<Expired message="Session expired." />
+		}
+		if model.Failure != "" {
+			<p class="error">{ model.Failure }</p>
+		}
+		if model.Message != "" {
+			<p class="flash">{ model.Message }</p>
+		}
+		if !model.SessionExpired {
+			if len(model.Warnings) > 0 {
+				<ul class="warnings">
+					for _, warning := range model.Warnings {
+						<li>{ warning }</li>
+					}
+				</ul>
+			}
+			for _, notice := range model.Notices {
+				<p class="notice">{ notice }</p>
+			}
+
+			<div class="stat-grid">
+				<div class="stat">
+					<div class="label">Database</div>
+					<div class="value">
+						if model.DatabaseOK {
+							{ "OK" }
+						} else {
+							{ "Down" }
+						}
+					</div>
+					if model.DatabaseError != "" {
+						<div class="muted">{ model.DatabaseError }</div>
+					}
+				</div>
+				<div class="stat">
+					<div class="label">Discord gateway</div>
+					<div class="value">
+						if model.DiscordOK {
+							{ "Ready" }
+						} else {
+							{ "Not ready" }
+						}
+					</div>
+				</div>
+				<div class="stat">
+					<div class="label">Uptime</div>
+					<div class="value">{ model.Uptime }</div>
+				</div>
+				<div class="stat">
+					<div class="label">Answers</div>
+					<div class="value">{ model.Answered }</div>
+					<div class="muted">since restart</div>
+				</div>
+				<div class="stat">
+					<div class="label">Errors</div>
+					<div class="value">{ model.Errors }</div>
+					<div class="muted">since restart</div>
+				</div>
+				<div class="stat">
+					<div class="label">Denials</div>
+					<div class="value">{ model.Denied }</div>
+					<div class="muted">since restart</div>
+				</div>
+				<div class="stat">
+					<div class="label">Queue drops</div>
+					<div class="value">{ model.QueueDrops }</div>
+					<div class="muted">since restart</div>
+				</div>
+			</div>
+
+			<div class="card">
+				<h2>Knowledge base</h2>
+				<dl class="facts">
+					<div><dt>Active documents</dt><dd>{ model.Documents }</dd></div>
+					<div><dt>Chunks</dt><dd>{ model.Chunks }</dd></div>
+					<div><dt>Items</dt><dd>{ model.ItemItems }</dd></div>
+					<div>
+						<dt>Item data version</dt>
+						<dd>
+							if model.ItemVersion != "" {
+								{ model.ItemVersion }
+							} else {
+								{ "not synced" }
+							}
+						</dd>
+					</div>
+					<div><dt>Item data fetched</dt><dd>{ model.ItemFetched }</dd></div>
+					<div><dt>Parser data version</dt><dd>{ model.ItemDataVersion }</dd></div>
+				</dl>
+				if len(model.Sources) > 0 {
+					<div class="table-wrap">
+						<table>
+							<thead><tr><th>Source</th><th>Documents</th><th>Newest fetch</th></tr></thead>
+							<tbody>
+								for _, source := range model.Sources {
+									<tr><td><code>{ source.SourceID }</code></td><td>{ source.Documents }</td><td>{ source.Fetched }</td></tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+			</div>
+
+			<div class="card">
+				<h2>Recent ingestion runs</h2>
+				if len(model.Runs) > 0 {
+					<div class="table-wrap">
+						<table>
+							<thead><tr><th>Source</th><th>Started</th><th>Status</th><th>Seen</th><th>Changed</th><th>Chunks</th><th>Errors</th></tr></thead>
+							<tbody>
+								for _, run := range model.Runs {
+									<tr>
+										<td><code>{ run.SourceID }</code></td>
+										<td>{ run.Started }</td>
+										<td>{ run.Status }</td>
+										<td>{ run.Seen }</td>
+										<td>{ run.Changed }</td>
+										<td>{ run.Chunks }</td>
+										<td>{ run.Errors }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				} else {
+					<p class="muted">No ingestion runs recorded. Run sherpa ingest.</p>
+				}
+			</div>
+
+			<div class="card">
+				<h2>Backups</h2>
+				<dl class="facts">
+					<div>
+						<dt>Directory</dt>
+						<dd>
+							if model.BackupDir != "" {
+								<code>{ model.BackupDir }</code>
+							} else {
+								{ "disabled" }
+							}
+						</dd>
+					</div>
+					<div>
+						<dt>Newest backup</dt>
+						<dd>
+							if model.HasBackup {
+								{ model.LastBackup }
+							} else {
+								{ "none" }
+							}
+						</dd>
+					</div>
+					<div><dt>Keep</dt><dd>{ model.BackupKeep }</dd></div>
+				</dl>
+				if len(model.Backups) > 0 {
+					<div class="table-wrap">
+						<table>
+							<thead><tr><th>File</th><th>Size</th><th>Written</th></tr></thead>
+							<tbody>
+								for _, item := range model.Backups {
+									<tr><td><code>{ item.Name }</code></td><td>{ item.Size }</td><td>{ item.Written }</td></tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				} else {
+					<p class="muted">No backups found.</p>
+				}
+			</div>
+
+			<div class="card">
+				<h2>Build and configuration</h2>
+				<dl class="facts">
+					<div><dt>Version</dt><dd>{ model.Version }</dd></div>
+					<div><dt>Commit</dt><dd><code>{ model.Commit }</code></dd></div>
+					<div><dt>Built</dt><dd>{ model.BuildTime }</dd></div>
+					<div><dt>Chat model</dt><dd><code>{ model.ChatModel }</code></dd></div>
+					<div><dt>Embedding model</dt><dd><code>{ model.EmbeddingModel }</code></dd></div>
+					<div>
+						<dt>Vector search</dt>
+						<dd>
+							if model.VectorSearch {
+								{ "on" }
+							} else {
+								{ "off" }
+							}
+						</dd>
+					</div>
+					<div>
+						<dt>Item sync</dt>
+						<dd>
+							if model.ItemsSync {
+								{ "on" }
+							} else {
+								{ "off" }
+							}
+						</dd>
+					</div>
+					<div>
+						<dt>Beta mode</dt>
+						<dd>
+							if model.BetaMode {
+								{ "on" }
+							} else {
+								{ "off" }
+							}
+						</dd>
+					</div>
+				</dl>
+			</div>
+		}
+	</section>
+}
+
+view UsagePage(model UsageModel, props UsageProps) {
+	<section class="page">
+		<div class="page-head">
+			<h1>Usage</h1>
+			<a class="button secondary" href="/admin/usage.csv" download="sherpa-users.csv">Download CSV</a>
+		</div>
+		if model.SessionExpired {
+			<Expired message="Session expired." />
+		}
+		if model.Failure != "" {
+			<p class="error">{ model.Failure }</p>
+		}
+		if model.Message != "" {
+			<p class="flash">{ model.Message }</p>
+		}
+		if !model.SessionExpired {
+			<div class="stat-grid">
+				<div class="stat"><div class="label">Users</div><div class="value">{ model.TotalUsers }</div></div>
+				<div class="stat"><div class="label">Total uses</div><div class="value">{ model.TotalUses }</div></div>
+				<div class="stat"><div class="label">Active 24h</div><div class="value">{ model.Active24h }</div></div>
+				<div class="stat"><div class="label">Active 7d</div><div class="value">{ model.Active7d }</div></div>
+				<div class="stat"><div class="label">Active 30d</div><div class="value">{ model.Active30d }</div></div>
+				<div class="stat"><div class="label">New 7d</div><div class="value">{ model.New7d }</div></div>
+			</div>
+
+			<div class="card">
+				<h2>By guild</h2>
+				if len(model.Guilds) > 0 {
+					<div class="table-wrap">
+						<table>
+							<thead><tr><th>Guild</th><th>Name</th><th>Users</th><th>Uses</th><th>Last use</th></tr></thead>
+							<tbody>
+								for _, guild := range model.Guilds {
+									<tr>
+										<td><code>{ guild.ID }</code></td>
+										<td>
+											<a href={ "/admin/guilds/" + guild.ID }>
+												if guild.Name != "" {
+													{ guild.Name }
+												} else {
+													{ "(no name)" }
+												}
+											</a>
+										</td>
+										<td>{ guild.Users }</td>
+										<td>{ guild.Uses }</td>
+										<td>
+											if guild.LastSeen != "" {
+												{ guild.LastSeen }
+											} else {
+												<span class="muted">never</span>
+											}
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				} else {
+					<p class="muted">No authorized guilds.</p>
+				}
+			</div>
+
+			<div class="card">
+				<h2>Users</h2>
+				<div class="search">
+					<input value={ model.Draft } placeholder="Search by name, ID, or guild" oninput={ UsageDraftChanged{Text: event.target.value} } onenter={ UsageSearchClicked{} } />
+					<button onclick={ UsageSearchClicked{} } disabled={ model.Busy }>Search</button>
+					if model.Query != "" || model.Draft != "" {
+						<button class="secondary" onclick={ UsageClearClicked{} } disabled={ model.Busy }>Clear</button>
+					}
+				</div>
+				if len(model.Users) > 0 {
+					<div class="table-wrap">
+						<table>
+							<thead>
+								<tr><th>User</th><th>Guild</th><th>Uses</th><th>First seen</th><th>Last seen</th><th>Notice</th><th></th></tr>
+							</thead>
+							<tbody>
+								for _, user := range model.Users {
+									<tr>
+										<td>
+											if user.DisplayName != "" {
+												{ user.DisplayName }
+											} else {
+												{ user.Username }
+											}
+											<div class="muted"><code>{ user.ID }</code></div>
+										</td>
+										<td>
+											if user.GuildName != "" {
+												{ user.GuildName }
+											} else {
+												<span class="muted">unknown</span>
+											}
+											if user.GuildID != "" {
+												<div class="muted"><code>{ user.GuildID }</code></div>
+											}
+										</td>
+										<td>{ user.Uses }</td>
+										<td>{ user.FirstSeen }</td>
+										<td>{ user.LastSeen }</td>
+										<td>
+											if user.Disclaimer != "" {
+												{ user.Disclaimer }
+											} else {
+												<span class="muted">not sent</span>
+											}
+										</td>
+										<td class="actions">
+											<button class="linkish danger" onclick={ ForgetUserClicked{ID: user.ID} } disabled={ model.Busy } title="Delete this user record">Forget</button>
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				} else {
+					<p class="muted">No tracked users match.</p>
+				}
+			</div>
+		}
+	</section>
+}
+
+view GuildFormPage(model GuildFormModel, props GuildFormProps) {
+	<section class="page">
+		if model.SessionExpired {
+			<Expired message="Session expired." />
+		}
+		if model.NotFound {
+			<div class="page-head"><h1>Guild not found</h1></div>
+			<p class="muted">This guild is not authorized.</p>
+			<a class="button" href="/admin/">Back to guilds</a>
+		}
+		if !model.SessionExpired && !model.NotFound {
+			<div class="page-head">
+				if model.IsNew {
+					<h1>Add guild</h1>
+				} else {
+					<h1>Edit guild</h1>
+				}
+			</div>
+			if model.Failure != "" {
+				<p class="error">{ model.Failure }</p>
+			}
+			if model.Message != "" {
+				<p class="flash">{ model.Message }</p>
+			}
+			if !model.IsNew {
+				<div class="card">
+					<h2>Guild health</h2>
+					<dl class="facts">
+						<div><dt>Users</dt><dd>{ model.Users }</dd></div>
+						<div><dt>Uses</dt><dd>{ model.Uses }</dd></div>
+						<div>
+							<dt>Last use</dt>
+							<dd>
+								if model.LastSeen != "" {
+									{ model.LastSeen }
+								} else {
+									{ "never" }
+								}
+							</dd>
+						</div>
+						<div>
+							<dt>Last error</dt>
+							<dd>
+								if model.HasError {
+									{ model.LastErrorKind }{ ", " }{ model.LastErrorAt }
+								} else {
+									{ "none" }
+								}
+							</dd>
+						</div>
+					</dl>
+					<div class="form-actions">
+						<button class="secondary" onclick={ TestKeyClicked{} } disabled={ model.Testing }>
+							if model.Testing {
+								{ "Testing key..." }
+							} else {
+								{ "Test OpenRouter key" }
+							}
+						</button>
+						<a class="button secondary" href={ "/admin/usage?q=" + model.ID }>View users</a>
+					</div>
+				</div>
+			}
+			<div class="card form">
+				<label>Guild ID
+					<input value={ model.ID } oninput={ FormGuildIDChanged{Text: event.target.value} } readonly={ !model.IsNew } required pattern="[0-9]{15,22}" autocomplete="off" />
+				</label>
+				<label>Name
+					<input value={ model.Name } oninput={ FormNameChanged{Text: event.target.value} } autocomplete="off" />
+				</label>
+				<label>OpenRouter key
+					<input type="password" value={ model.Key } oninput={ FormKeyChanged{Text: event.target.value} } autocomplete="new-password" required={ model.IsNew } placeholder="sk-or-v1-..." />
+				</label>
+				if !model.IsNew {
+					<p class="muted">Current key: <code>{ model.MaskedKey }</code>. Leave the field blank to keep it.</p>
+				}
+				<label>Allowed role IDs
+					<input value={ model.RolesText } oninput={ FormRolesChanged{Text: event.target.value} } placeholder="Role IDs separated by commas or spaces" autocomplete="off" />
+				</label>
+				<p class="muted">Comma, space, or newline separated. The guild owner and administrators always have access. With no roles, only they can use the bot.</p>
+				<div class="form-actions">
+					<button onclick={ SaveClicked{} } disabled={ model.Saving }>
+						if model.Saving {
+							{ "Saving..." }
+						} else {
+							{ "Save" }
+						}
+					</button>
+					<a class="button secondary" href="/admin/">Cancel</a>
+				</div>
+			</div>
+		}
+	</section>
+}
+
+view DeletePage(model DeleteModel, props DeleteProps) {
+	<section class="page">
+		if model.SessionExpired {
+			<Expired message="Session expired." />
+		}
+		if model.Failure != "" {
+			<p class="error">{ model.Failure }</p>
+		}
+		if !model.SessionExpired && !model.Found {
+			<div class="page-head"><h1>Guild not found</h1></div>
+			<p class="muted">This guild is not authorized.</p>
+			<a class="button" href="/admin/">Back to guilds</a>
+		}
+		if !model.SessionExpired && model.Found {
+			<div class="page-head"><h1>Delete guild</h1></div>
+			<div class="card">
+				<p>Remove authorization for <code>{ model.GuildID }</code>?</p>
+				if model.GuildName != "" {
+					<p class="muted">{ model.GuildName }</p>
+				}
+				<p class="warn">The bot will refuse all requests from this guild. Its stored OpenRouter key is deleted.</p>
+				<div class="form-actions">
+					<button class="danger" onclick={ DeleteClicked{} } disabled={ model.Deleting }>
+						if model.Deleting {
+							{ "Deleting..." }
+						} else {
+							{ "Delete guild" }
+						}
+					</button>
+					<a class="button secondary" href={ "/admin/guilds/" + model.GuildID }>Cancel</a>
+				</div>
+			</div>
+		}
+	</section>
+}
+
+view App(model Model) {
+	<div class="app" class:login-shell={ model.Page == "login" }>
+		if model.Page == "login" {
+			<LoginPage username={ model.Username } loginError={ model.LoginError } csrf={ model.CSRF } />
+		} else {
+			<header class="topbar">
+				<a class="brand" href="/admin/" route>Sherpa Admin</a>
+				<nav>
+					<a href="/admin/" route class:active={ model.Page == "guilds" }>Guilds</a>
+					<a href="/admin/usage" route class:active={ model.Page == "usage" }>Usage</a>
+					<a href="/admin/status" route class:active={ model.Page == "status" }>Status</a>
+					<form method="post" action="/admin/logout" class="inline">
+						<input type="hidden" name="csrf_token" value={ model.CSRF } />
+						<button type="submit" class="linkish">Log out</button>
+					</form>
+				</nav>
+			</header>
+			<main class="content">
+				if model.Page == "guilds" {
+					<GuildsPage />
+				} else if model.Page == "status" {
+					<StatusPage />
+				} else if model.Page == "usage" {
+					<UsagePage query={ model.Query } />
+				} else if model.Page == "guild-new" {
+					<GuildFormPage id="" />
+				} else if model.Page == "guild-edit" {
+					<GuildFormPage id={ model.GuildID } />
+				} else if model.Page == "guild-delete" {
+					<DeletePage id={ model.GuildID } />
+				} else {
+					<section class="page">
+						<h1>Not found</h1>
+						<p class="muted">No admin page for this address.</p>
+						<a class="button" href="/admin/">Back to guilds</a>
+					</section>
+				}
+			</main>
+		}
+	</div>
+}
