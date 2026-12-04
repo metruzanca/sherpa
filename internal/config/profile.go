@@ -251,7 +251,7 @@ func (p *Profile) DetectFactType(text string) string {
 			return "prices"
 		}
 	}
-	strongBuildWords := []string{"build", "builds", "dps", "modding", "mods", "elemental", "ips", "multishot", "crit", "polarity"}
+	strongBuildWords := []string{"build", "builds", "dps", "modding", "mods", "elemental", "ips", "multishot", "crit", "polarity", "gating", "shieldgate", "catalyzing"}
 	for _, word := range strongBuildWords {
 		if hasTerm(lower, word) {
 			return "builds"

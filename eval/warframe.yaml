@@ -666,3 +666,28 @@ questions:
     expect_sources: [Ability Duration]
     expect_terms: [Molt Efficiency, Arcane Ice Storm, Arcane Concentration]
     max_chars: 800
+
+  - id: shield-gating-what
+    question: What is shield gating?
+    fact_type: builds
+    expect_guidance: [Shield Gating]
+    expect_sources: [Shield]
+    expect_terms: [shield gating, 0.33]
+    answer_terms: [0.33, 2.5]
+    max_chars: 900
+
+  - id: shield-gating-shorthand
+    question: How does gating work?
+    fact_type: builds
+    expect_guidance: [Shield Gating]
+    expect_terms: [shield, invulnerability]
+    max_chars: 900
+
+  - id: catalyzing-shields-misspelled
+    question: How does Catalizing Shields work?
+    fact_type: builds
+    expect_guidance: [Shield Gating]
+    expect_sources: [Catalyzing Shields]
+    expect_terms: [1.33]
+    answer_terms: [1.33]
+    max_chars: 700
