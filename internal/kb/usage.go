@@ -3,6 +3,7 @@ package kb
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -104,15 +105,35 @@ func (s *Store) GuildUsageFor(ctx context.Context, guildID string) (GuildUsage, 
 	return usage, nil
 }
 
-// DeleteUser removes a tracked user. It reports whether a row was removed.
+// DeleteUser removes a tracked user and all memory stored for them. It reports
+// whether a user row was removed.
 func (s *Store) DeleteUser(ctx context.Context, userID string) (bool, error) {
-	result, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE user_id = ?`, userID)
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return false, nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, fmt.Errorf("cannot begin user delete: %w", err)
+	}
+	defer tx.Rollback()
+
+	result, err := tx.ExecContext(ctx, `DELETE FROM users WHERE user_id = ?`, userID)
 	if err != nil {
 		return false, fmt.Errorf("cannot delete user: %w", err)
 	}
 	removed, err := result.RowsAffected()
 	if err != nil {
 		return false, fmt.Errorf("cannot count deleted users: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_memory WHERE user_id = ?`, userID); err != nil {
+		return false, fmt.Errorf("cannot delete user facts: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_turns WHERE user_id = ?`, userID); err != nil {
+		return false, fmt.Errorf("cannot delete user turns: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("cannot commit user delete: %w", err)
 	}
 	return removed > 0, nil
 }

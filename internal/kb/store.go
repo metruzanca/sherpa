@@ -194,6 +194,7 @@ func (s *Store) migrate() error {
 		{apply: applyGuildErrorsMigration},
 		{apply: applyItemReleaseMigration},
 		{sql: schemaExtractorVersionSQL},
+		{sql: schemaUserMemorySQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -449,6 +450,34 @@ CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen);
 const schemaGuildErrorsSQL = `
 ALTER TABLE guilds ADD COLUMN last_error_at TEXT NOT NULL DEFAULT '';
 ALTER TABLE guilds ADD COLUMN last_error_kind TEXT NOT NULL DEFAULT '';
+`
+
+const schemaUserMemorySQL = `
+CREATE TABLE user_memory (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id TEXT NOT NULL,
+	fact TEXT NOT NULL,
+	fact_key TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL,
+	UNIQUE(user_id, fact_key)
+);
+CREATE INDEX IF NOT EXISTS idx_user_memory_updated ON user_memory(user_id, updated_at, id);
+
+CREATE TABLE user_turns (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id TEXT NOT NULL,
+	role TEXT NOT NULL,
+	content TEXT NOT NULL,
+	source_message_id TEXT NOT NULL DEFAULT '',
+	guild_id TEXT NOT NULL DEFAULT '',
+	channel_id TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_turns_user ON user_turns(user_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_turns_source
+	ON user_turns(user_id, source_message_id, role)
+	WHERE source_message_id <> '';
 `
 
 // Ping checks the database connection.
