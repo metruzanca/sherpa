@@ -159,6 +159,7 @@ sources:
       # Developer announcements. New Devshorts join this category, so the
       # refresh loop picks them up without a config change.
       - Devshorts
+      - Devstreams
       # Weapons and where they come from. Prime Weapons is separate above, but
       # the class categories catch the non-prime pages.
       - Weapons
@@ -199,6 +200,7 @@ sources:
       - Zaw Stats
       - Void Relic/By
       - /Gallery
+      - Devstream 99
     table_pages:
       - Condition_Overload_(Mechanic)
       - Riven_Splicer
