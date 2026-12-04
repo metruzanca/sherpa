@@ -700,7 +700,7 @@ func priceTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "get_price",
-			Description: "Get live warframe.market prices for a tradeable item. Returns the cheapest online or in-game sell listings and the average of the top 5 sell orders, plus the highest buy orders for the instant-sale floor. Sell orders are the normal market price. Buy orders are usually lower flip offers. Separates rank, subtype, Ayatan star count, and charges. Bulk-tradable items return a price per trade and a price per unit. Use this for price and trade-value questions instead of guessing.",
+			Description: "Get live warframe.market sell prices for a tradeable item. Returns the cheapest online or in-game sell listings and the average of the top 5 sell orders. Sell orders are the normal market price. It returns no buy side. Separates rank, subtype, Ayatan star count, and charges. Bulk-tradable items return a price per trade and a price per unit. Use this for price and trade-value questions instead of guessing.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -874,8 +874,9 @@ func (a *Agent) systemPrompt(req Request) string {
 		priceRules = `
 Price rules:
 - For price, trade value, or platinum questions, call get_price. Do not guess a price.
-- The Sellers tab is the normal market. Those are sell orders, the prices players ask. Quote the cheapest sell listing as what a buyer pays now, and the top-5 sell average as the typical asking price.
-- The Buyers tab is mostly flippers and lowball offers. Buy orders sit below the normal market. Use the highest buy only for an instant sale, and the spread as the flip margin. Say so when you mention it.
+- The Sellers tab is the normal market. Those are sell orders, the prices players ask. The tool returns sell orders only.
+- Lead with the cheapest online sell listing, then give the top-5 sell average as the typical asking price. Do not open with a comparison between items or sides.
+- Never quote or compare buy orders, instant sales, flips, or margins. If the user asks about the Buyers tab, say Sherpa quotes sell orders only.
 - Only online and in-game orders are reachable. Never quote an offline order.
 - Default to PC with crossplay. Use another platform only when the user names it.
 - For ranked mods and arcanes, pass rank when the user names one. With no rank, get_price returns rank 0 and max rank. Give the rank that fits and say which it is.

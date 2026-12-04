@@ -145,7 +145,6 @@ type fakePriceClient struct{}
 
 func (fakePriceClient) Price(_ context.Context, item, platform string, filter price.VariantFilter) (price.Result, error) {
 	sellAverage := 62.5
-	buyAverage := 49.5
 	return price.Result{
 		Item:      item,
 		Slug:      "mirage_prime_set",
@@ -158,11 +157,6 @@ func (fakePriceClient) Price(_ context.Context, item, platform string, filter pr
 				Best:        &price.Listing{Platinum: 61, PerTrade: 1, Unit: 61, Quantity: 2},
 				AverageUnit: &sellAverage,
 				Count:       2,
-			},
-			Buy: price.Orders{
-				Best:        &price.Listing{Platinum: 50, PerTrade: 1, Unit: 50, Quantity: 1},
-				AverageUnit: &buyAverage,
-				Count:       1,
 			},
 		}},
 		FetchedAt: "now",
@@ -221,9 +215,14 @@ func TestPriceRulesGated(t *testing.T) {
 	if !strings.Contains(prompt, "Price rules:") {
 		t.Fatalf("price rules should be present for price questions: %q", prompt)
 	}
-	for _, want := range []string{"Sellers tab is the normal market", "get_market_activity", "get_price_history"} {
+	for _, want := range []string{"Sellers tab is the normal market", "Lead with the cheapest online sell listing", "Never quote or compare buy orders", "get_market_activity", "get_price_history"} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("price rules are missing %q: %q", want, prompt)
+		}
+	}
+	for _, banned := range []string{"flip margin", "Buyers tab is", "instant-sale price"} {
+		if strings.Contains(prompt, banned) {
+			t.Fatalf("price rules still mention %q: %q", banned, prompt)
 		}
 	}
 }
@@ -239,8 +238,10 @@ func TestRunPriceTool(t *testing.T) {
 	if !strings.Contains(content, `"unit_platinum":61`) {
 		t.Fatalf("unexpected tool result %q", content)
 	}
-	if !strings.Contains(content, `"unit_platinum":50`) {
-		t.Fatalf("tool result is missing the buy side %q", content)
+	for _, banned := range []string{`"buy"`, `"spread"`, `"unit_platinum":50`} {
+		if strings.Contains(content, banned) {
+			t.Fatalf("tool result still contains %s: %q", banned, content)
+		}
 	}
 	if len(urls) != 1 || urls[0] != "https://warframe.market/items/mirage_prime_set" {
 		t.Fatalf("unexpected allowed URLs %q", urls)

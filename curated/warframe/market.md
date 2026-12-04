@@ -21,14 +21,13 @@ warframe.market is a player-run trading board. It is not an auction house. Playe
 The site has a Sellers tab and a Buyers tab. They are not the same market.
 
 - The Sellers tab is sell orders: players listing what they have, at the price they want. This is the normal market. Most players buy here, and most sellers list here.
-- The Buyers tab is buy orders: players offering to buy, usually below the Sellers tab. Many of them are flippers trying to buy low. It is not the normal value.
+- The Buyers tab is buy orders: players offering to buy, usually below the Sellers tab. Sherpa quotes sell orders only, so do not price an item from the Buyers tab.
 
 ## Price from the Sellers tab
 
 - The cheapest online or in-game sell listing is what a buyer can pay right now.
 - The top-five sell average is the typical asking price.
-- If you are selling, list near the top-five sell average and wait. The highest buy order is the fast-sale price, and it is usually lower.
-- The gap between the sell average and the buy average is the flip margin, not the item's value.
+- If you are selling, list near the top-five sell average and wait.
 
 ## Ranked mods and arcanes
 
@@ -77,7 +76,7 @@ Default to PC with crossplay. Crossplay orders are reachable when both players h
 - Name warframe.market.
 - Say "the cheapest sell listing is X platinum" and "the top-five sell average is about Y".
 - For bulk items, say the trade price and the unit price, and name the bundle size.
-- If you mention the Buyers tab, call it the instant-sale or flip price and say it is below the normal market.
+- If the user asks about the Buyers tab, say Sherpa quotes sell orders only.
 - If you quote an item state, name it: radiant relic, crafted part, filled sculpture, and so on.
 - Do not invent a price.
 - Link the item page only if the user asks where the price came from.

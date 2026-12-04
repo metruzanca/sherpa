@@ -2,6 +2,7 @@ package price
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +19,7 @@ func newTestMarket(server *httptest.Server) *WarframeMarket {
 	return client
 }
 
-func TestPriceReturnsBothSides(t *testing.T) {
+func TestPriceReturnsSellsOnly(t *testing.T) {
 	var mu sync.Mutex
 	itemRequests := 0
 	bookRequests := 0
@@ -81,17 +82,15 @@ func TestPriceReturnsBothSides(t *testing.T) {
 	if variant.Sell.Count != 5 {
 		t.Fatalf("unexpected sell count: %d", variant.Sell.Count)
 	}
-	if variant.Buy.Best == nil || variant.Buy.Best.Platinum != 46 || variant.Buy.Best.Unit != 46 {
-		t.Fatalf("unexpected highest buy: %+v", variant.Buy)
+
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if variant.Buy.AverageUnit == nil || *variant.Buy.AverageUnit != 44 {
-		t.Fatalf("unexpected buy average: %+v", variant.Buy)
-	}
-	if variant.Spread == nil || *variant.Spread != 1 {
-		t.Fatalf("unexpected spread: %+v", variant.Spread)
-	}
-	if variant.SpreadPercent == nil || *variant.SpreadPercent != 2.1 {
-		t.Fatalf("unexpected spread percent: %+v", variant.SpreadPercent)
+	for _, banned := range []string{`"buy"`, `"spread"`, `"spread_percent"`} {
+		if strings.Contains(string(encoded), banned) {
+			t.Fatalf("sell-only result contains %s: %s", banned, encoded)
+		}
 	}
 
 	mu.Lock()
@@ -150,9 +149,6 @@ func TestPriceBulkUsesUnitPrice(t *testing.T) {
 	}
 	if basic.Sell.Count != 3 {
 		t.Fatalf("unexpected basic count: %d", basic.Sell.Count)
-	}
-	if basic.Buy.Best == nil || basic.Buy.Best.Unit != 2 {
-		t.Fatalf("unexpected basic buy: %+v", basic.Buy)
 	}
 
 	filtered, err := client.Price(context.Background(), "Aquapulmo", "pc", VariantFilter{Subtype: "adorned"})

@@ -34,7 +34,7 @@ type Listing struct {
 	Quantity int     `json:"quantity"`
 }
 
-// Orders is one side of the market: sell listings or buy offers.
+// Orders is the sell side of the market.
 type Orders struct {
 	Best        *Listing `json:"best,omitempty"`
 	Single      *Listing `json:"single,omitempty"`
@@ -42,21 +42,18 @@ type Orders struct {
 	Count       int      `json:"count"`
 }
 
-// Variant is the buy and sell side for one item state.
+// Variant is the sell side for one item state.
 type Variant struct {
-	Rank          *int     `json:"rank,omitempty"`
-	Subtype       string   `json:"subtype,omitempty"`
-	AmberStars    *int     `json:"amber_stars,omitempty"`
-	CyanStars     *int     `json:"cyan_stars,omitempty"`
-	Charges       *int     `json:"charges,omitempty"`
-	Sell          Orders   `json:"sell"`
-	Buy           Orders   `json:"buy"`
-	Spread        *float64 `json:"spread,omitempty"`
-	SpreadPercent *float64 `json:"spread_percent,omitempty"`
+	Rank       *int   `json:"rank,omitempty"`
+	Subtype    string `json:"subtype,omitempty"`
+	AmberStars *int   `json:"amber_stars,omitempty"`
+	CyanStars  *int   `json:"cyan_stars,omitempty"`
+	Charges    *int   `json:"charges,omitempty"`
+	Sell       Orders `json:"sell"`
 }
 
-// Result is one live price lookup. Sell orders are the normal market price.
-// Buy orders are the lower instant-sale offers, mostly from flippers.
+// Result is one live price lookup. Only sell orders are returned, because they
+// are the normal market price.
 type Result struct {
 	Item         string    `json:"item"`
 	Slug         string    `json:"slug"`
@@ -115,7 +112,6 @@ type marketOrder struct {
 type orderBucket struct {
 	key   variantKey
 	sells []marketOrder
-	buys  []marketOrder
 }
 
 type orderBook struct {
@@ -192,8 +188,8 @@ func NewWarframeMarket(baseURL, siteURL, userAgent string, cacheTTL time.Duratio
 	}
 }
 
-// Price returns the live sell and buy side for an item. Sell orders are the
-// normal market price. Buy orders are the lower instant-sale offers. Variants
+// Price returns the live sell side for an item. Sell orders are the normal
+// market price, so buy orders are not fetched into the result. Variants
 // separate rank, subtype, sculpture stars, and charges.
 func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string, filter VariantFilter) (Result, error) {
 	platform, err := normalizePlatform(platform)
@@ -230,7 +226,7 @@ func (c *WarframeMarket) Price(ctx context.Context, itemName, platform string, f
 	variants := make([]Variant, 0, len(keys))
 	for _, key := range keys {
 		bucket := book.buckets[key.String()]
-		if bucket == nil || (len(bucket.sells) == 0 && len(bucket.buys) == 0) {
+		if bucket == nil || len(bucket.sells) == 0 {
 			continue
 		}
 		variants = append(variants, buildVariant(key, bucket))
@@ -303,11 +299,8 @@ func (c *WarframeMarket) book(ctx context.Context, found item, platform string) 
 			bucket = &orderBucket{key: orderVariant}
 			book.buckets[orderVariant.String()] = bucket
 		}
-		switch order.Type {
-		case "sell":
+		if order.Type == "sell" {
 			bucket.sells = append(bucket.sells, order)
-		case "buy":
-			bucket.buys = append(bucket.buys, order)
 		}
 	}
 
@@ -326,28 +319,18 @@ func (c *WarframeMarket) book(ctx context.Context, found item, platform string) 
 }
 
 func buildVariant(key variantKey, bucket *orderBucket) Variant {
-	var sells, buys []marketOrder
+	var sells []marketOrder
 	if bucket != nil {
-		sells, buys = bucket.sells, bucket.buys
+		sells = bucket.sells
 	}
-	variant := Variant{
+	return Variant{
 		Rank:       key.rank,
 		Subtype:    key.subtype,
 		AmberStars: key.amber,
 		CyanStars:  key.cyan,
 		Charges:    key.charges,
 		Sell:       summarizeSells(sells),
-		Buy:        summarizeBuys(buys),
 	}
-	if variant.Sell.Best != nil && variant.Buy.Best != nil {
-		spread := round2(variant.Sell.Best.Unit - variant.Buy.Best.Unit)
-		variant.Spread = &spread
-		if variant.Sell.Best.Unit > 0 {
-			percent := round1(spread / variant.Sell.Best.Unit * 100)
-			variant.SpreadPercent = &percent
-		}
-	}
-	return variant
 }
 
 func summarizeSells(orders []marketOrder) Orders {
@@ -362,21 +345,6 @@ func summarizeSells(orders []marketOrder) Orders {
 		})
 	}
 	sort.SliceStable(listings, func(i, j int) bool { return listings[i].Unit < listings[j].Unit })
-	return summarizeListings(listings)
-}
-
-func summarizeBuys(orders []marketOrder) Orders {
-	listings := make([]Listing, 0, len(orders))
-	for _, order := range orders {
-		perTrade := perTradeOf(order)
-		listings = append(listings, Listing{
-			Platinum: order.Platinum,
-			PerTrade: perTrade,
-			Unit:     round2(float64(order.Platinum) / float64(perTrade)),
-			Quantity: order.Quantity,
-		})
-	}
-	sort.SliceStable(listings, func(i, j int) bool { return listings[i].Unit > listings[j].Unit })
 	return summarizeListings(listings)
 }
 
