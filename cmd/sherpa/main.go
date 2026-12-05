@@ -126,6 +126,8 @@ func runBot() {
 		VisionMaxMB:     config.Int("VISION_MAX_IMAGE_MB"),
 		VisionDetail:    config.String("VISION_DETAIL"),
 
+		RatingsEnabled: config.Bool("RATINGS_ENABLED"),
+
 		MemoryEnabled:          config.Bool("MEMORY_ENABLED"),
 		MemoryMaxFacts:         config.Int("MEMORY_MAX_FACTS"),
 		MemoryMaxFactChars:     config.Int("MEMORY_MAX_FACT_CHARS"),

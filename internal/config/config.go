@@ -58,6 +58,8 @@ func setDefaults() {
 	viper.SetDefault("VISION_MAX_IMAGE_MB", 8)
 	viper.SetDefault("VISION_DETAIL", "auto")
 
+	viper.SetDefault("RATINGS_ENABLED", true)
+
 	viper.SetDefault("MEMORY_ENABLED", true)
 	viper.SetDefault("MEMORY_MAX_FACTS", 8)
 	viper.SetDefault("MEMORY_MAX_FACT_CHARS", 200)

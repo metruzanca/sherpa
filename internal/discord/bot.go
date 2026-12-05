@@ -48,6 +48,8 @@ type Config struct {
 	VisionMaxMB     int
 	VisionDetail    string
 
+	RatingsEnabled bool
+
 	MemoryEnabled          bool
 	MemoryMaxFacts         int
 	MemoryMaxFactChars     int
@@ -82,6 +84,12 @@ type GuildErrorRecorder interface {
 	ClearGuildError(ctx context.Context, guildID string) error
 }
 
+// ResponseRatings records answer messages and the votes they receive.
+type ResponseRatings interface {
+	RecordAnswer(ctx context.Context, messageID, guildID, channelID, link string) error
+	SetResponseRating(ctx context.Context, messageID, vote, voterID string) (bool, error)
+}
+
 // Stats is a point-in-time snapshot of the bot counters.
 type Stats struct {
 	Answered   uint64
@@ -102,6 +110,7 @@ type Bot struct {
 	Users     UserTracker
 	Errors    GuildErrorRecorder
 	Memory    UserMemory
+	Ratings   ResponseRatings
 	Admin     http.Handler
 
 	limiter      *rateLimiter
@@ -130,6 +139,9 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 	session.Identify.Intents = discordgo.IntentsGuilds |
 		discordgo.IntentsGuildMessages |
 		discordgo.IntentMessageContent
+	if cfg.RatingsEnabled {
+		session.Identify.Intents |= discordgo.IntentsGuildMessageReactions
+	}
 
 	if cfg.ContextMessages <= 0 {
 		cfg.ContextMessages = 6
@@ -175,11 +187,13 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 	var users UserTracker
 	var recorder GuildErrorRecorder
 	var memory UserMemory
+	var ratings ResponseRatings
 	if store != nil {
 		access = store
 		users = store
 		recorder = store
 		memory = store
+		ratings = store
 	}
 
 	return &Bot{
@@ -193,6 +207,7 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 		Users:        users,
 		Errors:       recorder,
 		Memory:       memory,
+		Ratings:      ratings,
 		limiter:      newRateLimiter(cfg.RateLimit),
 		denial:       newRateLimiter(cfg.DenialCooldown),
 		busy:         newRateLimiter(30 * time.Second),
@@ -234,6 +249,9 @@ func (b *Bot) Start() error {
 	b.Session.AddHandler(guard("guild_create", b.onGuildCreate))
 	b.Session.AddHandler(guard("message", b.onMessage))
 	b.Session.AddHandler(guard("interaction", b.onInteraction))
+	if b.Config.RatingsEnabled {
+		b.Session.AddHandler(guard("reaction_add", b.onReactionAdd))
+	}
 	if err := b.Session.Open(); err != nil {
 		return fmt.Errorf("cannot open Discord session: %w", err)
 	}
@@ -808,7 +826,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
 		return
 	}
-	b.reply(s, m, response.Text)
+	last := b.reply(s, m, response.Text)
+	b.rateAnswer(s, m.GuildID, m.ChannelID, last)
 	b.answered.Add(1)
 	b.clearGuildError(m.GuildID)
 	b.saveTurns(m, resolvedPrompt, response.Text)
@@ -1062,8 +1081,9 @@ func (b *Bot) storeTurns(ctx context.Context, userID string, user, assistant kb.
 	return b.Memory.AppendTurn(ctx, userID, assistant, limits)
 }
 
-func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text string) {
+func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text string) *discordgo.Message {
 	chunks := chunkText(suppressLinkPreviews(text), 1990)
+	var last *discordgo.Message
 	for index, chunk := range chunks {
 		data := &discordgo.MessageSend{
 			Content: chunk,
@@ -1079,10 +1099,84 @@ func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text strin
 				GuildID:   m.GuildID,
 			}
 		}
-		if _, err := s.ChannelMessageSendComplex(m.ChannelID, data); err != nil {
+		sent, err := s.ChannelMessageSendComplex(m.ChannelID, data)
+		if err != nil {
 			log.Error("cannot send reply", "err", err, "guild", m.GuildID, "channel", m.ChannelID, "message", m.ID, "link", messageLink(m.GuildID, m.ChannelID, m.ID))
+			return last
+		}
+		last = sent
+	}
+	return last
+}
+
+const (
+	thumbsUp   = "👍"
+	thumbsDown = "👎"
+)
+
+// rateAnswer records the final message of an answer and seeds the rating
+// reactions on it, so players see that they can vote.
+func (b *Bot) rateAnswer(s *discordgo.Session, guildID, channelID string, message *discordgo.Message) {
+	if !b.Config.RatingsEnabled || b.Ratings == nil || message == nil || message.ID == "" {
+		return
+	}
+	link := messageLink(guildID, channelID, message.ID)
+	if link == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link)
+	cancel()
+	if err != nil {
+		log.Error("cannot record answer for rating", "err", err, "guild", guildID, "channel", channelID, "message", message.ID, "link", link)
+	}
+	go func() {
+		for _, emoji := range []string{thumbsUp, thumbsDown} {
+			if err := s.MessageReactionAdd(channelID, message.ID, emoji); err != nil {
+				log.Debug("cannot add rating reaction", "err", err, "emoji", emoji, "guild", guildID, "channel", channelID, "message", message.ID)
+			}
+		}
+	}()
+}
+
+// onReactionAdd stores a vote when a player reacts to a registered answer. The
+// bot ignores its own seed reactions.
+func (b *Bot) onReactionAdd(s *discordgo.Session, r *discordgo.MessageReactionAdd) {
+	if !b.Config.RatingsEnabled || b.Ratings == nil || r == nil || r.MessageReaction == nil {
+		return
+	}
+	if r.UserID == "" || (s.State != nil && s.State.User != nil && r.UserID == s.State.User.ID) {
+		return
+	}
+	vote := ratingVote(r.Emoji.Name)
+	if vote == "" {
+		return
+	}
+	messageID := r.MessageID
+	userID := r.UserID
+	guildID := r.GuildID
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		recorded, err := b.Ratings.SetResponseRating(ctx, messageID, vote, userID)
+		if err != nil {
+			log.Error("cannot store response rating", "err", err, "message", messageID, "vote", vote, "guild", guildID)
 			return
 		}
+		if recorded {
+			log.Info("answer rated", "message", messageID, "vote", vote, "guild", guildID, "user", userID)
+		}
+	}()
+}
+
+func ratingVote(name string) string {
+	switch strings.TrimSpace(name) {
+	case thumbsUp:
+		return "up"
+	case thumbsDown:
+		return "down"
+	default:
+		return ""
 	}
 }
 
@@ -1235,9 +1329,18 @@ func chunkText(text string, max int) []string {
 	return out
 }
 
+// invitePermissions covers reading and answering in channels plus the Add
+// Reactions permission used to seed rating votes.
+const invitePermissions = discordgo.PermissionViewChannel |
+	discordgo.PermissionSendMessages |
+	discordgo.PermissionEmbedLinks |
+	discordgo.PermissionReadMessageHistory |
+	discordgo.PermissionSendMessagesInThreads |
+	discordgo.PermissionAddReactions
+
 func inviteLink(botID string) string {
 	return "https://discord.com/oauth2/authorize?client_id=" + botID +
-		"&scope=bot%20applications.commands&permissions=274877991936"
+		"&scope=bot%20applications.commands&permissions=" + fmt.Sprint(invitePermissions)
 }
 
 type rateLimiter struct {

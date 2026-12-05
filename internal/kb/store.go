@@ -195,6 +195,7 @@ func (s *Store) migrate() error {
 		{apply: applyItemReleaseMigration},
 		{sql: schemaExtractorVersionSQL},
 		{sql: schemaUserMemorySQL},
+		{sql: schemaResponseRatingsSQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -478,6 +479,20 @@ CREATE INDEX IF NOT EXISTS idx_user_turns_user ON user_turns(user_id, id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_turns_source
 	ON user_turns(user_id, source_message_id, role)
 	WHERE source_message_id <> '';
+`
+
+const schemaResponseRatingsSQL = `
+CREATE TABLE response_ratings (
+	message_id TEXT PRIMARY KEY,
+	guild_id TEXT NOT NULL DEFAULT '',
+	channel_id TEXT NOT NULL DEFAULT '',
+	link TEXT NOT NULL,
+	vote TEXT NOT NULL DEFAULT '',
+	voter_id TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	rated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_response_ratings_vote ON response_ratings(vote, rated_at);
 `
 
 // Ping checks the database connection.

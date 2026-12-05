@@ -239,6 +239,8 @@ func (s *Server) newModel(r *http.Request) Model {
 		m.Page = "status"
 	case r.URL.Path == "/admin/usage":
 		m.Page = "usage"
+	case r.URL.Path == "/admin/ratings":
+		m.Page = "ratings"
 	case r.URL.Path == "/admin/login":
 		m.Page = "login"
 	case r.URL.Path == "/admin/guilds/new":

@@ -773,3 +773,40 @@ func TestAdminModuleServed(t *testing.T) {
 		t.Fatal("generated module does not mention SaveGuild")
 	}
 }
+
+func TestAdminRatingsPage(t *testing.T) {
+	server, store := newTestAdmin(t)
+	client := newClient(t, server)
+	client.login()
+
+	if err := store.UpsertGuild(context.Background(), kb.Guild{
+		ID:     testGuildID,
+		Name:   "Test Server",
+		APIKey: "sk-or-v1-key",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	channelID := "1578101939080536217"
+	upID := "1578551819225800807"
+	downID := "1578551819225800808"
+	upLink := "https://discord.com/channels/" + testGuildID + "/" + channelID + "/" + upID
+	downLink := "https://discord.com/channels/" + testGuildID + "/" + channelID + "/" + downID
+	for _, messageID := range []string{upID, downID} {
+		if err := store.RecordAnswer(context.Background(), messageID, testGuildID, channelID, "https://discord.com/channels/"+testGuildID+"/"+channelID+"/"+messageID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.SetResponseRating(context.Background(), upID, "up", testUserID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetResponseRating(context.Background(), downID, "down", testUserTwo); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := client.get("/admin/ratings")
+	for _, want := range []string{"Helpful", "Not helpful", "Test Server", upLink, downLink} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("ratings page missing %q:\n%s", want, body)
+		}
+	}
+}

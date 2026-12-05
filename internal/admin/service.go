@@ -76,6 +76,21 @@ type UsageData struct {
 	Query   string
 }
 
+// RatingView is one voted answer row.
+type RatingView struct {
+	Link      string
+	GuildID   string
+	GuildName string
+	VoterID   string
+	Rated     string
+}
+
+// RatingsData is everything the ratings page needs.
+type RatingsData struct {
+	Up   []RatingView
+	Down []RatingView
+}
+
 // ItemView is the loaded WFCD item snapshot.
 type ItemView struct {
 	Version     string
@@ -452,6 +467,44 @@ func (s *Server) loadUsage(ctx context.Context, query string) (UsageData, error)
 		})
 	}
 	return data, nil
+}
+
+func (s *Server) loadRatings(ctx context.Context) (RatingsData, error) {
+	up, down, err := s.store.ResponseRatings(ctx, 200)
+	if err != nil {
+		log.Error("admin ratings failed", "err", err)
+		return RatingsData{}, fmt.Errorf("cannot read ratings")
+	}
+	names := make(map[string]string)
+	guilds, err := s.store.ListGuilds(ctx)
+	if err != nil {
+		log.Error("admin ratings guilds failed", "err", err)
+	} else {
+		for _, guild := range guilds {
+			names[guild.ID] = guild.Name
+		}
+	}
+	return RatingsData{
+		Up:   ratingViews(up, names),
+		Down: ratingViews(down, names),
+	}, nil
+}
+
+func ratingViews(ratings []kb.ResponseRating, names map[string]string) []RatingView {
+	views := make([]RatingView, 0, len(ratings))
+	for _, rating := range ratings {
+		view := RatingView{
+			Link:      rating.Link,
+			GuildID:   rating.GuildID,
+			GuildName: names[rating.GuildID],
+			VoterID:   rating.VoterID,
+		}
+		if !rating.RatedAt.IsZero() {
+			view.Rated = rating.RatedAt.UTC().Format("2006-01-02 15:04")
+		}
+		views = append(views, view)
+	}
+	return views
 }
 
 func matchesUser(user kb.User, guildName, query string) bool {

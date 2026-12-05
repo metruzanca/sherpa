@@ -2174,6 +2174,535 @@ export function createUsagePage(id, props) {
   return wrapper;
 }
 
+const INITIAL_RatingsPage = {"Up":[],"Down":[],"Failure":"","SessionExpired":false};
+
+export function mountRatingsPage(root, __gothicParentDispatch) {
+  const saved = readComponentState(root);
+  let model = saved || cloneInitial(INITIAL_RatingsPage);
+  const devSaved = readDevComponentState(root);
+  if (devSaved) model = mergeDevState(model, devSaved);
+  let alive = true;
+  function emit(msg) {
+    if (__gothicParentDispatch && msg != null) __gothicParentDispatch(msg);
+  }
+  function render(model) {
+    ifBlockLocal(root, "0",
+      model.SessionExpired,
+      () => { const frag = document.createDocumentFragment();
+      const e0 = document.createElement("p");
+      e0.setAttribute("class", "error");
+      e0.appendChild(document.createComment("g:text:0:open"));
+      e0.appendChild(document.createTextNode(String(("Session expired."))));
+      e0.appendChild(document.createComment("g:text:0:close"));
+      const e1 = document.createElement("a");
+      e1.setAttribute("href", "/admin/login");
+      e1.appendChild(document.createTextNode("Log in again"));
+      e0.appendChild(e1);
+      e0.appendChild(document.createTextNode("."));
+    frag.appendChild(e0);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "0", ("Session expired."));
+   },
+      (region) => {  });
+    ifBlockLocal(root, "1",
+      model.Failure != "",
+      () => { const frag = document.createDocumentFragment();
+      const e2 = document.createElement("p");
+      e2.setAttribute("class", "error");
+      e2.appendChild(document.createComment("g:text:1:open"));
+      e2.appendChild(document.createTextNode(String(model.Failure)));
+      e2.appendChild(document.createComment("g:text:1:close"));
+    frag.appendChild(e2);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "1", model.Failure);
+   },
+      (region) => {  });
+    ifBlockLocal(root, "2",
+      !model.SessionExpired,
+      () => { const frag = document.createDocumentFragment();
+      const e3 = document.createElement("div");
+      e3.setAttribute("class", "piles");
+      const e4 = document.createElement("div");
+      e4.setAttribute("class", "card");
+      const e5 = document.createElement("h2");
+      e5.appendChild(document.createComment("g:text:2:open"));
+      e5.appendChild(document.createTextNode(String(("👍 Helpful"))));
+      e5.appendChild(document.createComment("g:text:2:close"));
+      e5.appendChild(document.createComment("g:text:3:open"));
+      e5.appendChild(document.createTextNode(String(" (")));
+      e5.appendChild(document.createComment("g:text:3:close"));
+      e5.appendChild(document.createComment("g:text:4:open"));
+      e5.appendChild(document.createTextNode(String(len((model.Up)))));
+      e5.appendChild(document.createComment("g:text:4:close"));
+      e5.appendChild(document.createComment("g:text:5:open"));
+      e5.appendChild(document.createTextNode(String(")")));
+      e5.appendChild(document.createComment("g:text:5:close"));
+      e4.appendChild(e5);
+      e4.appendChild(document.createComment("g:if:3:open"));
+      e4.appendChild(document.createComment("g:if:3:close"));
+      e3.appendChild(e4);
+      const e16 = document.createElement("div");
+      e16.setAttribute("class", "card");
+      const e17 = document.createElement("h2");
+      e17.appendChild(document.createComment("g:text:11:open"));
+      e17.appendChild(document.createTextNode(String(("👎 Not helpful"))));
+      e17.appendChild(document.createComment("g:text:11:close"));
+      e17.appendChild(document.createComment("g:text:12:open"));
+      e17.appendChild(document.createTextNode(String(" (")));
+      e17.appendChild(document.createComment("g:text:12:close"));
+      e17.appendChild(document.createComment("g:text:13:open"));
+      e17.appendChild(document.createTextNode(String(len((model.Down)))));
+      e17.appendChild(document.createComment("g:text:13:close"));
+      e17.appendChild(document.createComment("g:text:14:open"));
+      e17.appendChild(document.createTextNode(String(")")));
+      e17.appendChild(document.createComment("g:text:14:close"));
+      e16.appendChild(e17);
+      e16.appendChild(document.createComment("g:if:7:open"));
+      e16.appendChild(document.createComment("g:if:7:close"));
+      e3.appendChild(e16);
+    frag.appendChild(e3);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "2", ("👍 Helpful"));
+    textLocal(region, "3", " (");
+    textLocal(region, "4", len((model.Up)));
+    textLocal(region, "5", ")");
+    ifBlockLocal(region, "3",
+      len((model.Up)) == 0,
+      () => { const frag = document.createDocumentFragment();
+      const e6 = document.createElement("p");
+      e6.setAttribute("class", "muted");
+      e6.appendChild(document.createTextNode("No votes yet."));
+    frag.appendChild(e6);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e7 = document.createElement("div");
+      e7.setAttribute("class", "table-wrap");
+      const e8 = document.createElement("table");
+      const e9 = document.createElement("thead");
+      const e10 = document.createElement("tr");
+      const e11 = document.createElement("th");
+      e11.appendChild(document.createTextNode("Message"));
+      e10.appendChild(e11);
+      const e12 = document.createElement("th");
+      e12.appendChild(document.createTextNode("Guild"));
+      e10.appendChild(e12);
+      const e13 = document.createElement("th");
+      e13.appendChild(document.createTextNode("Voter"));
+      e10.appendChild(e13);
+      const e14 = document.createElement("th");
+      e14.appendChild(document.createTextNode("Voted"));
+      e10.appendChild(e14);
+      e9.appendChild(e10);
+      e8.appendChild(e9);
+      const e15 = document.createElement("tbody");
+      e15.appendChild(document.createComment("g:each:0:open"));
+      e15.appendChild(document.createComment("g:each:0:close"));
+      e8.appendChild(e15);
+      e7.appendChild(e8);
+    frag.appendChild(e7);
+    return frag; },
+      (region) => {  },
+      (region) => {   const renderList0 = listLocal(region, "0", (rating, __i0) => {
+    const e0 = document.createElement("tr");
+    const e1 = document.createElement("td");
+    const e2 = document.createElement("a");
+    e2.setAttribute("data-gothic-attr-0", "href");
+    e2.setAttribute("target", "_blank");
+    e2.setAttribute("rel", "noopener");
+    const e3 = document.createElement("code");
+    e3.appendChild(document.createComment("g:text:6:open"));
+    e3.appendChild(document.createTextNode(String(rating.Link)));
+    e3.appendChild(document.createComment("g:text:6:close"));
+    e2.appendChild(e3);
+    e1.appendChild(e2);
+    e0.appendChild(e1);
+    const e4 = document.createElement("td");
+    e4.appendChild(document.createComment("g:if:4:open"));
+    e4.appendChild(document.createComment("g:if:4:close"));
+    e0.appendChild(e4);
+    const e7 = document.createElement("td");
+    e7.appendChild(document.createComment("g:if:6:open"));
+    e7.appendChild(document.createComment("g:if:6:close"));
+    e0.appendChild(e7);
+    const e10 = document.createElement("td");
+    e10.appendChild(document.createComment("g:text:10:open"));
+    e10.appendChild(document.createTextNode(String(rating.Rated)));
+    e10.appendChild(document.createComment("g:text:10:close"));
+    e0.appendChild(e10);
+    attrLocal(e0, "0", rating.Link);
+    textLocal(e0, "6", rating.Link);
+    ifBlockLocal(e0, "4",
+      rating.GuildName != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:7:open"));
+    frag.appendChild(document.createTextNode(String(rating.GuildName)));
+    frag.appendChild(document.createComment("g:text:7:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:5:open"));
+    frag.appendChild(document.createComment("g:if:5:close"));
+    return frag; },
+      (region) => {   textLocal(region, "7", rating.GuildName);
+   },
+      (region) => {   ifBlockLocal(region, "5",
+      rating.GuildID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e5 = document.createElement("code");
+      e5.appendChild(document.createComment("g:text:8:open"));
+      e5.appendChild(document.createTextNode(String(rating.GuildID)));
+      e5.appendChild(document.createComment("g:text:8:close"));
+    frag.appendChild(e5);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e6 = document.createElement("span");
+      e6.setAttribute("class", "muted");
+      e6.appendChild(document.createTextNode("unknown"));
+    frag.appendChild(e6);
+    return frag; },
+      (region) => {   textLocal(region, "8", rating.GuildID);
+   },
+      (region) => {  });
+   });
+    ifBlockLocal(e0, "6",
+      rating.VoterID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e8 = document.createElement("code");
+      e8.appendChild(document.createComment("g:text:9:open"));
+      e8.appendChild(document.createTextNode(String(rating.VoterID)));
+      e8.appendChild(document.createComment("g:text:9:close"));
+    frag.appendChild(e8);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e9 = document.createElement("span");
+      e9.setAttribute("class", "muted");
+      e9.appendChild(document.createTextNode("unknown"));
+    frag.appendChild(e9);
+    return frag; },
+      (region) => {   textLocal(region, "9", rating.VoterID);
+   },
+      (region) => {  });
+    textLocal(e0, "10", rating.Rated);
+    return e0;
+  }, (node, rating, __i0) => {
+    attrLocal(node, "0", rating.Link);
+    textLocal(node, "6", rating.Link);
+    ifBlockLocal(node, "4",
+      rating.GuildName != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:7:open"));
+    frag.appendChild(document.createTextNode(String(rating.GuildName)));
+    frag.appendChild(document.createComment("g:text:7:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:5:open"));
+    frag.appendChild(document.createComment("g:if:5:close"));
+    return frag; },
+      (region) => {   textLocal(region, "7", rating.GuildName);
+   },
+      (region) => {   ifBlockLocal(region, "5",
+      rating.GuildID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e5 = document.createElement("code");
+      e5.appendChild(document.createComment("g:text:8:open"));
+      e5.appendChild(document.createTextNode(String(rating.GuildID)));
+      e5.appendChild(document.createComment("g:text:8:close"));
+    frag.appendChild(e5);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e6 = document.createElement("span");
+      e6.setAttribute("class", "muted");
+      e6.appendChild(document.createTextNode("unknown"));
+    frag.appendChild(e6);
+    return frag; },
+      (region) => {   textLocal(region, "8", rating.GuildID);
+   },
+      (region) => {  });
+   });
+    ifBlockLocal(node, "6",
+      rating.VoterID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e8 = document.createElement("code");
+      e8.appendChild(document.createComment("g:text:9:open"));
+      e8.appendChild(document.createTextNode(String(rating.VoterID)));
+      e8.appendChild(document.createComment("g:text:9:close"));
+    frag.appendChild(e8);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e9 = document.createElement("span");
+      e9.setAttribute("class", "muted");
+      e9.appendChild(document.createTextNode("unknown"));
+    frag.appendChild(e9);
+    return frag; },
+      (region) => {   textLocal(region, "9", rating.VoterID);
+   },
+      (region) => {  });
+    textLocal(node, "10", rating.Rated);
+  });
+  renderList0((model.Up));
+   });
+    textLocal(region, "11", ("👎 Not helpful"));
+    textLocal(region, "12", " (");
+    textLocal(region, "13", len((model.Down)));
+    textLocal(region, "14", ")");
+    ifBlockLocal(region, "7",
+      len((model.Down)) == 0,
+      () => { const frag = document.createDocumentFragment();
+      const e18 = document.createElement("p");
+      e18.setAttribute("class", "muted");
+      e18.appendChild(document.createTextNode("No votes yet."));
+    frag.appendChild(e18);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e19 = document.createElement("div");
+      e19.setAttribute("class", "table-wrap");
+      const e20 = document.createElement("table");
+      const e21 = document.createElement("thead");
+      const e22 = document.createElement("tr");
+      const e23 = document.createElement("th");
+      e23.appendChild(document.createTextNode("Message"));
+      e22.appendChild(e23);
+      const e24 = document.createElement("th");
+      e24.appendChild(document.createTextNode("Guild"));
+      e22.appendChild(e24);
+      const e25 = document.createElement("th");
+      e25.appendChild(document.createTextNode("Voter"));
+      e22.appendChild(e25);
+      const e26 = document.createElement("th");
+      e26.appendChild(document.createTextNode("Voted"));
+      e22.appendChild(e26);
+      e21.appendChild(e22);
+      e20.appendChild(e21);
+      const e27 = document.createElement("tbody");
+      e27.appendChild(document.createComment("g:each:1:open"));
+      e27.appendChild(document.createComment("g:each:1:close"));
+      e20.appendChild(e27);
+      e19.appendChild(e20);
+    frag.appendChild(e19);
+    return frag; },
+      (region) => {  },
+      (region) => {   const renderList1 = listLocal(region, "1", (rating, __i1) => {
+    const e0 = document.createElement("tr");
+    const e1 = document.createElement("td");
+    const e2 = document.createElement("a");
+    e2.setAttribute("data-gothic-attr-1", "href");
+    e2.setAttribute("target", "_blank");
+    e2.setAttribute("rel", "noopener");
+    const e3 = document.createElement("code");
+    e3.appendChild(document.createComment("g:text:15:open"));
+    e3.appendChild(document.createTextNode(String(rating.Link)));
+    e3.appendChild(document.createComment("g:text:15:close"));
+    e2.appendChild(e3);
+    e1.appendChild(e2);
+    e0.appendChild(e1);
+    const e4 = document.createElement("td");
+    e4.appendChild(document.createComment("g:if:8:open"));
+    e4.appendChild(document.createComment("g:if:8:close"));
+    e0.appendChild(e4);
+    const e7 = document.createElement("td");
+    e7.appendChild(document.createComment("g:if:10:open"));
+    e7.appendChild(document.createComment("g:if:10:close"));
+    e0.appendChild(e7);
+    const e10 = document.createElement("td");
+    e10.appendChild(document.createComment("g:text:19:open"));
+    e10.appendChild(document.createTextNode(String(rating.Rated)));
+    e10.appendChild(document.createComment("g:text:19:close"));
+    e0.appendChild(e10);
+    attrLocal(e0, "1", rating.Link);
+    textLocal(e0, "15", rating.Link);
+    ifBlockLocal(e0, "8",
+      rating.GuildName != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:16:open"));
+    frag.appendChild(document.createTextNode(String(rating.GuildName)));
+    frag.appendChild(document.createComment("g:text:16:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:9:open"));
+    frag.appendChild(document.createComment("g:if:9:close"));
+    return frag; },
+      (region) => {   textLocal(region, "16", rating.GuildName);
+   },
+      (region) => {   ifBlockLocal(region, "9",
+      rating.GuildID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e5 = document.createElement("code");
+      e5.appendChild(document.createComment("g:text:17:open"));
+      e5.appendChild(document.createTextNode(String(rating.GuildID)));
+      e5.appendChild(document.createComment("g:text:17:close"));
+    frag.appendChild(e5);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e6 = document.createElement("span");
+      e6.setAttribute("class", "muted");
+      e6.appendChild(document.createTextNode("unknown"));
+    frag.appendChild(e6);
+    return frag; },
+      (region) => {   textLocal(region, "17", rating.GuildID);
+   },
+      (region) => {  });
+   });
+    ifBlockLocal(e0, "10",
+      rating.VoterID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e8 = document.createElement("code");
+      e8.appendChild(document.createComment("g:text:18:open"));
+      e8.appendChild(document.createTextNode(String(rating.VoterID)));
+      e8.appendChild(document.createComment("g:text:18:close"));
+    frag.appendChild(e8);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e9 = document.createElement("span");
+      e9.setAttribute("class", "muted");
+      e9.appendChild(document.createTextNode("unknown"));
+    frag.appendChild(e9);
+    return frag; },
+      (region) => {   textLocal(region, "18", rating.VoterID);
+   },
+      (region) => {  });
+    textLocal(e0, "19", rating.Rated);
+    return e0;
+  }, (node, rating, __i1) => {
+    attrLocal(node, "1", rating.Link);
+    textLocal(node, "15", rating.Link);
+    ifBlockLocal(node, "8",
+      rating.GuildName != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:16:open"));
+    frag.appendChild(document.createTextNode(String(rating.GuildName)));
+    frag.appendChild(document.createComment("g:text:16:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:9:open"));
+    frag.appendChild(document.createComment("g:if:9:close"));
+    return frag; },
+      (region) => {   textLocal(region, "16", rating.GuildName);
+   },
+      (region) => {   ifBlockLocal(region, "9",
+      rating.GuildID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e5 = document.createElement("code");
+      e5.appendChild(document.createComment("g:text:17:open"));
+      e5.appendChild(document.createTextNode(String(rating.GuildID)));
+      e5.appendChild(document.createComment("g:text:17:close"));
+    frag.appendChild(e5);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e6 = document.createElement("span");
+      e6.setAttribute("class", "muted");
+      e6.appendChild(document.createTextNode("unknown"));
+    frag.appendChild(e6);
+    return frag; },
+      (region) => {   textLocal(region, "17", rating.GuildID);
+   },
+      (region) => {  });
+   });
+    ifBlockLocal(node, "10",
+      rating.VoterID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e8 = document.createElement("code");
+      e8.appendChild(document.createComment("g:text:18:open"));
+      e8.appendChild(document.createTextNode(String(rating.VoterID)));
+      e8.appendChild(document.createComment("g:text:18:close"));
+    frag.appendChild(e8);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e9 = document.createElement("span");
+      e9.setAttribute("class", "muted");
+      e9.appendChild(document.createTextNode("unknown"));
+    frag.appendChild(e9);
+    return frag; },
+      (region) => {   textLocal(region, "18", rating.VoterID);
+   },
+      (region) => {  });
+    textLocal(node, "19", rating.Rated);
+  });
+  renderList1((model.Down));
+   });
+   },
+      (region) => {  });
+  }
+
+  function update(m, msg) {
+    return [m, null];
+  }
+
+  function init() {
+    return null;
+  }
+
+  function dispatch(msg) {
+    if (!alive || !msg) return;
+    const result = update(model, msg);
+    model = result[0];
+    render(model);
+    writeDevComponentState(root, model);
+    if (result[1]) run(result[1]);
+  }
+  async function run(cmd) {
+    if (!cmd || !alive) return;
+    if (cmd.__gothicBatch) {
+      await Promise.all(cmd.__gothicBatch.map((sub) => run(sub)));
+      return;
+    }
+    if (cmd.__gothicSequence) {
+      for (const sub of cmd.__gothicSequence) {
+        if (!alive) return;
+        await run(sub);
+      }
+      return;
+    }
+    const msg = await cmd();
+    if (alive && msg) {
+      dispatch(msg);
+    }
+  }
+  async function load() {
+    try {
+      const loaded = await rpc("__gothic_load_RatingsPage");
+      if (!alive || !loaded) return;
+      model = loaded;
+      render(model);
+      writeDevComponentState(root, model);
+    } catch (_) {}
+  }
+  render(model);
+  writeDevComponentState(root, model);
+  load().then(() => { if (alive) run(init()); });
+  return { updateProps() {
+    if (!alive) return;
+    render(model);
+  }, destroy() { alive = false; } };
+}
+
+export function createRatingsPage(id) {
+  const wrapper = document.createElement('div');
+  wrapper.setAttribute('data-gothic-component', "RatingsPage");
+  wrapper.setAttribute('data-gothic-component-id', id);
+  const model = cloneInitial(INITIAL_RatingsPage);
+    const e0 = document.createElement("section");
+    e0.setAttribute("class", "page");
+    const e1 = document.createElement("div");
+    e1.setAttribute("class", "page-head");
+    const e2 = document.createElement("h1");
+    e2.appendChild(document.createTextNode("Ratings"));
+    e1.appendChild(e2);
+    e0.appendChild(e1);
+    e0.appendChild(document.createComment("g:if:0:open"));
+    e0.appendChild(document.createComment("g:if:0:close"));
+    e0.appendChild(document.createComment("g:if:1:open"));
+    e0.appendChild(document.createComment("g:if:1:close"));
+    e0.appendChild(document.createComment("g:if:2:open"));
+    e0.appendChild(document.createComment("g:if:2:close"));
+  wrapper.appendChild(e0);
+  return wrapper;
+}
+
 const INITIAL_GuildFormPage = {"ID":"","LoadedID":"","IsNew":false,"Name":"","Key":"","RolesText":"","MaskedKey":"","Users":0,"Uses":0,"LastSeen":"","LastErrorAt":"","LastErrorKind":"","HasError":false,"Message":"","Failure":"","Saving":false,"Testing":false,"NotFound":false,"SessionExpired":false};
 
 export function mountGuildFormPage(root, props, __gothicParentDispatch) {

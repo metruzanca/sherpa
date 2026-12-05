@@ -91,6 +91,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		if msg.Path == "/admin/usage" {
 			m.Page = "usage"
 		}
+		if msg.Path == "/admin/ratings" {
+			m.Page = "ratings"
+		}
 		if msg.Path == "/admin/login" {
 			m.Page = "login"
 		}
@@ -355,6 +358,39 @@ func (m UsageModel) Load(ctx context.Context, r *http.Request, props UsageProps)
 		return UsageModel{Failure: "Could not load usage."}, nil
 	}
 	return usageModel(data), nil
+}
+
+type RatingsModel struct {
+	Up             []RatingView
+	Down           []RatingView
+	Failure        string
+	SessionExpired bool
+}
+
+func (m RatingsModel) Init() gothic.Cmd { return nil }
+
+func (m RatingsModel) Update(msg gothic.Msg) (RatingsModel, gothic.Cmd) {
+	return m, nil
+}
+
+func (m RatingsModel) Load(ctx context.Context, r *http.Request) (RatingsModel, error) {
+	s := serverFromContext(ctx)
+	if s == nil {
+		return RatingsModel{Failure: "Admin is unavailable."}, nil
+	}
+	if _, ok := s.requestSession(ctx); !ok {
+		return RatingsModel{SessionExpired: true}, nil
+	}
+	data, err := s.loadRatings(ctx)
+	if err != nil {
+		return RatingsModel{Failure: "Could not load ratings."}, nil
+	}
+	return RatingsModel{Up: data.Up, Down: data.Down}, nil
+}
+
+type RatingPileProps struct {
+	Title   string
+	Ratings []RatingView
 }
 
 type GuildFormProps struct {
@@ -1031,6 +1067,63 @@ view UsagePage(model UsageModel, props UsageProps) {
 	</section>
 }
 
+view RatingPile(props RatingPileProps) {
+	<div class="card">
+		<h2>{ props.Title }{ " (" }{ len(props.Ratings) }{ ")" }</h2>
+		if len(props.Ratings) == 0 {
+			<p class="muted">No votes yet.</p>
+		} else {
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>Message</th><th>Guild</th><th>Voter</th><th>Voted</th></tr></thead>
+					<tbody>
+						for _, rating := range props.Ratings {
+							<tr>
+								<td><a href={ rating.Link } target="_blank" rel="noopener"><code>{ rating.Link }</code></a></td>
+								<td>
+									if rating.GuildName != "" {
+										{ rating.GuildName }
+									} else if rating.GuildID != "" {
+										<code>{ rating.GuildID }</code>
+									} else {
+										<span class="muted">unknown</span>
+									}
+								</td>
+								<td>
+									if rating.VoterID != "" {
+										<code>{ rating.VoterID }</code>
+									} else {
+										<span class="muted">unknown</span>
+									}
+								</td>
+								<td>{ rating.Rated }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}
+
+view RatingsPage(model RatingsModel) {
+	<section class="page">
+		<div class="page-head"><h1>Ratings</h1></div>
+		if model.SessionExpired {
+			<Expired message="Session expired." />
+		}
+		if model.Failure != "" {
+			<p class="error">{ model.Failure }</p>
+		}
+		if !model.SessionExpired {
+			<div class="piles">
+				<RatingPile title="👍 Helpful" ratings={ model.Up } />
+				<RatingPile title="👎 Not helpful" ratings={ model.Down } />
+			</div>
+		}
+	</section>
+}
+
 view GuildFormPage(model GuildFormModel, props GuildFormProps) {
 	<section class="page">
 		if model.SessionExpired {
@@ -1172,6 +1265,7 @@ view App(model Model) {
 				<nav>
 					<a href="/admin/" route class:active={ model.Page == "guilds" }>Guilds</a>
 					<a href="/admin/usage" route class:active={ model.Page == "usage" }>Usage</a>
+					<a href="/admin/ratings" route class:active={ model.Page == "ratings" }>Ratings</a>
 					<a href="/admin/status" route class:active={ model.Page == "status" }>Status</a>
 					<form method="post" action="/admin/logout" class="inline">
 						<input type="hidden" name="csrf_token" value={ model.CSRF } />
@@ -1186,6 +1280,8 @@ view App(model Model) {
 					<StatusPage />
 				} else if model.Page == "usage" {
 					<UsagePage query={ model.Query } />
+				} else if model.Page == "ratings" {
+					<RatingsPage />
 				} else if model.Page == "guild-new" {
 					<GuildFormPage id="" />
 				} else if model.Page == "guild-edit" {

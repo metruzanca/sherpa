@@ -741,3 +741,23 @@ func TestConversationContextKeepsNewestTurns(t *testing.T) {
 		t.Fatalf("expected the newest turn to be capped, got %d chars", len([]rune(got[2])))
 	}
 }
+
+func TestRatingVote(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "up", in: thumbsUp, want: "up"},
+		{name: "down", in: thumbsDown, want: "down"},
+		{name: "unrelated", in: "🔥", want: ""},
+		{name: "empty", in: "", want: ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := ratingVote(test.in); got != test.want {
+				t.Fatalf("ratingVote(%q) = %q, want %q", test.in, got, test.want)
+			}
+		})
+	}
+}

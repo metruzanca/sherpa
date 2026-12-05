@@ -270,6 +270,13 @@ a:focus-visible {
 	gap: 0.6rem;
 }
 
+.piles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+	gap: 1.1rem;
+	align-items: start;
+}
+
 .table-wrap {
 	overflow-x: auto;
 }
