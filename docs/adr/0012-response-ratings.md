@@ -8,6 +8,6 @@ The final message is recorded in `response_ratings` before the reactions are add
 
 One row is kept per answer, keyed by message ID. The newest vote wins; changing from thumbs up to thumbs down moves the answer between piles. Removing a reaction does not clear a stored vote, because the useful signal is the vote itself and reaction removal is hard to tell apart from a misclick.
 
-The admin page at `/admin/ratings` lists voted answers in two piles, helpful and not helpful, newest first. Each row links to the message in Discord, so review starts from the actual reply. Only the link and metadata are stored; answer text already lives in `user_turns` and is not duplicated here.
+The admin page at `/admin/ratings` lists voted answers in two piles, helpful and not helpful, newest first. Each row shows the text of the final message and links to it in Discord, so review starts from the actual reply without opening Discord just to identify it. Only the final message text is stored; the rest of a split answer is left in `user_turns`.
 
 `RATINGS_ENABLED` gates the feature and is on by default. When it is off, the bot does not request the reaction intent, does not add reactions, and does not read or write ratings. Existing rows stay visible in the admin UI. Seeding reactions needs the Add Reactions permission, which the invite link includes; a guild that invited an older build must grant it on the bot's role or votes cannot be cast.

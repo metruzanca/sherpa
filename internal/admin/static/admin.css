@@ -281,6 +281,12 @@ a:focus-visible {
 	overflow-x: auto;
 }
 
+.message-text {
+	max-width: 34rem;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 table {
 	width: 100%;
 	border-collapse: collapse;

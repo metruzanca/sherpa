@@ -1075,11 +1075,18 @@ view RatingPile(props RatingPileProps) {
 		} else {
 			<div class="table-wrap">
 				<table>
-					<thead><tr><th>Message</th><th>Guild</th><th>Voter</th><th>Voted</th></tr></thead>
+					<thead><tr><th>Message</th><th>Link</th><th>Guild</th><th>Voter</th><th>Voted</th></tr></thead>
 					<tbody>
 						for _, rating := range props.Ratings {
 							<tr>
-								<td><a href={ rating.Link } target="_blank" rel="noopener"><code>{ rating.Link }</code></a></td>
+								<td class="message-text">
+									if rating.Text != "" {
+										{ rating.Text }
+									} else {
+										<span class="muted">(no text)</span>
+									}
+								</td>
+								<td><a href={ rating.Link } target="_blank" rel="noopener">Open</a></td>
 								<td>
 									if rating.GuildName != "" {
 										{ rating.GuildName }

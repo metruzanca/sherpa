@@ -196,6 +196,7 @@ func (s *Store) migrate() error {
 		{sql: schemaExtractorVersionSQL},
 		{sql: schemaUserMemorySQL},
 		{sql: schemaResponseRatingsSQL},
+		{sql: schemaResponseRatingTextSQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -493,6 +494,10 @@ CREATE TABLE response_ratings (
 	rated_at TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_response_ratings_vote ON response_ratings(vote, rated_at);
+`
+
+const schemaResponseRatingTextSQL = `
+ALTER TABLE response_ratings ADD COLUMN text TEXT NOT NULL DEFAULT '';
 `
 
 // Ping checks the database connection.

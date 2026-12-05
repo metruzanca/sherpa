@@ -22,11 +22,12 @@ func TestResponseRatings(t *testing.T) {
 	ctx := context.Background()
 
 	link := "https://discord.com/channels/" + testRatingGuildID + "/" + testRatingChannelID + "/" + testRatingMessageID
-	if err := store.RecordAnswer(ctx, testRatingMessageID, testRatingGuildID, testRatingChannelID, link); err != nil {
+	const text = "Use Serration and Split Chamber first."
+	if err := store.RecordAnswer(ctx, testRatingMessageID, testRatingGuildID, testRatingChannelID, link, text); err != nil {
 		t.Fatal(err)
 	}
 	// Registering the same answer twice is harmless.
-	if err := store.RecordAnswer(ctx, testRatingMessageID, testRatingGuildID, testRatingChannelID, link); err != nil {
+	if err := store.RecordAnswer(ctx, testRatingMessageID, testRatingGuildID, testRatingChannelID, link, text); err != nil {
 		t.Fatal(err)
 	}
 
@@ -52,7 +53,7 @@ func TestResponseRatings(t *testing.T) {
 	if len(up) != 1 || len(down) != 0 {
 		t.Fatalf("unexpected piles: up=%d down=%d", len(up), len(down))
 	}
-	if up[0].Link != link || up[0].Vote != "up" || up[0].VoterID != testRatingUserID {
+	if up[0].Link != link || up[0].Text != text || up[0].Vote != "up" || up[0].VoterID != testRatingUserID {
 		t.Fatalf("unexpected rating %+v", up[0])
 	}
 
@@ -88,10 +89,10 @@ func TestRecordAnswerValidation(t *testing.T) {
 	defer store.Close()
 	ctx := context.Background()
 
-	if err := store.RecordAnswer(ctx, "bad", testRatingGuildID, testRatingChannelID, "https://discord.com/channels/1/2/3"); err == nil {
+	if err := store.RecordAnswer(ctx, "bad", testRatingGuildID, testRatingChannelID, "https://discord.com/channels/1/2/3", "text"); err == nil {
 		t.Fatal("invalid message id should fail")
 	}
-	if err := store.RecordAnswer(ctx, testRatingMessageID, testRatingGuildID, testRatingChannelID, ""); err == nil {
+	if err := store.RecordAnswer(ctx, testRatingMessageID, testRatingGuildID, testRatingChannelID, "", "text"); err == nil {
 		t.Fatal("empty link should fail")
 	}
 }

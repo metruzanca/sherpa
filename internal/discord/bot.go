@@ -86,7 +86,7 @@ type GuildErrorRecorder interface {
 
 // ResponseRatings records answer messages and the votes they receive.
 type ResponseRatings interface {
-	RecordAnswer(ctx context.Context, messageID, guildID, channelID, link string) error
+	RecordAnswer(ctx context.Context, messageID, guildID, channelID, link, text string) error
 	SetResponseRating(ctx context.Context, messageID, vote, voterID string) (bool, error)
 }
 
@@ -1125,7 +1125,7 @@ func (b *Bot) rateAnswer(s *discordgo.Session, guildID, channelID string, messag
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link)
+	err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link, normalizeChatLinks(message.Content))
 	cancel()
 	if err != nil {
 		log.Error("cannot record answer for rating", "err", err, "guild", guildID, "channel", channelID, "message", message.ID, "link", link)

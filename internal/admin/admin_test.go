@@ -791,8 +791,13 @@ func TestAdminRatingsPage(t *testing.T) {
 	downID := "1578551819225800808"
 	upLink := "https://discord.com/channels/" + testGuildID + "/" + channelID + "/" + upID
 	downLink := "https://discord.com/channels/" + testGuildID + "/" + channelID + "/" + downID
+	texts := map[string]string{
+		upID:   "Use Serration and Split Chamber first.",
+		downID: "This answer missed the point.",
+	}
 	for _, messageID := range []string{upID, downID} {
-		if err := store.RecordAnswer(context.Background(), messageID, testGuildID, channelID, "https://discord.com/channels/"+testGuildID+"/"+channelID+"/"+messageID); err != nil {
+		link := "https://discord.com/channels/" + testGuildID + "/" + channelID + "/" + messageID
+		if err := store.RecordAnswer(context.Background(), messageID, testGuildID, channelID, link, texts[messageID]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -804,7 +809,10 @@ func TestAdminRatingsPage(t *testing.T) {
 	}
 
 	_, body := client.get("/admin/ratings")
-	for _, want := range []string{"Helpful", "Not helpful", "Test Server", upLink, downLink} {
+	for _, want := range []string{
+		"Helpful", "Not helpful", "Test Server", upLink, downLink,
+		"Use Serration and Split Chamber first.", "This answer missed the point.",
+	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("ratings page missing %q:\n%s", want, body)
 		}
