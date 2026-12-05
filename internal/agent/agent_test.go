@@ -199,6 +199,7 @@ func TestPromptTreatsEndGameAsSteelPath(t *testing.T) {
 		`as Steel Path unlocked`,
 		"Skip early nodes and lead with Steel Path",
 		"name the Steel Path version of that node first",
+		"Do not recommend a boss or Assassination for a resource",
 		"offer to look at the build",
 		"Do not repeat options, advice, or caveats from an earlier turn",
 		"The user's stated level outranks the guide's audience tag",

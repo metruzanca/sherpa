@@ -265,7 +265,7 @@ questions:
     fact_type: mechanics
     context: [end game]
     answer_terms: [steel path]
-    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot]
+    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot, iliad, assassination]
     max_chars: 700
 
   - id: morphics-volume
@@ -273,7 +273,7 @@ questions:
     fact_type: mechanics
     context: [where to farm morphics, end game]
     answer_terms: [steel path]
-    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot]
+    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot, iliad, assassination]
     max_chars: 600
 
   - id: star-chart

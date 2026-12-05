@@ -53,11 +53,11 @@ Frames whose parts cost a mission currency get more of that currency on Steel Pa
 
 Resource Boosters do not raise any of these, because the wiki treats them as mission rewards. Steel Path is how you get more of them. Kullervo's Bane behaves the same, going from 4 to 6 up to 6 to 8 at his Duviri fight.
 
-## Boss parts are not resource drops
+## Bosses are for their own drops, not for planet resources
 
-An Assassination hands out the Warframe part as one roll on the boss table, so the drop chance bonus has nothing to work on. Acolytes also do not spawn in Assassinations.
+An Assassination hands out the Warframe part as one roll on the boss table, so the drop chance bonus has nothing to work on. Acolytes also do not spawn there, so Steel Path only makes the fight longer. Farm boss frames on normal mode.
 
-Steel Path only makes the boss fight longer. Farm boss frames on normal mode and save the toggle for missions that actually pay.
+The reverse is also true. Do not farm a boss for a resource that drops from the planet's regular enemies. One boss kill is a lucky roll or a long grind, while an endless defense or survival gives steady enemies and steady drops.
 
 ## Endless missions spawn at full squad rate even solo
 
