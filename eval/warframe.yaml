@@ -260,6 +260,22 @@ questions:
     expect_terms: [vainthorn]
     max_chars: 700
 
+  - id: morphics-endgame
+    question: where to farm morphics
+    fact_type: mechanics
+    context: [end game]
+    answer_terms: [steel path]
+    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot]
+    max_chars: 700
+
+  - id: morphics-volume
+    question: trying to get a lot of it fast
+    fact_type: mechanics
+    context: [where to farm morphics, end game]
+    answer_terms: [steel path]
+    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot]
+    max_chars: 600
+
   - id: star-chart
     question: What is the Star Chart?
     fact_type: mechanics

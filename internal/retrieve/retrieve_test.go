@@ -77,6 +77,9 @@ func TestBestQuestionUsesGuidance(t *testing.T) {
 	if !isAdviceQuery("how do I get lots of endo fast?", "mechanics") {
 		t.Fatal("farming questions should use the guidance lane")
 	}
+	if !isAdviceQuery("where to farm morphics", "mechanics") {
+		t.Fatal("where to farm questions should use the guidance lane")
+	}
 	if isAdviceQuery("what is a warframe?", "mechanics") {
 		t.Fatal("warframe must not match the farm marker")
 	}
@@ -172,6 +175,33 @@ func TestRetrieveGuidanceDrivesFacts(t *testing.T) {
 	}
 	if result.Weak {
 		t.Fatal("expected a confident result")
+	}
+}
+
+func TestRetrieveFollowUpKeepsAdviceGuidance(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "clan", Name: "Clan", Kind: "curated_markdown", Role: "guidance"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "clan", ExternalID: "steel-path-farming", Title: "Steel Path Farming",
+		ContentHash: "guide-3", FactType: "builds", Role: "guidance", Priority: 8,
+	}, []kb.ChunkInput{
+		{Heading: "Steel Path Farming > Bulk", Text: "A lot of resources come from Steel Path, where every drop chance doubles."},
+	})
+
+	engine := New(store, fakeEmbedder{}, Config{GuidanceLimit: 2, FactLimit: 4, GuidanceMaxChars: 5000})
+	result, err := engine.Retrieve(ctx, Options{
+		Query:    "trying to get a lot of it fast",
+		FactType: "mechanics",
+		Context:  []string{"where to farm morphics"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Guidance) != 1 || result.Guidance[0].Title != "Steel Path Farming" {
+		t.Fatalf("follow-up dropped the advice lane, got %#v", result.Guidance)
 	}
 }
 

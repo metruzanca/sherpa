@@ -110,6 +110,11 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 	intent := detectQueryIntent(opts.Query)
 	useGuidance := isAdviceQuery(opts.Query, opts.FactType)
+	if !useGuidance && len(opts.Context) > 0 {
+		// A short follow-up like "trying to get a lot of it fast" continues the
+		// advice thread of the turn before it.
+		useGuidance = isAdviceQuery(opts.Context[len(opts.Context)-1], opts.FactType)
+	}
 	searchQuery := expandAcquisitionQuery(opts.Query, intent)
 	if title, ok := e.latestNumberedTitle(ctx, opts.Query, &result); ok {
 		searchQuery += " " + title
@@ -752,6 +757,8 @@ func isAdviceQuery(query, factType string) bool {
 		"recommend", "improve", "fix my", "help me",
 		"which is better", "better than", "good on", "best for", "best",
 		"ranking", "rank the", "get lots", "how do i farm", "how to farm", "farming",
+		"where to farm", "where do i farm", "where can i farm", "where should i farm",
+		"best place to farm", "best node to farm",
 		"is it good", "is this good",
 	}
 	for _, marker := range markers {

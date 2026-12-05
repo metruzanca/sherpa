@@ -167,10 +167,10 @@ func TestPromptExpandsBroadOptionsQuestions(t *testing.T) {
 	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
 	for _, want := range []string{
 		"how-to question about getting or farming a resource or item",
-		"3 to 5 short options",
-		"least progress",
-		"end with one short question",
-		"Never ask more than one",
+		"Lead with the single best answer",
+		"at most 3 alternatives",
+		"Ask a question only when two answers would be materially different",
+		"Never ask twice in a conversation",
 		`is not an options question`,
 	} {
 		if !strings.Contains(prompt, want) {
@@ -179,6 +179,33 @@ func TestPromptExpandsBroadOptionsQuestions(t *testing.T) {
 	}
 	if strings.Contains(prompt, "not a list") {
 		t.Fatalf("prompt still tells the model not to give a list to options questions")
+	}
+	if strings.Contains(prompt, "end with one short question") {
+		t.Fatalf("prompt still forces a narrowing question on every options answer")
+	}
+}
+
+func TestPromptTreatsEndGameAsSteelPath(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{
+		Prompt:   "test",
+		Now:      time.Now(),
+		Guidance: []kb.Guidance{{Title: "Steel Path Farming", Audience: "returning"}},
+	})
+	for _, want := range []string{
+		`as Steel Path unlocked`,
+		"Skip early nodes and lead with Steel Path",
+		"name the Steel Path version of that node first",
+		"offer to look at the build",
+		"Do not repeat options, advice, or caveats from an earlier turn",
+		"The user's stated level outranks the guide's audience tag",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
 	}
 }
 
