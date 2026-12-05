@@ -246,6 +246,20 @@ questions:
     forbid_terms: [do you mean, assuming you mean, if you meant, did you mean, or something else]
     max_chars: 750
 
+  - id: steel-path-farm-why
+    question: Should I farm resources on Steel Path or normal mode?
+    fact_type: builds
+    expect_guidance: [Steel Path Farming]
+    expect_terms: [drop chance]
+    max_chars: 900
+
+  - id: steel-path-frame-farm
+    question: Is it faster to farm Dagath on Steel Path?
+    fact_type: builds
+    expect_guidance: [Steel Path Farming]
+    expect_terms: [vainthorn]
+    max_chars: 700
+
   - id: star-chart
     question: What is the Star Chart?
     fact_type: mechanics

@@ -64,6 +64,8 @@ Your Star Chart re-locks and you reopen it from E Prime. Some things stay open: 
 
 Archwing and Empyrean enemies get +50 levels instead of +100. Duviri enemies get +20 with no health or shield change. Nightmare missions, Syndicates and Invasions are unaffected.
 
+Which nodes are actually worth farming this way is a separate question, covered in the Steel Path farming guide.
+
 ## Fix your mods before you chase arcanes
 
 The awkward part of starting Steel Path is that weapon arcanes only drop inside Steel Path. That looks like a wall, but it is a small one.
