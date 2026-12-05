@@ -22,6 +22,8 @@ related_pages:
 
 Every Steel Path mission gives +100% resource drop chance and +100% mod drop chance over the same node in normal mode. That is the same modifier a Resource Drop Chance Booster gives, so it is double the drops for free.
 
+Steel Path is a toggle, not a separate Star Chart. Every normal mission and Dark Sector you can already farm has a Steel Path version, on the same node, with the same drop table.
+
 Once your build clears a node without slowing down, there is no reason to farm it on normal. Pick the node you would use anyway, toggle Steel Path on, and take the extra drops.
 
 ## The bonus stacks with boosters and Dark Sectors
