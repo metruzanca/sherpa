@@ -2,6 +2,9 @@ package agent
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -223,6 +226,36 @@ func TestPromptPlacesSherpaInSimarisSanctuary(t *testing.T) {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)
 		}
+	}
+}
+
+func TestAskAnswersWhenToolRoundsRunOut(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		if calls <= 3 {
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"query_item_stats","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Valkyr Prime has 1000 armor."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+		Items:    fakeItems{},
+	}
+	resp, err := a.Ask(context.Background(), Request{Prompt: "which warframes have armor", Now: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(resp.Text) == "" {
+		t.Fatal("tool rounds ran out and the answer was dropped")
+	}
+	if calls != 4 {
+		t.Fatalf("expected a final prose call after the tool rounds, got %d calls", calls)
 	}
 }
 

@@ -214,6 +214,24 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		message = next
 	}
 
+	// The model can spend every tool round still wanting another one, and then
+	// the reply is empty. Ask once for prose with tools disabled instead of
+	// dropping the answer.
+	if strings.TrimSpace(message.Content) == "" && len(message.ToolCalls) > 0 {
+		messages = append(messages, llm.Message{
+			Role:    "user",
+			Content: "Answer now with what you already have. Do not call any more tools.",
+		})
+		final, finalUsage, err := a.Client.ChatLimit(ctx, system, messages, nil, maxTokens)
+		if err != nil {
+			return Response{Usage: usage, ToolCalls: toolCalls}, err
+		}
+		usage.PromptTokens += finalUsage.PromptTokens
+		usage.CompletionTokens += finalUsage.CompletionTokens
+		usage.TotalTokens += finalUsage.TotalTokens
+		message = final
+	}
+
 	allowed := make(map[string]bool, len(req.Facts)+len(req.Guidance)+len(allowedExtra))
 	for _, chunk := range req.Facts {
 		if chunk.URL != "" && a.citationEnabled(chunk, req.FactType) {
