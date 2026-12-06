@@ -86,7 +86,7 @@ type GuildErrorRecorder interface {
 
 // ResponseRatings records answer messages and the votes they receive.
 type ResponseRatings interface {
-	RecordAnswer(ctx context.Context, messageID, guildID, channelID, link, text string) error
+	RecordAnswer(ctx context.Context, messageID, guildID, channelID, link, question, text string) error
 	SetResponseRating(ctx context.Context, messageID, vote, voterID string) (bool, error)
 }
 
@@ -827,7 +827,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 	last := b.reply(s, m, response.Text)
-	b.rateAnswer(s, m.GuildID, m.ChannelID, last)
+	b.rateAnswer(s, m.GuildID, m.ChannelID, prompt, last)
 	b.answered.Add(1)
 	b.clearGuildError(m.GuildID)
 	b.saveTurns(m, resolvedPrompt, response.Text)
@@ -1114,9 +1114,10 @@ const (
 	thumbsDown = "👎"
 )
 
-// rateAnswer records the final message of an answer and seeds the rating
-// reactions on it, so players see that they can vote.
-func (b *Bot) rateAnswer(s *discordgo.Session, guildID, channelID string, message *discordgo.Message) {
+// rateAnswer records the final message of an answer and the question it
+// answers, then seeds the rating reactions on it, so players see that they can
+// vote.
+func (b *Bot) rateAnswer(s *discordgo.Session, guildID, channelID, question string, message *discordgo.Message) {
 	if !b.Config.RatingsEnabled || b.Ratings == nil || message == nil || message.ID == "" {
 		return
 	}
@@ -1125,7 +1126,7 @@ func (b *Bot) rateAnswer(s *discordgo.Session, guildID, channelID string, messag
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link, normalizeChatLinks(message.Content))
+	err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link, question, normalizeChatLinks(message.Content))
 	cancel()
 	if err != nil {
 		log.Error("cannot record answer for rating", "err", err, "guild", guildID, "channel", channelID, "message", message.ID, "link", link)

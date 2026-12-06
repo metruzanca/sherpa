@@ -79,6 +79,7 @@ type UsageData struct {
 // RatingView is one voted answer row.
 type RatingView struct {
 	Link      string
+	Question  string
 	Text      string
 	GuildID   string
 	GuildName string
@@ -496,6 +497,7 @@ func ratingViews(ratings []kb.ResponseRating, names map[string]string) []RatingV
 	for _, rating := range ratings {
 		view := RatingView{
 			Link:      rating.Link,
+			Question:  rating.Question,
 			Text:      rating.Text,
 			GuildID:   rating.GuildID,
 			GuildName: names[rating.GuildID],

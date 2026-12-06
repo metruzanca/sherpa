@@ -13,6 +13,7 @@ type ResponseRating struct {
 	GuildID   string
 	ChannelID string
 	Link      string
+	Question  string
 	Text      string
 	Vote      string
 	VoterID   string
@@ -20,9 +21,10 @@ type ResponseRating struct {
 	RatedAt   time.Time
 }
 
-// RecordAnswer registers an answer message so votes on it can be stored. A
-// message that is already registered is left alone.
-func (s *Store) RecordAnswer(ctx context.Context, messageID, guildID, channelID, link, text string) error {
+// RecordAnswer registers an answer message and the question it replied to, so
+// votes on it can be stored. A message that is already registered is left
+// alone.
+func (s *Store) RecordAnswer(ctx context.Context, messageID, guildID, channelID, link, question, text string) error {
 	messageID = strings.TrimSpace(messageID)
 	if !validSnowflake(messageID) {
 		return fmt.Errorf("message id must be 15 to 22 digits")
@@ -32,13 +34,14 @@ func (s *Store) RecordAnswer(ctx context.Context, messageID, guildID, channelID,
 		return fmt.Errorf("message link is required")
 	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO response_ratings(message_id, guild_id, channel_id, link, text, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		INSERT INTO response_ratings(message_id, guild_id, channel_id, link, question, text, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(message_id) DO NOTHING
 	`, messageID,
 		strings.TrimSpace(guildID),
 		strings.TrimSpace(channelID),
 		link,
+		strings.TrimSpace(question),
 		strings.TrimSpace(text),
 		time.Now().UTC().Format(time.RFC3339),
 	)
@@ -97,7 +100,7 @@ func (s *Store) responseRatings(ctx context.Context, vote string, limit int) ([]
 		limit = 200
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT message_id, guild_id, channel_id, link, text, vote, voter_id, created_at, rated_at
+		SELECT message_id, guild_id, channel_id, link, question, text, vote, voter_id, created_at, rated_at
 		FROM response_ratings
 		WHERE vote = ?
 		ORDER BY rated_at DESC, message_id DESC
@@ -117,6 +120,7 @@ func (s *Store) responseRatings(ctx context.Context, vote string, limit int) ([]
 			&rating.GuildID,
 			&rating.ChannelID,
 			&rating.Link,
+			&rating.Question,
 			&rating.Text,
 			&rating.Vote,
 			&rating.VoterID,

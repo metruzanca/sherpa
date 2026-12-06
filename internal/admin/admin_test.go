@@ -795,9 +795,13 @@ func TestAdminRatingsPage(t *testing.T) {
 		upID:   "Use Serration and Split Chamber first.",
 		downID: "This answer missed the point.",
 	}
+	questions := map[string]string{
+		upID:   "What mods should I put on my rifle first?",
+		downID: "Why does my build not work?",
+	}
 	for _, messageID := range []string{upID, downID} {
 		link := "https://discord.com/channels/" + testGuildID + "/" + channelID + "/" + messageID
-		if err := store.RecordAnswer(context.Background(), messageID, testGuildID, channelID, link, texts[messageID]); err != nil {
+		if err := store.RecordAnswer(context.Background(), messageID, testGuildID, channelID, link, questions[messageID], texts[messageID]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -811,6 +815,7 @@ func TestAdminRatingsPage(t *testing.T) {
 	_, body := client.get("/admin/ratings")
 	for _, want := range []string{
 		"Helpful", "Not helpful", "Test Server", upLink, downLink,
+		"What mods should I put on my rifle first?", "Why does my build not work?",
 		"Use Serration and Split Chamber first.", "This answer missed the point.",
 	} {
 		if !strings.Contains(body, want) {

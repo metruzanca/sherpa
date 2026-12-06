@@ -197,6 +197,7 @@ func (s *Store) migrate() error {
 		{sql: schemaUserMemorySQL},
 		{sql: schemaResponseRatingsSQL},
 		{sql: schemaResponseRatingTextSQL},
+		{sql: schemaResponseRatingQuestionSQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -498,6 +499,10 @@ CREATE INDEX IF NOT EXISTS idx_response_ratings_vote ON response_ratings(vote, r
 
 const schemaResponseRatingTextSQL = `
 ALTER TABLE response_ratings ADD COLUMN text TEXT NOT NULL DEFAULT '';
+`
+
+const schemaResponseRatingQuestionSQL = `
+ALTER TABLE response_ratings ADD COLUMN question TEXT NOT NULL DEFAULT '';
 `
 
 // Ping checks the database connection.

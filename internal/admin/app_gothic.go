@@ -6065,7 +6065,16 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 				if err := write("<th>"); err != nil {
 					return err
 				}
-				if err := write("Message"); err != nil {
+				if err := write("Question"); err != nil {
+					return err
+				}
+				if err := write("</th>"); err != nil {
+					return err
+				}
+				if err := write("<th>"); err != nil {
+					return err
+				}
+				if err := write("Answer"); err != nil {
 					return err
 				}
 				if err := write("</th>"); err != nil {
@@ -6138,14 +6147,14 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					if err := write("<!--g:if:4:open-->"); err != nil {
 						return err
 					}
-					if rating.Text != "" {
+					if rating.Question != "" {
 						if err := write("<!--g:if:4:then-->"); err != nil {
 							return err
 						}
 						if err := write("<!--g:text:6:open-->"); err != nil {
 							return err
 						}
-						if err := write(html.EscapeString(fmt.Sprint(rating.Text))); err != nil {
+						if err := write(html.EscapeString(fmt.Sprint(rating.Question))); err != nil {
 							return err
 						}
 						if err := write("<!--g:text:6:close-->"); err != nil {
@@ -6167,7 +6176,7 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 						if err := write(">"); err != nil {
 							return err
 						}
-						if err := write("(no text)"); err != nil {
+						if err := write("(no question)"); err != nil {
 							return err
 						}
 						if err := write("</span>"); err != nil {
@@ -6175,6 +6184,63 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 						}
 					}
 					if err := write("<!--g:if:4:close-->"); err != nil {
+						return err
+					}
+					if err := write("</td>"); err != nil {
+						return err
+					}
+					if err := write("<td"); err != nil {
+						return err
+					}
+					if err := write(" class=\"message-text"); err != nil {
+						return err
+					}
+					if err := write("\""); err != nil {
+						return err
+					}
+					if err := write(">"); err != nil {
+						return err
+					}
+					if err := write("<!--g:if:5:open-->"); err != nil {
+						return err
+					}
+					if rating.Text != "" {
+						if err := write("<!--g:if:5:then-->"); err != nil {
+							return err
+						}
+						if err := write("<!--g:text:7:open-->"); err != nil {
+							return err
+						}
+						if err := write(html.EscapeString(fmt.Sprint(rating.Text))); err != nil {
+							return err
+						}
+						if err := write("<!--g:text:7:close-->"); err != nil {
+							return err
+						}
+					} else {
+						if err := write("<!--g:if:5:else-->"); err != nil {
+							return err
+						}
+						if err := write("<span"); err != nil {
+							return err
+						}
+						if err := write(" class=\"muted"); err != nil {
+							return err
+						}
+						if err := write("\""); err != nil {
+							return err
+						}
+						if err := write(">"); err != nil {
+							return err
+						}
+						if err := write("(no text)"); err != nil {
+							return err
+						}
+						if err := write("</span>"); err != nil {
+							return err
+						}
+					}
+					if err := write("<!--g:if:5:close-->"); err != nil {
 						return err
 					}
 					if err := write("</td>"); err != nil {
@@ -6210,50 +6276,50 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					if err := write("<td>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:5:open-->"); err != nil {
+					if err := write("<!--g:if:6:open-->"); err != nil {
 						return err
 					}
 					if rating.GuildName != "" {
-						if err := write("<!--g:if:5:then-->"); err != nil {
+						if err := write("<!--g:if:6:then-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:7:open-->"); err != nil {
+						if err := write("<!--g:text:8:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(rating.GuildName))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:7:close-->"); err != nil {
+						if err := write("<!--g:text:8:close-->"); err != nil {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:5:else-->"); err != nil {
+						if err := write("<!--g:if:6:else-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:if:6:open-->"); err != nil {
+						if err := write("<!--g:if:7:open-->"); err != nil {
 							return err
 						}
 						if rating.GuildID != "" {
-							if err := write("<!--g:if:6:then-->"); err != nil {
+							if err := write("<!--g:if:7:then-->"); err != nil {
 								return err
 							}
 							if err := write("<code>"); err != nil {
 								return err
 							}
-							if err := write("<!--g:text:8:open-->"); err != nil {
+							if err := write("<!--g:text:9:open-->"); err != nil {
 								return err
 							}
 							if err := write(html.EscapeString(fmt.Sprint(rating.GuildID))); err != nil {
 								return err
 							}
-							if err := write("<!--g:text:8:close-->"); err != nil {
+							if err := write("<!--g:text:9:close-->"); err != nil {
 								return err
 							}
 							if err := write("</code>"); err != nil {
 								return err
 							}
 						} else {
-							if err := write("<!--g:if:6:else-->"); err != nil {
+							if err := write("<!--g:if:7:else-->"); err != nil {
 								return err
 							}
 							if err := write("<span"); err != nil {
@@ -6275,11 +6341,11 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 								return err
 							}
 						}
-						if err := write("<!--g:if:6:close-->"); err != nil {
+						if err := write("<!--g:if:7:close-->"); err != nil {
 							return err
 						}
 					}
-					if err := write("<!--g:if:5:close-->"); err != nil {
+					if err := write("<!--g:if:6:close-->"); err != nil {
 						return err
 					}
 					if err := write("</td>"); err != nil {
@@ -6288,30 +6354,30 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					if err := write("<td>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:7:open-->"); err != nil {
+					if err := write("<!--g:if:8:open-->"); err != nil {
 						return err
 					}
 					if rating.VoterID != "" {
-						if err := write("<!--g:if:7:then-->"); err != nil {
+						if err := write("<!--g:if:8:then-->"); err != nil {
 							return err
 						}
 						if err := write("<code>"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:9:open-->"); err != nil {
+						if err := write("<!--g:text:10:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(rating.VoterID))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:9:close-->"); err != nil {
+						if err := write("<!--g:text:10:close-->"); err != nil {
 							return err
 						}
 						if err := write("</code>"); err != nil {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:7:else-->"); err != nil {
+						if err := write("<!--g:if:8:else-->"); err != nil {
 							return err
 						}
 						if err := write("<span"); err != nil {
@@ -6333,7 +6399,7 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 							return err
 						}
 					}
-					if err := write("<!--g:if:7:close-->"); err != nil {
+					if err := write("<!--g:if:8:close-->"); err != nil {
 						return err
 					}
 					if err := write("</td>"); err != nil {
@@ -6342,13 +6408,13 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					if err := write("<td>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:10:open-->"); err != nil {
+					if err := write("<!--g:text:11:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(rating.Rated))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:10:close-->"); err != nil {
+					if err := write("<!--g:text:11:close-->"); err != nil {
 						return err
 					}
 					if err := write("</td>"); err != nil {
@@ -6392,19 +6458,10 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 			if err := write("<h2>"); err != nil {
 				return err
 			}
-			if err := write("<!--g:text:11:open-->"); err != nil {
-				return err
-			}
-			if err := write(html.EscapeString(fmt.Sprint(("👎 Not helpful")))); err != nil {
-				return err
-			}
-			if err := write("<!--g:text:11:close-->"); err != nil {
-				return err
-			}
 			if err := write("<!--g:text:12:open-->"); err != nil {
 				return err
 			}
-			if err := write(html.EscapeString(fmt.Sprint(" ("))); err != nil {
+			if err := write(html.EscapeString(fmt.Sprint(("👎 Not helpful")))); err != nil {
 				return err
 			}
 			if err := write("<!--g:text:12:close-->"); err != nil {
@@ -6413,7 +6470,7 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 			if err := write("<!--g:text:13:open-->"); err != nil {
 				return err
 			}
-			if err := write(html.EscapeString(fmt.Sprint(len((model.Down))))); err != nil {
+			if err := write(html.EscapeString(fmt.Sprint(" ("))); err != nil {
 				return err
 			}
 			if err := write("<!--g:text:13:close-->"); err != nil {
@@ -6422,20 +6479,29 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 			if err := write("<!--g:text:14:open-->"); err != nil {
 				return err
 			}
-			if err := write(html.EscapeString(fmt.Sprint(")"))); err != nil {
+			if err := write(html.EscapeString(fmt.Sprint(len((model.Down))))); err != nil {
 				return err
 			}
 			if err := write("<!--g:text:14:close-->"); err != nil {
 				return err
 			}
+			if err := write("<!--g:text:15:open-->"); err != nil {
+				return err
+			}
+			if err := write(html.EscapeString(fmt.Sprint(")"))); err != nil {
+				return err
+			}
+			if err := write("<!--g:text:15:close-->"); err != nil {
+				return err
+			}
 			if err := write("</h2>"); err != nil {
 				return err
 			}
-			if err := write("<!--g:if:8:open-->"); err != nil {
+			if err := write("<!--g:if:9:open-->"); err != nil {
 				return err
 			}
 			if len((model.Down)) == 0 {
-				if err := write("<!--g:if:8:then-->"); err != nil {
+				if err := write("<!--g:if:9:then-->"); err != nil {
 					return err
 				}
 				if err := write("<p"); err != nil {
@@ -6457,7 +6523,7 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					return err
 				}
 			} else {
-				if err := write("<!--g:if:8:else-->"); err != nil {
+				if err := write("<!--g:if:9:else-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -6484,7 +6550,16 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 				if err := write("<th>"); err != nil {
 					return err
 				}
-				if err := write("Message"); err != nil {
+				if err := write("Question"); err != nil {
+					return err
+				}
+				if err := write("</th>"); err != nil {
+					return err
+				}
+				if err := write("<th>"); err != nil {
+					return err
+				}
+				if err := write("Answer"); err != nil {
 					return err
 				}
 				if err := write("</th>"); err != nil {
@@ -6554,24 +6629,81 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					if err := write(">"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:9:open-->"); err != nil {
+					if err := write("<!--g:if:10:open-->"); err != nil {
+						return err
+					}
+					if rating.Question != "" {
+						if err := write("<!--g:if:10:then-->"); err != nil {
+							return err
+						}
+						if err := write("<!--g:text:16:open-->"); err != nil {
+							return err
+						}
+						if err := write(html.EscapeString(fmt.Sprint(rating.Question))); err != nil {
+							return err
+						}
+						if err := write("<!--g:text:16:close-->"); err != nil {
+							return err
+						}
+					} else {
+						if err := write("<!--g:if:10:else-->"); err != nil {
+							return err
+						}
+						if err := write("<span"); err != nil {
+							return err
+						}
+						if err := write(" class=\"muted"); err != nil {
+							return err
+						}
+						if err := write("\""); err != nil {
+							return err
+						}
+						if err := write(">"); err != nil {
+							return err
+						}
+						if err := write("(no question)"); err != nil {
+							return err
+						}
+						if err := write("</span>"); err != nil {
+							return err
+						}
+					}
+					if err := write("<!--g:if:10:close-->"); err != nil {
+						return err
+					}
+					if err := write("</td>"); err != nil {
+						return err
+					}
+					if err := write("<td"); err != nil {
+						return err
+					}
+					if err := write(" class=\"message-text"); err != nil {
+						return err
+					}
+					if err := write("\""); err != nil {
+						return err
+					}
+					if err := write(">"); err != nil {
+						return err
+					}
+					if err := write("<!--g:if:11:open-->"); err != nil {
 						return err
 					}
 					if rating.Text != "" {
-						if err := write("<!--g:if:9:then-->"); err != nil {
+						if err := write("<!--g:if:11:then-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:15:open-->"); err != nil {
+						if err := write("<!--g:text:17:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(rating.Text))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:15:close-->"); err != nil {
+						if err := write("<!--g:text:17:close-->"); err != nil {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:9:else-->"); err != nil {
+						if err := write("<!--g:if:11:else-->"); err != nil {
 							return err
 						}
 						if err := write("<span"); err != nil {
@@ -6593,7 +6725,7 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 							return err
 						}
 					}
-					if err := write("<!--g:if:9:close-->"); err != nil {
+					if err := write("<!--g:if:11:close-->"); err != nil {
 						return err
 					}
 					if err := write("</td>"); err != nil {
@@ -6629,50 +6761,50 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					if err := write("<td>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:10:open-->"); err != nil {
+					if err := write("<!--g:if:12:open-->"); err != nil {
 						return err
 					}
 					if rating.GuildName != "" {
-						if err := write("<!--g:if:10:then-->"); err != nil {
+						if err := write("<!--g:if:12:then-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:16:open-->"); err != nil {
+						if err := write("<!--g:text:18:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(rating.GuildName))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:16:close-->"); err != nil {
+						if err := write("<!--g:text:18:close-->"); err != nil {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:10:else-->"); err != nil {
+						if err := write("<!--g:if:12:else-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:if:11:open-->"); err != nil {
+						if err := write("<!--g:if:13:open-->"); err != nil {
 							return err
 						}
 						if rating.GuildID != "" {
-							if err := write("<!--g:if:11:then-->"); err != nil {
+							if err := write("<!--g:if:13:then-->"); err != nil {
 								return err
 							}
 							if err := write("<code>"); err != nil {
 								return err
 							}
-							if err := write("<!--g:text:17:open-->"); err != nil {
+							if err := write("<!--g:text:19:open-->"); err != nil {
 								return err
 							}
 							if err := write(html.EscapeString(fmt.Sprint(rating.GuildID))); err != nil {
 								return err
 							}
-							if err := write("<!--g:text:17:close-->"); err != nil {
+							if err := write("<!--g:text:19:close-->"); err != nil {
 								return err
 							}
 							if err := write("</code>"); err != nil {
 								return err
 							}
 						} else {
-							if err := write("<!--g:if:11:else-->"); err != nil {
+							if err := write("<!--g:if:13:else-->"); err != nil {
 								return err
 							}
 							if err := write("<span"); err != nil {
@@ -6694,11 +6826,11 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 								return err
 							}
 						}
-						if err := write("<!--g:if:11:close-->"); err != nil {
+						if err := write("<!--g:if:13:close-->"); err != nil {
 							return err
 						}
 					}
-					if err := write("<!--g:if:10:close-->"); err != nil {
+					if err := write("<!--g:if:12:close-->"); err != nil {
 						return err
 					}
 					if err := write("</td>"); err != nil {
@@ -6707,30 +6839,30 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					if err := write("<td>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:12:open-->"); err != nil {
+					if err := write("<!--g:if:14:open-->"); err != nil {
 						return err
 					}
 					if rating.VoterID != "" {
-						if err := write("<!--g:if:12:then-->"); err != nil {
+						if err := write("<!--g:if:14:then-->"); err != nil {
 							return err
 						}
 						if err := write("<code>"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:18:open-->"); err != nil {
+						if err := write("<!--g:text:20:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(rating.VoterID))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:18:close-->"); err != nil {
+						if err := write("<!--g:text:20:close-->"); err != nil {
 							return err
 						}
 						if err := write("</code>"); err != nil {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:12:else-->"); err != nil {
+						if err := write("<!--g:if:14:else-->"); err != nil {
 							return err
 						}
 						if err := write("<span"); err != nil {
@@ -6752,7 +6884,7 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 							return err
 						}
 					}
-					if err := write("<!--g:if:12:close-->"); err != nil {
+					if err := write("<!--g:if:14:close-->"); err != nil {
 						return err
 					}
 					if err := write("</td>"); err != nil {
@@ -6761,13 +6893,13 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					if err := write("<td>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:19:open-->"); err != nil {
+					if err := write("<!--g:text:21:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(rating.Rated))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:19:close-->"); err != nil {
+					if err := write("<!--g:text:21:close-->"); err != nil {
 						return err
 					}
 					if err := write("</td>"); err != nil {
@@ -6790,7 +6922,7 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 					return err
 				}
 			}
-			if err := write("<!--g:if:8:close-->"); err != nil {
+			if err := write("<!--g:if:9:close-->"); err != nil {
 				return err
 			}
 			if err := write("</div>"); err != nil {
