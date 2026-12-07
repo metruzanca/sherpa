@@ -73,6 +73,21 @@ func TestTrackUser(t *testing.T) {
 	if !users[0].FirstSeen.Equal(firstSeen) {
 		t.Fatalf("first seen changed: %v vs %v", users[0].FirstSeen, firstSeen)
 	}
+
+	activity, err := store.UsageActivity(ctx, time.Now().UTC().AddDate(0, 0, -1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(activity) != 1 || activity[0].Uses != 2 {
+		t.Fatalf("unexpected daily uses %+v", activity)
+	}
+	start, err := store.UsageStart(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if start != time.Now().UTC().Format("2006-01-02") {
+		t.Fatalf("unexpected usage start %q", start)
+	}
 }
 
 func TestTrackUserRejectsInvalidID(t *testing.T) {

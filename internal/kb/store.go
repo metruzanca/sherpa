@@ -203,6 +203,7 @@ func (s *Store) migrate() error {
 		{sql: schemaResponseRatingQuestionSQL},
 		{sql: schemaSupersededBySQL},
 		{sql: schemaResponseRatingResolvedSQL},
+		{sql: schemaDailyUsesSQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -517,6 +518,13 @@ ALTER TABLE documents ADD COLUMN superseded_by TEXT NOT NULL DEFAULT '';
 const schemaResponseRatingResolvedSQL = `
 ALTER TABLE response_ratings ADD COLUMN resolved_at TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_response_ratings_open ON response_ratings(resolved_at, rated_at);
+`
+
+const schemaDailyUsesSQL = `
+CREATE TABLE daily_uses (
+	day TEXT PRIMARY KEY,
+	uses INTEGER NOT NULL DEFAULT 0
+);
 `
 
 // Ping checks the database connection.

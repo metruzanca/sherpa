@@ -162,7 +162,7 @@ func TestRatingTotalsAndActivity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if totals.Questions != 2 || totals.Up != 1 || totals.Down != 1 {
+	if totals.Up != 1 || totals.Down != 1 {
 		t.Fatalf("unexpected totals %+v", totals)
 	}
 
@@ -180,7 +180,7 @@ func TestRatingTotalsAndActivity(t *testing.T) {
 	if found == nil {
 		t.Fatalf("today missing from activity %+v", activity)
 	}
-	if found.Questions != 2 || found.Up != 1 || found.Down != 1 {
+	if found.Up != 1 || found.Down != 1 {
 		t.Fatalf("unexpected today activity %+v", found)
 	}
 

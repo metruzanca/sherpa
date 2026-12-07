@@ -37,7 +37,13 @@ func (s *Store) TrackUser(ctx context.Context, user User) error {
 		last = now
 	}
 
-	_, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("cannot begin user tracking: %w", err)
+	}
+	defer tx.Rollback()
+
+	_, err = tx.ExecContext(ctx, `
 		INSERT INTO users(user_id, username, display_name, guild_id, first_seen, last_seen, uses)
 		VALUES (?, ?, ?, ?, ?, ?, 1)
 		ON CONFLICT(user_id) DO UPDATE SET
@@ -55,6 +61,17 @@ func (s *Store) TrackUser(ctx context.Context, user User) error {
 	)
 	if err != nil {
 		return fmt.Errorf("cannot track user: %w", err)
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO daily_uses(day, uses) VALUES (?, 1)
+		ON CONFLICT(day) DO UPDATE SET uses = daily_uses.uses + 1
+	`, last.Format("2006-01-02"))
+	if err != nil {
+		return fmt.Errorf("cannot track daily use: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("cannot commit user tracking: %w", err)
 	}
 	return nil
 }

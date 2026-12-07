@@ -60,6 +60,50 @@ func (s *Store) UsageSummary(ctx context.Context) (UsageSummary, error) {
 	return summary, nil
 }
 
+// UsageActivity is one UTC day of tracked uses.
+type UsageActivity struct {
+	Day  string
+	Uses int
+}
+
+// UsageActivity returns per-day use counts on or after since.
+func (s *Store) UsageActivity(ctx context.Context, since time.Time) ([]UsageActivity, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT day, uses
+		FROM daily_uses
+		WHERE day >= ?
+		ORDER BY day
+	`, since.UTC().Format("2006-01-02"))
+	if err != nil {
+		return nil, fmt.Errorf("cannot read usage activity: %w", err)
+	}
+	defer rows.Close()
+
+	var activity []UsageActivity
+	for rows.Next() {
+		var day UsageActivity
+		if err := rows.Scan(&day.Day, &day.Uses); err != nil {
+			return nil, fmt.Errorf("cannot scan usage activity: %w", err)
+		}
+		activity = append(activity, day)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read usage activity: %w", err)
+	}
+	return activity, nil
+}
+
+// UsageStart returns the first day with tracked uses, or an empty string when
+// no uses have been recorded.
+func (s *Store) UsageStart(ctx context.Context) (string, error) {
+	var day string
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MIN(day), '') FROM daily_uses`).Scan(&day)
+	if err != nil {
+		return "", fmt.Errorf("cannot read usage start: %w", err)
+	}
+	return day, nil
+}
+
 // GuildUsageByGuild returns use counts grouped by guild.
 func (s *Store) GuildUsageByGuild(ctx context.Context) (map[string]GuildUsage, error) {
 	rows, err := s.db.QueryContext(ctx, `

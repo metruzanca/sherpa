@@ -75,11 +75,12 @@ func (d *Dashboard) Handler() http.Handler {
 
 type page struct {
 	Days           int
-	Questions      int
+	Questions      int64
 	Up             int
 	Down           int
-	Approval       string
-	ApprovalClass  string
+	Ratio          string
+	RatioClass     string
+	UsageSince     string
 	Updated        string
 	QuestionsChart chart
 	RatingsChart   chart
@@ -90,38 +91,58 @@ func (d *Dashboard) render(w http.ResponseWriter, r *http.Request) {
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).
 		AddDate(0, 0, -(windowDays - 1))
 
-	totals, err := d.store.RatingTotals(r.Context())
+	usage, err := d.store.UsageSummary(r.Context())
 	if err != nil {
-		log.Error("dashboard totals failed", "err", err)
+		log.Error("dashboard usage failed", "err", err)
 		http.Error(w, "stats unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	rows, err := d.store.RatingActivity(r.Context(), start)
+	usageDays, err := d.store.UsageActivity(r.Context(), start)
 	if err != nil {
-		log.Error("dashboard activity failed", "err", err)
+		log.Error("dashboard usage activity failed", "err", err)
+		http.Error(w, "stats unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	totals, err := d.store.RatingTotals(r.Context())
+	if err != nil {
+		log.Error("dashboard rating totals failed", "err", err)
+		http.Error(w, "stats unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	ratingDays, err := d.store.RatingActivity(r.Context(), start)
+	if err != nil {
+		log.Error("dashboard rating activity failed", "err", err)
 		http.Error(w, "stats unavailable", http.StatusServiceUnavailable)
 		return
 	}
 
-	days := buildDays(rows, start, windowDays)
-	approval := "—"
-	approvalClass := ""
-	votes := totals.Up + totals.Down
-	if votes > 0 {
-		approval = fmt.Sprintf("%d%%", totals.Up*100/votes)
+	days := buildDays(usageDays, ratingDays, start, windowDays)
+	ratio := "—"
+	ratioClass := ""
+	if totals.Up+totals.Down > 0 {
+		ratio = fmt.Sprintf("%d : %d", totals.Up, totals.Down)
 		if totals.Up >= totals.Down {
-			approvalClass = "up"
+			ratioClass = "up"
 		} else {
-			approvalClass = "down"
+			ratioClass = "down"
+		}
+	}
+	since := ""
+	if day, err := d.store.UsageStart(r.Context()); err != nil {
+		log.Error("dashboard usage start failed", "err", err)
+	} else if day != "" {
+		if first, err := time.Parse("2006-01-02", day); err == nil {
+			since = first.Format("Jan 2")
 		}
 	}
 	data := page{
 		Days:           windowDays,
-		Questions:      totals.Questions,
+		Questions:      usage.TotalUses,
 		Up:             totals.Up,
 		Down:           totals.Down,
-		Approval:       approval,
-		ApprovalClass:  approvalClass,
+		Ratio:          ratio,
+		RatioClass:     ratioClass,
+		UsageSince:     since,
 		Updated:        now.Format("2006-01-02 15:04 MST"),
 		QuestionsChart: questionsChart(days),
 		RatingsChart:   ratingsChart(days),
@@ -142,22 +163,26 @@ type dayStat struct {
 	Down      int
 }
 
-func buildDays(rows []kb.RatingActivity, start time.Time, count int) []dayStat {
-	byDay := make(map[string]kb.RatingActivity, len(rows))
-	for _, row := range rows {
-		byDay[row.Day] = row
+func buildDays(usage []kb.UsageActivity, ratings []kb.RatingActivity, start time.Time, count int) []dayStat {
+	usesByDay := make(map[string]int, len(usage))
+	for _, row := range usage {
+		usesByDay[row.Day] = row.Uses
+	}
+	ratingsByDay := make(map[string]kb.RatingActivity, len(ratings))
+	for _, row := range ratings {
+		ratingsByDay[row.Day] = row
 	}
 	days := make([]dayStat, 0, count)
 	for i := 0; i < count; i++ {
 		day := start.AddDate(0, 0, i)
 		key := day.Format("2006-01-02")
-		row := byDay[key]
+		rating := ratingsByDay[key]
 		days = append(days, dayStat{
 			Day:       key,
 			Short:     day.Format("Jan 2"),
-			Questions: row.Questions,
-			Up:        row.Up,
-			Down:      row.Down,
+			Questions: usesByDay[key],
+			Up:        rating.Up,
+			Down:      rating.Down,
 		})
 	}
 	return days

@@ -25,24 +25,27 @@ func newTestStore(t *testing.T) *kb.Store {
 
 func TestBuildDays(t *testing.T) {
 	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	rows := []kb.RatingActivity{
-		{Day: "2026-12-01", Questions: 3, Up: 2, Down: 1},
-		{Day: "2026-12-03", Questions: 1},
+	usage := []kb.UsageActivity{
+		{Day: "2026-12-01", Uses: 7},
 	}
-	days := buildDays(rows, start, 5)
+	ratings := []kb.RatingActivity{
+		{Day: "2026-12-01", Up: 2, Down: 1},
+		{Day: "2026-12-03", Up: 1, Down: 2},
+	}
+	days := buildDays(usage, ratings, start, 5)
 	if len(days) != 5 {
 		t.Fatalf("unexpected day count %d", len(days))
 	}
 	if days[0].Day != "2026-12-01" || days[0].Short != "Dec 1" {
 		t.Fatalf("unexpected first day %+v", days[0])
 	}
-	if days[0].Questions != 3 || days[0].Up != 2 || days[0].Down != 1 {
+	if days[0].Questions != 7 || days[0].Up != 2 || days[0].Down != 1 {
 		t.Fatalf("unexpected first day counts %+v", days[0])
 	}
 	if days[1].Day != "2026-12-02" || days[1].Questions != 0 || days[1].Up != 0 || days[1].Down != 0 {
 		t.Fatalf("gap day was not filled %+v", days[1])
 	}
-	if days[2].Questions != 1 {
+	if days[2].Questions != 0 || days[2].Up != 1 || days[2].Down != 2 {
 		t.Fatalf("unexpected third day %+v", days[2])
 	}
 }
@@ -85,6 +88,9 @@ func TestHandler(t *testing.T) {
 	if _, err := store.SetResponseRating(ctx, messageID, "up", "user"); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.TrackUser(ctx, kb.User{ID: "423456789012345678", Username: "tester", GuildID: "1"}); err != nil {
+		t.Fatal(err)
+	}
 
 	server := httptest.NewServer(New(store).Handler())
 	defer server.Close()
@@ -102,8 +108,8 @@ func TestHandler(t *testing.T) {
 		t.Fatalf("status = %d", res.StatusCode)
 	}
 	for _, want := range []string{
-		"Questions answered", "Helpful votes", "Not helpful votes", "Positive ratings",
-		`href="/admin/"`, `/static/dashboard.css`, "Questions answered per day",
+		"Questions asked", "Helpful votes", "Not helpful votes", "Rating ratio", "1 : 0",
+		"Daily counts since", `href="/admin/"`, `/static/dashboard.css`, "Questions asked per day",
 	} {
 		if !strings.Contains(string(body), want) {
 			t.Fatalf("page missing %q", want)
