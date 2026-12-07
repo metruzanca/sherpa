@@ -15,7 +15,7 @@ related_pages:
 
 # Unlocking Steel Path
 
-## What you need, in one line
+## Clear the pre-New War Star Chart to unlock Steel Path
 
 Clear every Star Chart node that existed before The New War, then talk to Teshin in any Relay and pick "Steel Path?".
 
@@ -76,8 +76,8 @@ The initial arcane grind is mostly a matter of doing incursions and killing Acol
 
 Six incursions per day, resetting at 00:00 UTC, 5 Steel Essence each. Completing one also unlocks that node on Steel Path, so they double as Star Chart cleanup. You can join an incursion on a node you have not unlocked yet.
 
-## Hunt Acolytes for arcanes
+## Acolytes pay Steel Essence and arcanes
 
 Acolytes spawn every 3 to 7 minutes depending on kill rate, roughly every 4.5 minutes in Survival. Each drops 2 Steel Essence plus one random Steel Path arcane.
 
-They do not spawn in Archwing, Assassination, Ascension, Duviri or Empyrean. Kills by Specters or On Call crew do not summon them.
+They do not spawn in Archwing, Assassination, Ascension, Duviri or Empyrean. The arcane pools and adapters are covered in Primary and Secondary Arcanes.

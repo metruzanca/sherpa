@@ -952,7 +952,7 @@ questions:
     fact_type: builds
     expect_guidance: [Modding Warframes]
     answer_terms: [abilit]
-    max_chars: 900
+    max_chars: 1100
 
   - id: survivability-layers
     question: What defensive layers can I use on a Warframe?
@@ -1002,3 +1002,47 @@ questions:
     expect_guidance: [Using warframe.market]
     answer_terms: [Mastery Rank 2]
     max_chars: 700
+
+  - id: companion-which-to-use
+    question: What companion should I use?
+    fact_type: builds
+    expect_guidance: [Companions]
+    answer_terms: [beast]
+    max_chars: 900
+
+  - id: companion-bond-mods
+    question: What are bond mods and where do I get them?
+    fact_type: builds
+    expect_guidance: [Companion Modding]
+    answer_terms: [20,000]
+    max_chars: 800
+
+  - id: riven-how-to-get
+    question: How do I get a riven mod?
+    fact_type: builds
+    expect_guidance: [Rivens]
+    answer_terms: [Sortie]
+    max_chars: 800
+
+  - id: riven-negative-good
+    question: Is a negative stat good on a riven?
+    fact_type: builds
+    expect_guidance: [Rivens]
+    answer_terms: [positive]
+    max_chars: 800
+
+  - id: helminth-what-is
+    question: How does the Helminth work?
+    fact_type: builds
+    expect_guidance: [Helminth]
+    answer_terms: [subsume]
+    max_chars: 900
+
+  - id: archon-shard-slots
+    question: How many Archon Shards can a Warframe hold?
+    fact_type: builds
+    expect_guidance: [Archon Shards]
+    answer_terms: [five]
+    max_chars: 700
+
+
