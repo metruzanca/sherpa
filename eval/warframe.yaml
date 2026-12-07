@@ -174,6 +174,22 @@ questions:
     expect_terms: [forma]
     max_chars: 900
 
+  - id: melee-vitrica-build
+    question: How should I build Vitrica?
+    fact_type: builds
+    expect_guidance: [Melee Builds]
+    expect_sources: [Vitrica]
+    answer_terms: [hybrid]
+    forbid_terms: ["for status, not crit"]
+    max_chars: 1200
+
+  - id: melee-heavy-attack-build
+    question: How should I build a heavy attack melee?
+    fact_type: builds
+    expect_guidance: [Melee Builds]
+    answer_terms: [heavy attack]
+    max_chars: 1200
+
   - id: forma-use
     question: What is Forma used for?
     fact_type: items
