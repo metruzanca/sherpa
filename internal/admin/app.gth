@@ -1138,48 +1138,45 @@ view RatingPile(props RatingPileProps) {
 		if len(props.Ratings) == 0 {
 			<p class="muted">No votes yet.</p>
 		} else {
-			<div class="table-wrap">
-				<table>
-					<thead><tr><th>Question</th><th>Answer</th><th>Link</th><th>Guild</th><th>Voter</th><th>Voted</th></tr></thead>
-					<tbody>
-						for _, rating := range props.Ratings {
-							<tr>
-								<td class="message-text">
-									if rating.Question != "" {
-										{ rating.Question }
-									} else {
-										<span class="muted">(no question)</span>
-									}
-								</td>
-								<td class="message-text">
-									if rating.Text != "" {
-										{ rating.Text }
-									} else {
-										<span class="muted">(no text)</span>
-									}
-								</td>
-								<td><a href={ rating.Link } target="_blank" rel="noopener">Open</a></td>
-								<td>
-									if rating.GuildName != "" {
-										{ rating.GuildName }
-									} else if rating.GuildID != "" {
-										<code>{ rating.GuildID }</code>
-									} else {
-										<span class="muted">unknown</span>
-									}
-								</td>
-								<td>
-									if rating.VoterID != "" {
-										<code>{ rating.VoterID }</code>
-									} else {
-										<span class="muted">unknown</span>
-									}
-								</td>
-								<td>{ rating.Rated }</td>
-							</tr>
-						}
-					</tbody>
-				</table>
+			<div class="rating-list">
+				for _, rating := range props.Ratings {
+					<div class="rating">
+						<div class="rating-block">
+							<span class="rating-label">Question</span>
+							if rating.Question != "" {
+								<p class="rating-text">{ rating.Question }</p>
+							} else {
+								<p class="rating-text muted">(no question)</p>
+							}
+						</div>
+						<div class="rating-block">
+							<span class="rating-label">Answer</span>
+							if rating.Text != "" {
+								<p class="rating-text">{ rating.Text }</p>
+							} else {
+								<p class="rating-text muted">(no text)</p>
+							}
+						</div>
+						<div class="rating-meta">
+							<a href={ rating.Link } target="_blank" rel="noopener">Open in Discord</a>
+							<span>
+								if rating.GuildName != "" {
+									{ rating.GuildName }
+								} else if rating.GuildID != "" {
+									<code>{ rating.GuildID }</code>
+								} else {
+									<span class="muted">unknown guild</span>
+								}
+							</span>
+							if rating.VoterID != "" {
+								<span>Voter <code>{ rating.VoterID }</code></span>
+							}
+							if rating.Rated != "" {
+								<span>{ rating.Rated }</span>
+							}
+						</div>
+					</div>
+				}
 			</div>
 		}
 	</div>

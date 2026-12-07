@@ -287,6 +287,52 @@ a:focus-visible {
 	overflow-wrap: anywhere;
 }
 
+.rating-list {
+	display: grid;
+	gap: 0.8rem;
+}
+
+.rating {
+	display: grid;
+	gap: 0.55rem;
+	padding: 0.85rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--bg);
+}
+
+.rating-block {
+	display: grid;
+	gap: 0.15rem;
+}
+
+.rating-label {
+	color: var(--muted);
+	font-size: 0.72rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.rating-text {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.rating-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.9rem;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.rating-meta a {
+	text-decoration: none;
+}
+
 table {
 	width: 100%;
 	border-collapse: collapse;
