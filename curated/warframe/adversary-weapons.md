@@ -22,7 +22,7 @@ related_pages:
 
 Every adversary weapon rolls a bonus element worth 25 to 60 percent of base damage, capped at 60. The bonus counts as base damage, so elemental mods scale from it.
 
-Kuva weapons and ranged Tenet weapons arrive in the Foundry when you vanquish a Lich or Sister, with no MR gate. Coda weapons are bought from Eleanor with Live Heartcells, and the MR gate applies.
+Kuva weapons and ranged Tenet weapons arrive in the Foundry when you vanquish a Lich or Sister, with no equip gate beyond the MR5 needed to create the adversary. Coda weapons are bought from Eleanor with Live Heartcells, and the MR gate applies.
 
 ## Pick the element for the build, not the weapon family
 

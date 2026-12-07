@@ -17,7 +17,7 @@ related_pages:
 
 ## Pick by Mastery Rank, not by a tier list
 
-Mastery Rank is a hard gate. You cannot equip a weapon above your rank, so the best weapon for you is the best one you are allowed to use right now. A weapon from an earlier rank often beats the next one you unlock, so do not assume later is better.
+For base weapons from the Market or a blueprint, Mastery Rank is a hard gate. You cannot craft or buy one above your rank, so the best weapon for you is the best one you are allowed to use right now. A weapon from an earlier rank often beats the next one you unlock, so do not assume later is better.
 
 This list is base weapons only. It skips Primes, Kuva and Tenet variants on purpose. The point is to learn what makes a weapon good before you spend resources chasing upgrades.
 
@@ -25,7 +25,7 @@ This list is base weapons only. It skips Primes, Kuva and Tenet variants on purp
 
 Nataruk, Broken War and Xoris all come from quests, cost nothing, and arrive with a free Orokin Catalyst. The Catalyst doubles mod capacity, which matters more early than raw stats.
 
-Nataruk is the reward at the end of The New War and has no Mastery Rank requirement at all. Broken War is the reward from The Second Dream and is MR0 with two V polarities already installed. Xoris is MR4 from The Deadlock Protocol and is a heavy attack weapon.
+Nataruk is the reward at the end of The New War and has no Mastery Rank requirement at all. Broken War is the reward from The Second Dream and arrives with two V polarities already installed. Xoris is MR4 from The Deadlock Protocol and is a heavy attack weapon.
 
 Broken War shows MR10 on the wiki. That figure is the requirement for crafting extra copies, not for the quest reward.
 
