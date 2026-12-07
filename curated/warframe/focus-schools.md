@@ -56,3 +56,27 @@ Last Gasp lets you revive yourself: when your Warframe goes down, press X and ge
 ## Take Far Sling and Void Flow for operator speed
 
 If you only care about moving fast as the operator, especially upward, take the Far Sling passive from Naramon and the Void Flow passive from Zenurik. Both are Waybound, so they work together from any school.
+
+## A lens converts 2% to 5.5% of affinity into Focus
+
+A Focus Lens turns a share of the affinity earned on one piece of gear into Focus points for its school. A regular lens converts 2%, Greater 3%, Eidolon 4.25%, and Lua 5.5%.
+
+The lens only installs on a rank 30 or rank 40 item, so level the gear first. Polarizing that item drops it back below max rank and Focus stops until it is releveled.
+
+## Convergence Orbs multiply Focus gain by 10 for 45 seconds
+
+A yellow Convergence Orb appears during a mission when you have a lens equipped. Picking it up multiplies converted Focus by 10 for 45 seconds and grants 5,000 Focus to the active school.
+
+It disappears on death or at the daily cap, so grab it and keep killing. Chasing the orb is worth more than any single lens upgrade.
+
+## Sanctuary Onslaught is the usual Focus farm
+
+Sanctuary Onslaught spawns dense enemies in a closed arena and grants a Convergence Orb at the start of each zone after the first. That is the highest Focus per minute for most players.
+
+Elite Sanctuary Onslaught is faster and needs a rank 30 Warframe. Bring a lens on the frame if you are farming a school, and a lens on the weapon if you are levelling it at the same time.
+
+## The daily Focus cap is 250,000 plus 5,000 per rank
+
+Focus stops at 250,000 points a day at Mastery Rank 0, and each Mastery Rank adds 5,000. A Convergence Orb turns blue instead of yellow when the cap is reached.
+
+That cap is why Focus is a daily habit, not a weekend grind. Spend the Focus you earn on the nodes you need instead of banking it.

@@ -51,3 +51,21 @@ Every Junction specter you beat gives 1,000 mastery points, and the requirements
 Most mastery comes from playing normally: new Warframes, new companions, star chart nodes, Intrinsics. The cheap weapon list is there to unblock a rank you need for a Junction or a quest, not something to grind in isolation.
 
 One concrete gate to plan around is Vay Hek on Earth, who needs Mastery Rank 5 to reach.
+
+## Mastery Rank raises every daily cap
+
+Each rank adds 500 to the daily Syndicate standing cap, starting at 16,000 at Mastery Rank 0. It adds 5,000 to the daily Focus cap, starting at 250,000, and 50 to the Void Traces cap, starting at 100.
+
+So Mastery Rank is not just a gate. The same hour of play earns more standing, more Focus and more traces at a higher rank.
+
+## Loadout slots come on the even ranks
+
+Each even-numbered rank adds one loadout slot. Legendary ranks add one each as well, on top of the regular ranks.
+
+That is a quiet reason to keep ranking. A loadout slot is the difference between swapping mods by hand and having a build ready.
+
+## Legendary Ranks pay a Legendary Core
+
+Every rank past 30 is a Legendary Rank, written LR1, LR2 and so on. Each one awards a Legendary Core, adds a loadout slot, and keeps the standing and Focus caps climbing.
+
+The tests keep coming, one per rank. Past 30 the reward is mostly the Core and the number, so treat it as a long term goal rather than a gate.

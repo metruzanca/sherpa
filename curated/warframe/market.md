@@ -81,9 +81,26 @@ Default to PC with crossplay. Crossplay orders are reachable when both players h
 - Do not invent a price.
 - Link the item page only if the user asks where the price came from.
 
-## Trading basics
+## Trading needs Mastery Rank 2 and two-factor authentication
 
-- WTS means want to sell. WTB means want to buy.
-- Meet in a Clan Dojo or at Maroo's Bazaar. Railjack does not count as a dojo.
-- There is no auction house.
-- Only online and in-game players are reachable.
+You cannot trade until you reach Mastery Rank 2 and enable two-factor authentication on the official Warframe site. Both are account level, so a new player who cannot trade is usually missing one of the two.
+
+Turn on 2FA once and it stays on.
+
+## The buyer pays the tax on what they receive
+
+Every trade charges a credit tax on the item each player receives. The buyer pays for the item, the seller pays for the platinum.
+
+Maroo's Bazaar adds a fixed 10% hub tax on top. A clan dojo sets its own tax between 0 and 100%, and most clans leave it low, which is why dojo trades are the default.
+
+## One trade holds six items per side
+
+Each player can put up to six items in a trade, for twelve items total. That is why a set is not always one trade, and why a bulk seller quotes a bundle price.
+
+Plan the trade before you invite. Splitting a purchase across two trades can cost more in tax than it saves.
+
+## Do not trade the starting platinum
+
+Every account starts with platinum that cannot be traded away. If a buyer sends you platinum and part of it never arrives, that is not a scam, it is the starter amount sitting in their balance.
+
+Trade for items, not promises. The game does not enforce a deal made in chat, so a trade window is the only contract that counts.

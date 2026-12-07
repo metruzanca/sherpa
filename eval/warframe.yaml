@@ -967,3 +967,38 @@ questions:
     expect_guidance: [Melee Builds]
     answer_terms: [cannot]
     max_chars: 700
+
+  - id: focus-how-to-earn
+    question: How should I earn Focus?
+    fact_type: mechanics
+    expect_guidance: [Focus Schools]
+    answer_terms: [lens]
+    max_chars: 800
+
+  - id: focus-daily-cap
+    question: What is the daily Focus cap?
+    fact_type: builds
+    expect_guidance: [Focus Schools]
+    answer_terms: [250,000]
+    max_chars: 700
+
+  - id: mastery-benefits
+    question: What does Mastery Rank actually give me?
+    fact_type: builds
+    expect_guidance: [Cheap Mastery Rank]
+    answer_terms: [standing]
+    max_chars: 900
+
+  - id: market-who-pays-tax
+    question: Who pays the trade tax?
+    fact_type: builds
+    expect_guidance: [Using warframe.market]
+    answer_terms: [buyer]
+    max_chars: 700
+
+  - id: market-cannot-trade
+    question: Why can't I trade yet?
+    fact_type: builds
+    expect_guidance: [Using warframe.market]
+    answer_terms: [Mastery Rank 2]
+    max_chars: 700
