@@ -103,3 +103,5 @@ If GitHub is unfamiliar, that is not a problem. DM **metruzanca** on Discord wit
 ## Credit and license
 
 Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-items), MIT licensed, generated from Warframe's own data. Sherpa itself is MIT licensed; see `LICENSE`. The bot is built mostly by AI models working from a single maintainer's direction. That is disclosed in full in `AI.md`, and it is part of why every answer links its sources.
+
+Several guides in `curated/warframe/` were adapted from [Charithw's WF Guide Hub](https://cw-warframe-guides.github.io/), used with permission. The facts in them are re-checked against the Warframe wiki; only the teaching and structure came from that site.
