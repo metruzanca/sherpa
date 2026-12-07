@@ -4,7 +4,7 @@ audience: returning
 patch: current
 reviewed_at: 2026-12-03
 fact_type: builds
-priority: 8
+priority: 9
 related_pages:
   - Arbitrations
   - Vitus_Essence

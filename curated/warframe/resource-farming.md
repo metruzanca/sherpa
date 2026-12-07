@@ -4,7 +4,7 @@ audience: new
 patch: current
 reviewed_at: 2026-12-07
 fact_type: builds
-priority: 8
+priority: 9
 related_pages:
   - Resources
   - Oxium
