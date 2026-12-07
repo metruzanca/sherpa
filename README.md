@@ -16,7 +16,7 @@ In Discord you can mention it or reply to one of its messages, use `/lookup item
 
 ## Screenshots
 
-Sherpa's model can read images, so you can mention it with a screenshot of your build and ask it what it thinks. Treat the answer as early advice. The model can see the mods and stats on screen, but the guides are not written for screenshot critique yet, so it may miss context or give a rough read.
+Sherpa's model can read images, so you can attach a screenshot of your build to a mention and ask it what it thinks. If the picture is already in the channel, reply to it and mention Sherpa, or post it again with the mention. Treat the answer as early advice. The model can see the mods and stats on screen, but the guides are not written for screenshot critique yet, so it may miss context or give a rough read.
 
 Critiquing a build from a screenshot alone is something we want to get good at. For now it is a useful second opinion, not a verdict.
 

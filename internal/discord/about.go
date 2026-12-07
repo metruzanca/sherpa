@@ -89,7 +89,7 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 	fields = append(fields, &discordgo.MessageEmbedField{Name: "Contributing", Value: contributing})
 	fields = append(fields, &discordgo.MessageEmbedField{
 		Name:  "Screenshots",
-		Value: "The model can read screenshots. Build critique from a screenshot alone is the direction, but the guides are not written for it yet, so the advice may be rough. Worth a try if you want a second pair of eyes.",
+		Value: "The model can read screenshots. Attach one to a mention, or reply to an image and mention Sherpa. Build critique from a screenshot alone is the direction, but the guides are not written for it yet, so the advice may be rough. Worth a try if you want a second pair of eyes.",
 	})
 
 	footer := ""

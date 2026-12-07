@@ -504,6 +504,20 @@ func TestPromptIncludesBuildMeta(t *testing.T) {
 	}
 }
 
+func TestPromptSaysImagesWorkWithoutAttachments(t *testing.T) {
+	a := &Agent{MaxChars: 2000}
+	prompt := a.systemPrompt(Request{Prompt: "can you see images?", Now: time.Now()})
+	for _, want := range []string{
+		"Images:",
+		"You can see images attached to a message that mentions you",
+		"Never say images do not reach you",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 func TestPromptAddsScreenshotRulesOnlyWithImages(t *testing.T) {
 	a := &Agent{MaxChars: 2000}
 	textPrompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
