@@ -742,3 +742,26 @@ questions:
     context:
       - Loki running Infested Mobility over his 2 and no teleport, for spy missions
     forbid_sources: [Sanctuary Onslaught]
+
+  - id: how-to-improve-sherpa
+    question: How can I help improve Sherpa?
+    fact_type: meta
+    expect_guidance: [How Sherpa Works and Improves]
+    answer_terms: [guide]
+    forbid_terms: [/about]
+    max_chars: 900
+
+  - id: does-sherpa-learn
+    question: Do you learn from our conversations?
+    fact_type: meta
+    expect_guidance: [How Sherpa Works and Improves]
+    answer_terms: [no]
+    forbid_terms: [training data]
+    max_chars: 600
+
+  - id: sherpa-repo-link
+    question: Where do I write a guide for you?
+    fact_type: meta
+    expect_guidance: [How Sherpa Works and Improves]
+    answer_terms: [github.com/metruzanca/sherpa]
+    max_chars: 700
