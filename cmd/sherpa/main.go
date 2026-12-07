@@ -177,7 +177,7 @@ func runBot() {
 	})
 	if adminServer.Enabled() {
 		bot.Admin = adminServer.Handler()
-		log.Info("admin UI enabled", "path", "/admin/")
+		log.Info("admin UI enabled", "path", "/")
 	} else {
 		log.Info("admin UI disabled", "reason", "ADMIN_USERNAME and ADMIN_PASSWORD are not set")
 	}
@@ -797,7 +797,7 @@ func logStartupWarnings(store *kb.Store) {
 		return
 	}
 	if len(guilds) == 0 {
-		log.Warn("no guilds are authorized", "note", "use /admin/ or sherpa guild add")
+		log.Warn("no guilds are authorized", "note", "use / or sherpa guild add")
 		return
 	}
 	var noRoles int

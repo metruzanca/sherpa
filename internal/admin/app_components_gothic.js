@@ -57,7 +57,7 @@ export function mountGuildsPage(root, __gothicParentDispatch) {
       e1.appendChild(document.createTextNode(String(("Session expired."))));
       e1.appendChild(document.createComment("g:text:0:close"));
       const e2 = document.createElement("a");
-      e2.setAttribute("href", "/admin/login");
+      e2.setAttribute("href", "/login");
       e2.appendChild(document.createTextNode("Log in again"));
       e1.appendChild(e2);
       e1.appendChild(document.createTextNode("."));
@@ -267,8 +267,8 @@ export function mountGuildsPage(root, __gothicParentDispatch) {
    },
       (region) => {  });
     textLocal(e0, "9", guild.Updated);
-    attrLocal(e0, "1", "/admin/guilds/" + guild.ID);
-    attrLocal(e0, "2", "/admin/guilds/" + guild.ID + "/delete");
+    attrLocal(e0, "1", "/guilds/" + guild.ID);
+    attrLocal(e0, "2", "/guilds/" + guild.ID + "/delete");
     return e0;
   }, (node, guild, __i0) => {
     textLocal(node, "2", guild.ID);
@@ -348,8 +348,8 @@ export function mountGuildsPage(root, __gothicParentDispatch) {
    },
       (region) => {  });
     textLocal(node, "9", guild.Updated);
-    attrLocal(node, "1", "/admin/guilds/" + guild.ID);
-    attrLocal(node, "2", "/admin/guilds/" + guild.ID + "/delete");
+    attrLocal(node, "1", "/guilds/" + guild.ID);
+    attrLocal(node, "2", "/guilds/" + guild.ID + "/delete");
   });
   renderList0(model.Guilds);
    });
@@ -427,7 +427,7 @@ export function createGuildsPage(id) {
     e3.appendChild(document.createComment("g:if:0:close"));
     const e5 = document.createElement("a");
     e5.setAttribute("class", "button");
-    e5.setAttribute("href", "/admin/guilds/new");
+    e5.setAttribute("href", "/guilds/new");
     e5.appendChild(document.createTextNode("Add guild"));
     e3.appendChild(e5);
     e1.appendChild(e3);
@@ -481,7 +481,7 @@ export function mountStatusPage(root, __gothicParentDispatch) {
       e0.appendChild(document.createTextNode(String(("Session expired."))));
       e0.appendChild(document.createComment("g:text:2:close"));
       const e1 = document.createElement("a");
-      e1.setAttribute("href", "/admin/login");
+      e1.setAttribute("href", "/login");
       e1.appendChild(document.createTextNode("Log in again"));
       e0.appendChild(e1);
       e0.appendChild(document.createTextNode("."));
@@ -1418,7 +1418,7 @@ export function mountUsagePage(root, props, __gothicParentDispatch) {
       e0.appendChild(document.createTextNode(String(("Session expired."))));
       e0.appendChild(document.createComment("g:text:0:close"));
       const e1 = document.createElement("a");
-      e1.setAttribute("href", "/admin/login");
+      e1.setAttribute("href", "/login");
       e1.appendChild(document.createTextNode("Log in again"));
       e0.appendChild(e1);
       e0.appendChild(document.createTextNode("."));
@@ -1652,7 +1652,7 @@ export function mountUsagePage(root, props, __gothicParentDispatch) {
     e7.appendChild(document.createComment("g:if:6:close"));
     e0.appendChild(e7);
     textLocal(e0, "9", guild.ID);
-    attrLocal(e0, "0", "/admin/guilds/" + guild.ID);
+    attrLocal(e0, "0", "/guilds/" + guild.ID);
     ifBlockLocal(e0, "5",
       guild.Name != "",
       () => { const frag = document.createDocumentFragment();
@@ -1690,7 +1690,7 @@ export function mountUsagePage(root, props, __gothicParentDispatch) {
     return e0;
   }, (node, guild, __i0) => {
     textLocal(node, "9", guild.ID);
-    attrLocal(node, "0", "/admin/guilds/" + guild.ID);
+    attrLocal(node, "0", "/guilds/" + guild.ID);
     ifBlockLocal(node, "5",
       guild.Name != "",
       () => { const frag = document.createDocumentFragment();
@@ -2158,7 +2158,7 @@ export function createUsagePage(id, props) {
     e1.appendChild(e2);
     const e3 = document.createElement("a");
     e3.setAttribute("class", "button secondary");
-    e3.setAttribute("href", "/admin/usage.csv");
+    e3.setAttribute("href", "/usage.csv");
     e3.setAttribute("download", "sherpa-users.csv");
     e3.appendChild(document.createTextNode("Download CSV"));
     e1.appendChild(e3);
@@ -2196,7 +2196,7 @@ export function mountRatingsPage(root, __gothicParentDispatch) {
       e0.appendChild(document.createTextNode(String(("Session expired."))));
       e0.appendChild(document.createComment("g:text:0:close"));
       const e1 = document.createElement("a");
-      e1.setAttribute("href", "/admin/login");
+      e1.setAttribute("href", "/login");
       e1.appendChild(document.createTextNode("Log in again"));
       e0.appendChild(e1);
       e0.appendChild(document.createTextNode("."));
@@ -2903,7 +2903,7 @@ export function mountMemoryPage(root, __gothicParentDispatch) {
       e0.appendChild(document.createTextNode(String(("Session expired."))));
       e0.appendChild(document.createComment("g:text:0:close"));
       const e1 = document.createElement("a");
-      e1.setAttribute("href", "/admin/login");
+      e1.setAttribute("href", "/login");
       e1.appendChild(document.createTextNode("Log in again"));
       e0.appendChild(e1);
       e0.appendChild(document.createTextNode("."));
@@ -3321,7 +3321,7 @@ export function mountGuildFormPage(root, props, __gothicParentDispatch) {
       e0.appendChild(document.createTextNode(String(("Session expired."))));
       e0.appendChild(document.createComment("g:text:0:close"));
       const e1 = document.createElement("a");
-      e1.setAttribute("href", "/admin/login");
+      e1.setAttribute("href", "/login");
       e1.appendChild(document.createTextNode("Log in again"));
       e0.appendChild(e1);
       e0.appendChild(document.createTextNode("."));
@@ -3347,7 +3347,7 @@ export function mountGuildFormPage(root, props, __gothicParentDispatch) {
     frag.appendChild(e4);
       const e5 = document.createElement("a");
       e5.setAttribute("class", "button");
-      e5.setAttribute("href", "/admin/");
+      e5.setAttribute("href", "/");
       e5.appendChild(document.createTextNode("Back to guilds"));
     frag.appendChild(e5);
     return frag; },
@@ -3425,7 +3425,7 @@ export function mountGuildFormPage(root, props, __gothicParentDispatch) {
       e41.appendChild(e42);
       const e43 = document.createElement("a");
       e43.setAttribute("class", "button secondary");
-      e43.setAttribute("href", "/admin/");
+      e43.setAttribute("href", "/");
       e43.appendChild(document.createTextNode("Cancel"));
       e41.appendChild(e43);
       e29.appendChild(e41);
@@ -3652,7 +3652,7 @@ export function mountGuildFormPage(root, props, __gothicParentDispatch) {
    },
       (region) => {   textLocal(region, "12", "Test OpenRouter key");
    });
-    attrLocal(region, "1", "/admin/usage?q=" + model.ID);
+    attrLocal(region, "1", "/usage?q=" + model.ID);
    },
       (region) => {  });
    },
@@ -3718,7 +3718,7 @@ export function mountGuildFormPage(root, props, __gothicParentDispatch) {
     {
       m.Saving = false;
       if (msg.Result.Created) {
-        return [m, () => emit({tag: "NavigateRequested", Path: "/admin/"})];
+        return [m, () => emit({tag: "NavigateRequested", Path: "/"})];
       }
       m.Name = msg.Result.Name;
       m.MaskedKey = msg.Result.MaskedKey;
@@ -3865,7 +3865,7 @@ export function mountDeletePage(root, props, __gothicParentDispatch) {
       e0.appendChild(document.createTextNode(String(("Session expired."))));
       e0.appendChild(document.createComment("g:text:0:close"));
       const e1 = document.createElement("a");
-      e1.setAttribute("href", "/admin/login");
+      e1.setAttribute("href", "/login");
       e1.appendChild(document.createTextNode("Log in again"));
       e0.appendChild(e1);
       e0.appendChild(document.createTextNode("."));
@@ -3906,7 +3906,7 @@ export function mountDeletePage(root, props, __gothicParentDispatch) {
     frag.appendChild(e5);
       const e6 = document.createElement("a");
       e6.setAttribute("class", "button");
-      e6.setAttribute("href", "/admin/");
+      e6.setAttribute("href", "/");
       e6.appendChild(document.createTextNode("Back to guilds"));
     frag.appendChild(e6);
     return frag; },
@@ -3993,7 +3993,7 @@ export function mountDeletePage(root, props, __gothicParentDispatch) {
    },
       (region) => {   textLocal(region, "5", "Delete guild");
    });
-    attrLocal(region, "1", "/admin/guilds/" + model.GuildID);
+    attrLocal(region, "1", "/guilds/" + model.GuildID);
    },
       (region) => {  });
   }
@@ -4034,7 +4034,7 @@ export function mountDeletePage(root, props, __gothicParentDispatch) {
     }
     case "DeleteDone":
     {
-      return [m, () => emit({tag: "NavigateRequested", Path: "/admin/"})];
+      return [m, () => emit({tag: "NavigateRequested", Path: "/"})];
       break;
     }
     case "DeleteFailed":

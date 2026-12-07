@@ -29,7 +29,7 @@ function render(model) {
     e0.appendChild(document.createComment("g:if:1:close"));
     const e3 = document.createElement("form");
     e3.setAttribute("method", "post");
-    e3.setAttribute("action", "/admin/login");
+    e3.setAttribute("action", "/login");
     const e4 = document.createElement("input");
     e4.setAttribute("type", "hidden");
     e4.setAttribute("name", "csrf_token");
@@ -63,44 +63,44 @@ function render(model) {
     e10.setAttribute("class", "topbar");
     const e11 = document.createElement("a");
     e11.setAttribute("class", "brand");
-    e11.setAttribute("href", "/admin/");
+    e11.setAttribute("href", "/");
     e11.setAttribute("data-gothic-on", "0");
     e11.appendChild(document.createTextNode("Sherpa Admin"));
     e10.appendChild(e11);
     const e12 = document.createElement("nav");
     const e13 = document.createElement("a");
-    e13.setAttribute("href", "/admin/");
+    e13.setAttribute("href", "/");
     e13.setAttribute("data-gothic-class-1", "active");
     e13.setAttribute("data-gothic-on", "1");
     e13.appendChild(document.createTextNode("Guilds"));
     e12.appendChild(e13);
     const e14 = document.createElement("a");
-    e14.setAttribute("href", "/admin/usage");
+    e14.setAttribute("href", "/usage");
     e14.setAttribute("data-gothic-class-2", "active");
     e14.setAttribute("data-gothic-on", "2");
     e14.appendChild(document.createTextNode("Usage"));
     e12.appendChild(e14);
     const e15 = document.createElement("a");
-    e15.setAttribute("href", "/admin/ratings");
+    e15.setAttribute("href", "/ratings");
     e15.setAttribute("data-gothic-class-3", "active");
     e15.setAttribute("data-gothic-on", "3");
     e15.appendChild(document.createTextNode("Ratings"));
     e12.appendChild(e15);
     const e16 = document.createElement("a");
-    e16.setAttribute("href", "/admin/memory");
+    e16.setAttribute("href", "/memory");
     e16.setAttribute("data-gothic-class-4", "active");
     e16.setAttribute("data-gothic-on", "4");
     e16.appendChild(document.createTextNode("Memory"));
     e12.appendChild(e16);
     const e17 = document.createElement("a");
-    e17.setAttribute("href", "/admin/status");
+    e17.setAttribute("href", "/status");
     e17.setAttribute("data-gothic-class-5", "active");
     e17.setAttribute("data-gothic-on", "5");
     e17.appendChild(document.createTextNode("Status"));
     e12.appendChild(e17);
     const e18 = document.createElement("form");
     e18.setAttribute("method", "post");
-    e18.setAttribute("action", "/admin/logout");
+    e18.setAttribute("action", "/logout");
     e18.setAttribute("class", "inline");
     const e19 = document.createElement("input");
     e19.setAttribute("type", "hidden");
@@ -302,7 +302,7 @@ if (!gc7Inst) {
     e30.appendChild(e32);
     const e33 = document.createElement("a");
     e33.setAttribute("class", "button");
-    e33.setAttribute("href", "/admin/");
+    e33.setAttribute("href", "/");
     e33.appendChild(document.createTextNode("Back to guilds"));
     e30.appendChild(e33);
   frag.appendChild(e30);
@@ -368,38 +368,35 @@ function update(m, msg) {
     m.Page = "notfound";
     m.GuildID = "";
     m.Query = "";
-    if (msg.Path == "/admin") {
+    if (msg.Path == "/") {
       m.Page = "guilds";
     }
-    if (msg.Path == "/admin/") {
-      m.Page = "guilds";
-    }
-    if (msg.Path == "/admin/status") {
+    if (msg.Path == "/status") {
       m.Page = "status";
     }
-    if (msg.Path == "/admin/usage") {
+    if (msg.Path == "/usage") {
       m.Page = "usage";
     }
-    if (msg.Path == "/admin/ratings") {
+    if (msg.Path == "/ratings") {
       m.Page = "ratings";
     }
-    if (msg.Path == "/admin/memory") {
+    if (msg.Path == "/memory") {
       m.Page = "memory";
     }
-    if (msg.Path == "/admin/login") {
+    if (msg.Path == "/login") {
       m.Page = "login";
     }
-    if (msg.Path == "/admin/guilds/new") {
+    if (msg.Path == "/guilds/new") {
       m.Page = "guild-new";
     }
-    const deleteParams = routeParams("/admin/guilds/:id/delete", msg.Path);
+    const deleteParams = routeParams("/guilds/:id/delete", msg.Path);
     if (deleteParams != null) {
       m.Page = "guild-delete";
       m.GuildID = deleteParams["id"];
     }
-    const editParams = routeParams("/admin/guilds/:id", msg.Path);
+    const editParams = routeParams("/guilds/:id", msg.Path);
     if (editParams != null) {
-      if (msg.Path != "/admin/guilds/new") {
+      if (msg.Path != "/guilds/new") {
         m.Page = "guild-edit";
         m.GuildID = editParams["id"];
       }

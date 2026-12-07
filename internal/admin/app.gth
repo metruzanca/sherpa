@@ -80,38 +80,35 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.Page = "notfound"
 		m.GuildID = ""
 		m.Query = ""
-		if msg.Path == "/admin" {
+		if msg.Path == "/" {
 			m.Page = "guilds"
 		}
-		if msg.Path == "/admin/" {
-			m.Page = "guilds"
-		}
-		if msg.Path == "/admin/status" {
+		if msg.Path == "/status" {
 			m.Page = "status"
 		}
-		if msg.Path == "/admin/usage" {
+		if msg.Path == "/usage" {
 			m.Page = "usage"
 		}
-		if msg.Path == "/admin/ratings" {
+		if msg.Path == "/ratings" {
 			m.Page = "ratings"
 		}
-		if msg.Path == "/admin/memory" {
+		if msg.Path == "/memory" {
 			m.Page = "memory"
 		}
-		if msg.Path == "/admin/login" {
+		if msg.Path == "/login" {
 			m.Page = "login"
 		}
-		if msg.Path == "/admin/guilds/new" {
+		if msg.Path == "/guilds/new" {
 			m.Page = "guild-new"
 		}
-		deleteParams := route.Params("/admin/guilds/:id/delete", msg.Path)
+		deleteParams := route.Params("/guilds/:id/delete", msg.Path)
 		if deleteParams != nil {
 			m.Page = "guild-delete"
 			m.GuildID = deleteParams["id"]
 		}
-		editParams := route.Params("/admin/guilds/:id", msg.Path)
+		editParams := route.Params("/guilds/:id", msg.Path)
 		if editParams != nil {
-			if msg.Path != "/admin/guilds/new" {
+			if msg.Path != "/guilds/new" {
 				m.Page = "guild-edit"
 				m.GuildID = editParams["id"]
 			}
@@ -538,7 +535,7 @@ func (m GuildFormModel) Update(msg gothic.Msg, props GuildFormProps) (GuildFormM
 	case GuildSaved:
 		m.Saving = false
 		if msg.Result.Created {
-			return m, gothic.Emit(NavigateRequested{Path: "/admin/"})
+			return m, gothic.Emit(NavigateRequested{Path: "/"})
 		}
 		m.Name = msg.Result.Name
 		m.MaskedKey = msg.Result.MaskedKey
@@ -652,7 +649,7 @@ func (m DeleteModel) Update(msg gothic.Msg, props DeleteProps) (DeleteModel, got
 			return DeleteDone{}
 		}
 	case DeleteDone:
-		return m, gothic.Emit(NavigateRequested{Path: "/admin/"})
+		return m, gothic.Emit(NavigateRequested{Path: "/"})
 	case DeleteFailed:
 		m.Deleting = false
 		m.Failure = msg.Message
@@ -681,7 +678,7 @@ view LoginPage(props LoginProps) {
 		if props.LoginError != "" {
 			<p class="error">{ props.LoginError }</p>
 		}
-		<form method="post" action="/admin/login">
+		<form method="post" action="/login">
 			<input type="hidden" name="csrf_token" value={ props.CSRF } />
 			<label>Username
 				<input name="username" value={ props.Username } autocomplete="username" required autofocus />
@@ -695,7 +692,7 @@ view LoginPage(props LoginProps) {
 }
 
 view Expired(props ExpiredProps) {
-	<p class="error">{ props.Message } <a href="/admin/login">Log in again</a>.</p>
+	<p class="error">{ props.Message } <a href="/login">Log in again</a>.</p>
 }
 
 view GuildsPage(model GuildsModel) {
@@ -706,7 +703,7 @@ view GuildsPage(model GuildsModel) {
 				if model.InviteURL != "" {
 					<a class="button" href={ model.InviteURL } target="_blank" rel="noopener">Invite bot</a>
 				}
-				<a class="button" href="/admin/guilds/new">Add guild</a>
+				<a class="button" href="/guilds/new">Add guild</a>
 			</div>
 		</div>
 		if model.SessionExpired {
@@ -767,8 +764,8 @@ view GuildsPage(model GuildsModel) {
 									</td>
 									<td>{ guild.Updated }</td>
 									<td class="actions">
-										<a href={ "/admin/guilds/" + guild.ID }>Edit</a>
-										<a class="danger" href={ "/admin/guilds/" + guild.ID + "/delete" }>Delete</a>
+										<a href={ "/guilds/" + guild.ID }>Edit</a>
+										<a class="danger" href={ "/guilds/" + guild.ID + "/delete" }>Delete</a>
 									</td>
 								</tr>
 							}
@@ -1011,7 +1008,7 @@ view UsagePage(model UsageModel, props UsageProps) {
 	<section class="page">
 		<div class="page-head">
 			<h1>Usage</h1>
-			<a class="button secondary" href="/admin/usage.csv" download="sherpa-users.csv">Download CSV</a>
+			<a class="button secondary" href="/usage.csv" download="sherpa-users.csv">Download CSV</a>
 		</div>
 		if model.SessionExpired {
 			<Expired message="Session expired." />
@@ -1043,7 +1040,7 @@ view UsagePage(model UsageModel, props UsageProps) {
 									<tr>
 										<td><code>{ guild.ID }</code></td>
 										<td>
-											<a href={ "/admin/guilds/" + guild.ID }>
+											<a href={ "/guilds/" + guild.ID }>
 												if guild.Name != "" {
 													{ guild.Name }
 												} else {
@@ -1264,7 +1261,7 @@ view GuildFormPage(model GuildFormModel, props GuildFormProps) {
 		if model.NotFound {
 			<div class="page-head"><h1>Guild not found</h1></div>
 			<p class="muted">This guild is not authorized.</p>
-			<a class="button" href="/admin/">Back to guilds</a>
+			<a class="button" href="/">Back to guilds</a>
 		}
 		if !model.SessionExpired && !model.NotFound {
 			<div class="page-head">
@@ -1315,7 +1312,7 @@ view GuildFormPage(model GuildFormModel, props GuildFormProps) {
 								{ "Test OpenRouter key" }
 							}
 						</button>
-						<a class="button secondary" href={ "/admin/usage?q=" + model.ID }>View users</a>
+						<a class="button secondary" href={ "/usage?q=" + model.ID }>View users</a>
 					</div>
 				</div>
 			}
@@ -1344,7 +1341,7 @@ view GuildFormPage(model GuildFormModel, props GuildFormProps) {
 							{ "Save" }
 						}
 					</button>
-					<a class="button secondary" href="/admin/">Cancel</a>
+					<a class="button secondary" href="/">Cancel</a>
 				</div>
 			</div>
 		}
@@ -1362,7 +1359,7 @@ view DeletePage(model DeleteModel, props DeleteProps) {
 		if !model.SessionExpired && !model.Found {
 			<div class="page-head"><h1>Guild not found</h1></div>
 			<p class="muted">This guild is not authorized.</p>
-			<a class="button" href="/admin/">Back to guilds</a>
+			<a class="button" href="/">Back to guilds</a>
 		}
 		if !model.SessionExpired && model.Found {
 			<div class="page-head"><h1>Delete guild</h1></div>
@@ -1380,7 +1377,7 @@ view DeletePage(model DeleteModel, props DeleteProps) {
 							{ "Delete guild" }
 						}
 					</button>
-					<a class="button secondary" href={ "/admin/guilds/" + model.GuildID }>Cancel</a>
+					<a class="button secondary" href={ "/guilds/" + model.GuildID }>Cancel</a>
 				</div>
 			</div>
 		}
@@ -1393,14 +1390,14 @@ view App(model Model) {
 			<LoginPage username={ model.Username } loginError={ model.LoginError } csrf={ model.CSRF } />
 		} else {
 			<header class="topbar">
-				<a class="brand" href="/admin/" route>Sherpa Admin</a>
+				<a class="brand" href="/" route>Sherpa Admin</a>
 				<nav>
-					<a href="/admin/" route class:active={ model.Page == "guilds" }>Guilds</a>
-					<a href="/admin/usage" route class:active={ model.Page == "usage" }>Usage</a>
-					<a href="/admin/ratings" route class:active={ model.Page == "ratings" }>Ratings</a>
-					<a href="/admin/memory" route class:active={ model.Page == "memory" }>Memory</a>
-					<a href="/admin/status" route class:active={ model.Page == "status" }>Status</a>
-					<form method="post" action="/admin/logout" class="inline">
+					<a href="/" route class:active={ model.Page == "guilds" }>Guilds</a>
+					<a href="/usage" route class:active={ model.Page == "usage" }>Usage</a>
+					<a href="/ratings" route class:active={ model.Page == "ratings" }>Ratings</a>
+					<a href="/memory" route class:active={ model.Page == "memory" }>Memory</a>
+					<a href="/status" route class:active={ model.Page == "status" }>Status</a>
+					<form method="post" action="/logout" class="inline">
 						<input type="hidden" name="csrf_token" value={ model.CSRF } />
 						<button type="submit" class="linkish">Log out</button>
 					</form>
@@ -1427,7 +1424,7 @@ view App(model Model) {
 					<section class="page">
 						<h1>Not found</h1>
 						<p class="muted">No admin page for this address.</p>
-						<a class="button" href="/admin/">Back to guilds</a>
+						<a class="button" href="/">Back to guilds</a>
 					</section>
 				}
 			</main>

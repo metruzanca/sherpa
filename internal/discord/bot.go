@@ -1237,10 +1237,7 @@ func (b *Bot) startHealth() {
 		_, _ = w.Write([]byte("ok"))
 	})
 	if b.Admin != nil {
-		mux.Handle("/admin/", b.Admin)
-		mux.HandleFunc("/admin", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, "/admin/", http.StatusFound)
-		})
+		mux.Handle("/", b.Admin)
 	}
 	b.health = &http.Server{Addr: b.Config.HealthAddr, Handler: mux}
 	go func() {
