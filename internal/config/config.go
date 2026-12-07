@@ -49,7 +49,7 @@ func setDefaults() {
 	viper.SetDefault("CHAT_MAX_TOKENS", 600)
 	viper.SetDefault("CHAT_BUILD_MAX_TOKENS", 1200)
 	viper.SetDefault("CHAT_MAX_CONTEXT_CHARS", 16000)
-	viper.SetDefault("CHAT_TIMEOUT_SECONDS", 60)
+	viper.SetDefault("CHAT_TIMEOUT_SECONDS", 75)
 	viper.SetDefault("CHAT_MAX_CONCURRENT", 4)
 	viper.SetDefault("CHAT_RATE_LIMIT_SECONDS", 10)
 	viper.SetDefault("CHAT_QUEUE_WAIT_SECONDS", 15)
