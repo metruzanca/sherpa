@@ -45,3 +45,27 @@ When you open the Arsenal to set a mod config, you are spending rank 30 capacity
 Compare two configs at rank 30 with the same mods. If two mods fight over one ability stat, read the net number in the Arsenal, not the individual cards, because the stat adds into one pool.
 
 Read the frame page on the wiki for its rank 30 stats and ability values before you commit. Build for the frame you actually leveled, with the mods you own.
+
+## Read every ability before you pick a mod
+
+Start by reading all four abilities and the passive. Know which one kills, which one keeps you alive, and which one you will actually press. A mod that boosts an ability you never use is a wasted slot.
+
+Look for what the abilities scale from. A duration frame and a range frame want different mods, and the card text is the only source that tells you which.
+
+## Decide the build archetype before the mods
+
+Most frames support two or three shapes. A weapon platform buffs guns or melee and barely casts. A caster kills with abilities and builds strength, range and efficiency. A support brings healing, energy or crowd control for the squad.
+
+Pick the shape you will play. A frame built as a caster and played as a weapon platform does neither well, and copying a build without the playstyle is the usual reason a copied build feels bad.
+
+## Build around one or two abilities, not all four
+
+Choose the one or two abilities the build exists for, then mod the stats those abilities use. The other abilities can stay at base, because slots are too few to serve four at once.
+
+Check the net stat in the Arsenal after each mod. Two mods on the same stat add into one pool, and a penalty from a Corrupted mod comes out of that pool too. Build Tricks covers the common offsets.
+
+## One or two QoL mods are worth a slot
+
+After the survival layer and the ability stats, most builds have room for one or two comfort mods. Energy economy, casting speed, parkour velocity and knockdown resistance all change how the frame feels.
+
+Pick by the frame's worst habit. A frame that runs dry wants efficiency or energy, a frame with a long cast wants speed, and a frame that gets knocked down wants the resistance. Do not fill every slot with comfort.

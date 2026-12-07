@@ -45,3 +45,21 @@ Tennokai mods give melee hits a 15% chance to open a 2 second window. A heavy at
 ## Vitrica is a hybrid, not a status-only weapon
 
 Vitrica has 23% crit chance, 2.3x crit damage, and 33% status chance at MR13. That is enough crit for Blood Rush to matter, so build it hybrid with Condition Overload, Blood Rush, Weeping Wounds, and Melee Influence. Use Corrosive plus Heat so Electricity can trigger Influence. A status-only build leaves its crit multiplier unused. This is the shape of the build, not a tested loadout: the clan's per-weapon builds are not in Sherpa yet, so adjust the mods to what you own.
+
+## The stance is a build slot, not decoration
+
+A stance mod goes in its own slot and adds mod capacity, like an aura. A stance that matches the slot polarity doubles its capacity bonus, and ranking the stance up adds more.
+
+It also decides which combos you can perform. Pick a stance whose combos you will actually use on that weapon class, and rank it for the capacity even if you ignore the combos.
+
+## Use one attack speed mod, not two
+
+Fury gives +30% attack speed and Berserker Fury gives +35% for 10 seconds on kill, stacking twice. The two cannot be equipped together, so pick one.
+
+Berserker Fury is stronger in a mission with constant kills and dead against a single target. Fury is always on. Either way, one attack speed mod is the slot, and a second source of speed is a different slot's worth of damage.
+
+## Combo duration keeps the counter alive
+
+The combo counter starts at 5 seconds and resets if you stop hitting. Body Count adds 12 seconds, taking it to 17, and Drifting Contact and Gladiator Rush push it to about 33 together.
+
+That matters because Blood Rush and Weeping Wounds scale from the counter, and a heavy attack spends it. Longer combo means less downtime rebuilding stacks between groups.

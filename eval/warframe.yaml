@@ -939,3 +939,31 @@ questions:
     expect_guidance: [Faction Syndicates]
     answer_terms: [16,000]
     max_chars: 700
+
+  - id: modding-weapon-crit-threshold
+    question: What crit chance makes a weapon worth building for crit?
+    fact_type: builds
+    expect_guidance: [Modding Weapons]
+    answer_terms: [15%]
+    max_chars: 800
+
+  - id: modding-warframes-checklist
+    question: How do I plan a Warframe build from scratch?
+    fact_type: builds
+    expect_guidance: [Modding Warframes]
+    answer_terms: [abilit]
+    max_chars: 900
+
+  - id: survivability-layers
+    question: What defensive layers can I use on a Warframe?
+    fact_type: builds
+    expect_guidance: [Survivability]
+    answer_terms: [health]
+    max_chars: 900
+
+  - id: melee-two-speed-mods
+    question: Should I use Fury and Berserker Fury together?
+    fact_type: builds
+    expect_guidance: [Melee Builds]
+    answer_terms: [cannot]
+    max_chars: 700
