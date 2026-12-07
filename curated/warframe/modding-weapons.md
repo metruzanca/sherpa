@@ -2,7 +2,7 @@
 title: Modding Weapons
 audience: new
 patch: current
-reviewed_at: 2026-12-01
+reviewed_at: 2026-12-07
 fact_type: builds
 priority: 10
 related_pages:
@@ -10,7 +10,7 @@ related_pages:
   - Serration
   - Heavy_Caliber
   - Damage
-  - Hunter_Munitions
+  - Vile_Acceleration
   - Galvanized_Mods
 ---
 
@@ -56,11 +56,11 @@ So to get Viral plus Heat, put Cold and Toxin in the earliest slots and Heat aft
 
 Innate weapon elements are considered last, unless you equip a mod of the same element, which pulls the innate element earlier in the order.
 
-## Hunter Munitions and Condition Overload fill the gaps
+## Fire rate is the flex slot, not a damage mod
 
-Hunter Munitions gives a 30% chance at max rank to force a Slash status on a critical hit. It is ideal on high crit, low status primaries, because it gives them a status layer they would otherwise not have.
+Fire rate adds shots per second, so it multiplies every other slot. Vile Acceleration gives +90% fire rate for -15% damage, and the penalty adds to Serration instead of multiplying it: 265% of base becomes 250%. About 6% less damage for double the fire rate.
 
-Condition Overload adds damage based on how many unique status effects are on the target, up to +80% at max rank, and it stacks additively with Pressure Point. The gun versions are Galvanized Aptitude, Galvanized Shot and Galvanized Savvy.
+Use it on a slow, hard-hitting rifle. Hunter Munitions is not the flex pick anymore; fire rate returns more on almost every rifle.
 
 ## What to look for in a weapon
 
@@ -79,6 +79,6 @@ Decide the mods first. Add Forma only to fit the build you have already settled 
 - Crit if the weapon's base crit supports it, status if not.
 - Two elemental mods that combine into the element you meant.
 - No second base damage mod.
-- Hunter Munitions or a Galvanized mod for the last real slot.
+- Fire rate or a Galvanized mod for the last real slot.
 - Check the weapon page for current stats.
 - Add Forma last.
