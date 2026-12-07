@@ -191,11 +191,15 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 				qualified = append(qualified, hit)
 			}
 		}
+		// Relevance decides first, because a guide that matches the question
+		// closely answers it better than a broad guide that happens to mention
+		// a word. Priority only breaks a near tie, so a narrow topic is not
+		// buried under the core build guides.
 		sort.SliceStable(qualified, func(i, j int) bool {
-			if qualified[i].Priority != qualified[j].Priority {
-				return qualified[i].Priority > qualified[j].Priority
+			if qualified[i].Relevance != qualified[j].Relevance {
+				return qualified[i].Relevance > qualified[j].Relevance
 			}
-			return qualified[i].Relevance > qualified[j].Relevance
+			return qualified[i].Priority > qualified[j].Priority
 		})
 		if len(qualified) > 0 {
 			guidance, err := e.expandGuidance(ctx, qualified)

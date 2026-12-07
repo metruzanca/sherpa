@@ -115,7 +115,7 @@ questions:
   - id: additive-base-damage
     question: Why is Serration plus Heavy Caliber usually a bad idea?
     fact_type: builds
-    expect_guidance: [Warframe Build Principles, Modding Weapons]
+    expect_guidance: [Warframe Build Principles, Modding Weapons, Damage Scaling]
     expect_sources: [Serration, Heavy Caliber]
     expect_terms: [base damage, additive]
     max_chars: 900
