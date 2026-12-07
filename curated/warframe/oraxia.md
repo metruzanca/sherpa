@@ -33,6 +33,10 @@ Webbed Embrace costs 50 energy and throws a web sac that spreads over 10m for 25
 
 Widow's Brood costs 50 energy and fires 10 darts in a 35 degree cone within 25m. Each dart deals 750 Toxin damage with 4 forced Toxin procs and marks the target for 15 seconds. Killing a marked enemy spawns a Scuttler at mission level, which attacks with Toxin and Impact for 45 seconds. Scuttlers are extra bodies and extra status, not a damage source, and their threat level pulls fire off the squad.
 
+## Brood's Oversurge makes the Scuttlers the damage
+
+The Brood's Oversurge augment galvanizes the Scuttlers with Electricity and lets Oraxia hold Widow's Brood to direct every active Scuttler at the enemy she is aiming at. They pounce for 2000 Electricity damage and status in an area, which is a large, cheap burst for a single cast. The Scuttlers scale with the level of the enemy they spawned from, so at high level they clear rooms on their own. It turns the third ability from a body-generator into the main damage ability.
+
 ## Silken Stride is the health multiplier and the Toxin infusion
 
 Silken Stride costs 25 energy plus 5 per second. Oraxia grows spider legs, becomes immune to status effects and hard landings, gains 30% movement speed, 25% parkour velocity, and extra jump height. She gains 2x maximum Health at base, scaling with Strength, and every ranged weapon hit gains 40% of its damage as a Toxin instance per projectile, doubled while wall latched.
