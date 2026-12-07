@@ -23,6 +23,19 @@ type Document struct {
 	Priority         int
 	RelatedPages     []string
 	Sections         []Section
+	// Archived marks a document the source has retired. Archived documents
+	// are never indexed: ingest stores a tombstone with no chunks, so their
+	// text cannot reach an answer.
+	Archived bool
+	// SupersededBy names the page that replaced an archived one, when the
+	// source states it. It is display metadata only, never a source of facts.
+	SupersededBy string
+}
+
+// Deprecator lists pages the source marks as retired. Ingest tombstones them
+// without fetching each page.
+type Deprecator interface {
+	Deprecated(ctx context.Context) ([]string, error)
 }
 
 // Adapter turns one kind of source into Documents.

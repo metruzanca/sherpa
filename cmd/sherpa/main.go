@@ -299,12 +299,13 @@ func runIngest(args []string) {
 }
 
 type ingestResult struct {
-	Ran     int
-	Seen    int
-	Skipped int
-	Changed int
-	Chunks  int
-	Errors  int
+	Ran      int
+	Seen     int
+	Skipped  int
+	Changed  int
+	Chunks   int
+	Errors   int
+	Archived int
 }
 
 // ingestAll runs every configured non-live source. Guide related pages are
@@ -351,6 +352,7 @@ func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, em
 		result.Changed += stats.Changed
 		result.Chunks += stats.Chunks
 		result.Errors += stats.Errors
+		result.Archived += stats.Archived
 		if err != nil {
 			result.Errors++
 			log.Error("ingestion failed", "source", src.ID, "err", err)
@@ -362,6 +364,7 @@ func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, em
 			"skipped", stats.Skipped,
 			"changed", stats.Changed,
 			"chunks", stats.Chunks,
+			"archived", stats.Archived,
 			"errors", stats.Errors,
 		)
 	}
@@ -635,6 +638,7 @@ func runEval(args []string) {
 	if *strict {
 		failures := summary.Questions - summary.SourceHits
 		failures += summary.GuidanceQuestions - summary.GuidanceHits
+		failures += summary.ForbiddenSources
 		if failures > 0 {
 			os.Exit(1)
 		}

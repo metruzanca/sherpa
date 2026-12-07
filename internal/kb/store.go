@@ -54,6 +54,8 @@ type Document struct {
 	PublishedAt      string
 	FetchedAt        string
 	Status           string
+	Archived         bool
+	SupersededBy     string
 }
 
 // DocumentState is the stored change-detection state for one document.
@@ -90,6 +92,7 @@ type Chunk struct {
 	PublishedAt string
 	Role        string
 	Audience    string
+	Status      string
 	Priority    int
 	Relevance   float64
 	Score       float64
@@ -198,6 +201,7 @@ func (s *Store) migrate() error {
 		{sql: schemaResponseRatingsSQL},
 		{sql: schemaResponseRatingTextSQL},
 		{sql: schemaResponseRatingQuestionSQL},
+		{sql: schemaSupersededBySQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -505,6 +509,10 @@ const schemaResponseRatingQuestionSQL = `
 ALTER TABLE response_ratings ADD COLUMN question TEXT NOT NULL DEFAULT '';
 `
 
+const schemaSupersededBySQL = `
+ALTER TABLE documents ADD COLUMN superseded_by TEXT NOT NULL DEFAULT '';
+`
+
 // Ping checks the database connection.
 func (s *Store) Ping(ctx context.Context) error {
 	return s.db.PingContext(ctx)
@@ -589,7 +597,7 @@ func (s *Store) DocumentStates(ctx context.Context, sourceID string) (map[string
 func (s *Store) ReactivateDocument(ctx context.Context, sourceID, externalID string) error {
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE documents SET status = 'active', fetched_at = ?
-		WHERE source_id = ? AND external_id = ?
+		WHERE source_id = ? AND external_id = ? AND status = 'stale'
 	`, time.Now().UTC().Format(time.RFC3339), sourceID, externalID)
 	if err != nil {
 		return fmt.Errorf("cannot reactivate document: %w", err)
@@ -600,6 +608,9 @@ func (s *Store) ReactivateDocument(ctx context.Context, sourceID, externalID str
 // UpsertDocument replaces a document and its chunks when the content hash
 // changed. It returns true when the document was written.
 func (s *Store) UpsertDocument(ctx context.Context, doc Document, chunks []ChunkInput, vectors [][]float32) (bool, error) {
+	if doc.Archived {
+		return s.tombstoneDocument(ctx, doc)
+	}
 	if len(chunks) != len(vectors) {
 		return false, fmt.Errorf("chunk and vector counts differ: %d vs %d", len(chunks), len(vectors))
 	}
@@ -634,16 +645,20 @@ func (s *Store) UpsertDocument(ctx context.Context, doc Document, chunks []Chunk
 	}
 	defer tx.Rollback()
 
-	var existingID, existingHash string
+	var existingID, existingHash, existingStatus string
 	err = tx.QueryRowContext(ctx,
-		`SELECT id, content_hash FROM documents WHERE source_id = ? AND external_id = ?`,
+		`SELECT id, content_hash, status FROM documents WHERE source_id = ? AND external_id = ?`,
 		doc.SourceID, doc.ExternalID,
-	).Scan(&existingID, &existingHash)
+	).Scan(&existingID, &existingHash, &existingStatus)
 	if err != nil && err != sql.ErrNoRows {
 		return false, fmt.Errorf("cannot read existing document: %w", err)
 	}
 	if err == nil {
 		if existingHash == doc.ContentHash {
+			if existingStatus == "deprecated" {
+				// Retired pages stay retired even when their content is unchanged.
+				return false, nil
+			}
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE documents SET status = 'active', fetched_at = ? WHERE id = ?`,
 				doc.FetchedAt, existingID,
@@ -706,6 +721,82 @@ func (s *Store) UpsertDocument(ctx context.Context, doc Document, chunks []Chunk
 
 	if err := tx.Commit(); err != nil {
 		return false, fmt.Errorf("cannot commit document: %w", err)
+	}
+	return true, nil
+}
+
+// tombstoneDocument retires a document the source marks archived. It keeps the
+// row as a record and deletes its chunks and vectors, so the text can never be
+// retrieved again.
+func (s *Store) tombstoneDocument(ctx context.Context, doc Document) (bool, error) {
+	if doc.ID == "" {
+		doc.ID = DocumentID(doc.SourceID, doc.ExternalID)
+	}
+	if doc.FetchedAt == "" {
+		doc.FetchedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+	if doc.FactType == "" {
+		doc.FactType = "mechanics"
+	}
+	doc.Role = defaultRole(doc.Role)
+	relatedPages := []byte("[]")
+	if len(doc.RelatedPages) > 0 {
+		data, err := json.Marshal(doc.RelatedPages)
+		if err != nil {
+			return false, fmt.Errorf("cannot encode related pages: %w", err)
+		}
+		relatedPages = data
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, fmt.Errorf("cannot begin tombstone write: %w", err)
+	}
+	defer tx.Rollback()
+
+	var existingID string
+	err = tx.QueryRowContext(ctx,
+		`SELECT id FROM documents WHERE source_id = ? AND external_id = ?`,
+		doc.SourceID, doc.ExternalID,
+	).Scan(&existingID)
+	switch {
+	case err == nil:
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM vec_chunks WHERE chunk_id IN (SELECT id FROM chunks WHERE document_id = ?)`,
+			existingID,
+		); err != nil {
+			return false, fmt.Errorf("cannot delete tombstoned vectors: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM chunks WHERE document_id = ?`, existingID); err != nil {
+			return false, fmt.Errorf("cannot delete tombstoned chunks: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE documents
+			SET title = ?, url = ?, revision = ?, extractor_version = ?, content_hash = ?,
+				fact_type = ?, role = ?, audience = ?, priority = ?, related_pages = ?,
+				patch = ?, published_at = ?, fetched_at = ?, status = 'deprecated', superseded_by = ?
+			WHERE id = ?
+		`, doc.Title, doc.URL, doc.Revision, doc.ExtractorVersion, doc.ContentHash,
+			doc.FactType, doc.Role, doc.Audience, doc.Priority, string(relatedPages),
+			doc.Patch, doc.PublishedAt, doc.FetchedAt, doc.SupersededBy, existingID); err != nil {
+			return false, fmt.Errorf("cannot update tombstoned document: %w", err)
+		}
+	case err == sql.ErrNoRows:
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO documents(id, source_id, external_id, url, title, revision, extractor_version, content_hash,
+				fact_type, role, audience, priority, related_pages, patch, published_at, fetched_at, status, superseded_by)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'deprecated', ?)
+		`, doc.ID, doc.SourceID, doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ExtractorVersion, doc.ContentHash,
+			doc.FactType, doc.Role, doc.Audience, doc.Priority, string(relatedPages),
+			doc.Patch, doc.PublishedAt, doc.FetchedAt, doc.SupersededBy); err != nil {
+			return false, fmt.Errorf("cannot insert tombstoned document: %w", err)
+		}
+	default:
+		return false, fmt.Errorf("cannot read tombstoned document: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("cannot commit tombstoned document: %w", err)
 	}
 	return true, nil
 }

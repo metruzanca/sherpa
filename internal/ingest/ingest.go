@@ -3,6 +3,7 @@ package ingest
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/log"
@@ -22,15 +23,18 @@ type Ingester struct {
 	MaxChars int
 	Limit    int
 	FactType string
+
+	deprecatedPatterns []string
 }
 
 // Stats summarizes one ingestion run.
 type Stats struct {
-	Seen    int
-	Skipped int
-	Changed int
-	Chunks  int
-	Errors  int
+	Seen     int
+	Skipped  int
+	Changed  int
+	Chunks   int
+	Errors   int
+	Archived int
 }
 
 // Run ingests every document the adapter lists.
@@ -69,6 +73,7 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 		refs = refs[:i.Limit]
 	}
 
+	i.deprecate(ctx)
 	revisions, states := i.revisionStates(ctx, refs)
 
 	seenIDs := make([]string, 0, len(refs))
@@ -76,6 +81,11 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 		if err := ctx.Err(); err != nil {
 			i.Store.FinishRun(ctx, runID, "cancelled", stats.Seen, stats.Changed, stats.Chunks, stats.Errors, err.Error())
 			return stats, err
+		}
+
+		if i.deprecatedRef(ref) {
+			stats.Archived++
+			continue
 		}
 
 		stats.Seen++
@@ -181,6 +191,8 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 			Patch:            doc.Patch,
 			PublishedAt:      doc.PublishedAt,
 			FetchedAt:        time.Now().UTC().Format(time.RFC3339),
+			Archived:         doc.Archived,
+			SupersededBy:     doc.SupersededBy,
 		}, chunks, vectors)
 		if err != nil {
 			stats.Errors++
@@ -214,6 +226,62 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 	return stats, nil
 }
 
+// deprecate retires pages the source has archived, then the pages the profile
+// lists explicitly. Retired pages are tombstoned: their chunks are deleted, so
+// their text can never be retrieved, and their refs are skipped below.
+func (i *Ingester) deprecate(ctx context.Context) {
+	var rules []kb.Deprecation
+	patterns := make(map[string]bool)
+	add := func(title, replacedBy string, prefix bool) {
+		normalized := kb.NormalizeTitle(title)
+		if normalized == "" || patterns[normalized] {
+			return
+		}
+		patterns[normalized] = true
+		rules = append(rules, kb.Deprecation{Title: normalized, Prefix: prefix, ReplacedBy: replacedBy})
+	}
+	for _, page := range i.Source.DeprecatedPages {
+		add(page.Title, page.ReplacedBy, true)
+	}
+	if deprecator, ok := i.Adapter.(source.Deprecator); ok {
+		titles, err := deprecator.Deprecated(ctx)
+		if err != nil {
+			log.Warn("archived page list failed", "source", i.SourceID, "err", err)
+		}
+		for _, title := range titles {
+			add(title, "", false)
+		}
+	}
+
+	i.deprecatedPatterns = i.deprecatedPatterns[:0]
+	for pattern := range patterns {
+		i.deprecatedPatterns = append(i.deprecatedPatterns, pattern)
+	}
+	if len(rules) == 0 {
+		return
+	}
+	count, err := i.Store.Deprecate(ctx, i.SourceID, rules)
+	if err != nil {
+		log.Error("deprecation sweep failed", "source", i.SourceID, "err", err)
+		return
+	}
+	if count > 0 {
+		log.Info("deprecated documents", "source", i.SourceID, "count", count)
+	}
+}
+
+// deprecatedRef reports whether a ref matches a retired page or one of its
+// subpages.
+func (i *Ingester) deprecatedRef(ref string) bool {
+	normalized := kb.NormalizeTitle(ref)
+	for _, pattern := range i.deprecatedPatterns {
+		if normalized == pattern || strings.HasPrefix(normalized, pattern+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // revisionStates loads current upstream revisions and stored document states.
 // A failed check is not fatal: the ingester falls back to fetching every page.
 func (i *Ingester) revisionStates(ctx context.Context, refs []string) (map[string]source.PageRevision, map[string]kb.DocumentState) {
@@ -241,6 +309,7 @@ func documentHash(doc source.Document) string {
 	parts := []string{
 		doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ExtractorVersion, doc.FactType,
 		doc.Patch, doc.PublishedAt, doc.Audience, fmt.Sprintf("%d", doc.Priority),
+		fmt.Sprintf("%t", doc.Archived), doc.SupersededBy,
 	}
 	parts = append(parts, doc.RelatedPages...)
 	for _, section := range doc.Sections {

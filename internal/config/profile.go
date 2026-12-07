@@ -48,12 +48,21 @@ type SourceConfig struct {
 	Categories       []string             `yaml:"categories"`
 	MaxPages         int                  `yaml:"max_pages"`
 	ExcludePatterns  []string             `yaml:"exclude_patterns"`
+	DeprecatedPages  []DeprecatedPage     `yaml:"deprecated_pages"`
 	TablePages       []string             `yaml:"table_pages"`
 	SeedFromGuidance bool                 `yaml:"seed_from_guidance"`
 	FactTypes        map[string]string    `yaml:"fact_types"`
 	DefaultFactType  string               `yaml:"default_fact_type"`
 	Live             bool                 `yaml:"live"`
 	Authority        map[string]Authority `yaml:"authority"`
+}
+
+// DeprecatedPage retires a page and everything under it, by title prefix. The
+// adapter's archived category covers most pages; this is the override for the
+// ones it misses and for naming the replacement.
+type DeprecatedPage struct {
+	Title      string `yaml:"title"`
+	ReplacedBy string `yaml:"replaced_by"`
 }
 
 // Authority is a source's rank inside one fact type. Rank 1 is best.

@@ -237,10 +237,124 @@ func (c *Client) Fetch(ctx context.Context, ref string) (source.Document, error)
 		Revision:         strconv.Itoa(parsed.Parse.RevID),
 		ExtractorVersion: c.ExtractorVersion(ref),
 		FactType:         c.factType(ref, title),
+		Archived:         archivedPage(parsed.Parse.Text),
+		SupersededBy:     successorPage(parsed.Parse.Text),
 		Sections: ExtractSectionsWithOptions(parsed.Parse.Text, ExtractOptions{
 			TablesAsRecords: c.tablePage(ref, title),
 		}),
 	}, nil
+}
+
+// archivedMarker is the element the wiki's archived banner renders to. Pages
+// carrying it are retired and must never become facts.
+const archivedMarker = `id="archived"`
+
+// archivedPage reports whether the rendered page shows the archived banner.
+func archivedPage(pageHTML string) bool {
+	return strings.Contains(pageHTML, archivedMarker) ||
+		strings.Contains(pageHTML, `id='archived'`)
+}
+
+// successorPage reads the "Succeeded by" row of the succession banner. It
+// returns the linked page title, or empty when the page states none.
+func successorPage(pageHTML string) string {
+	for _, marker := range []string{"Succeeded by", "Succeeded&nbsp;by"} {
+		index := strings.Index(pageHTML, marker)
+		if index < 0 {
+			continue
+		}
+		window := pageHTML[index:]
+		if len(window) > 2000 {
+			window = window[:2000]
+		}
+		start := strings.Index(window, "<a ")
+		if start < 0 {
+			continue
+		}
+		link := window[start:]
+		for _, attr := range []string{`title="`, `title='`} {
+			pos := strings.Index(link, attr)
+			if pos < 0 {
+				continue
+			}
+			rest := link[pos+len(attr):]
+			end := strings.IndexByte(rest, attr[len(attr)-1])
+			if end < 0 {
+				continue
+			}
+			if title := strings.TrimSpace(rest[:end]); title != "" {
+				return title
+			}
+		}
+	}
+	return ""
+}
+
+// deprecatedCategory lists main-namespace pages the wiki has archived.
+const deprecatedCategory = "Category:Archived"
+
+// Deprecated returns the titles of pages in the wiki's archived category.
+func (c *Client) Deprecated(ctx context.Context) ([]string, error) {
+	endpoint := c.BaseURL + "/api.php?action=query&format=json&formatversion=2" +
+		"&list=categorymembers&cmtitle=" + url.QueryEscape(deprecatedCategory) +
+		"&cmnamespace=0&cmlimit=500"
+	var titles []string
+	for page := 0; page < 20; page++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		if err != nil {
+			return nil, fmt.Errorf("cannot create archived category request: %w", err)
+		}
+		req.Header.Set("User-Agent", c.UserAgent)
+		req.Header.Set("Accept", "application/json")
+
+		resp, err := c.httpClient().Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("archived category request failed: %w", err)
+		}
+		data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		resp.Body.Close()
+		if err != nil {
+			return nil, fmt.Errorf("cannot read archived category response: %w", err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("archived category returned status %d", resp.StatusCode)
+		}
+
+		var parsed categoryMembersResponse
+		if err := json.Unmarshal(data, &parsed); err != nil {
+			return nil, fmt.Errorf("cannot decode archived category response: %w", err)
+		}
+		if parsed.Error != nil {
+			return nil, fmt.Errorf("archived category error %s: %s", parsed.Error.Code, parsed.Error.Info)
+		}
+		for _, member := range parsed.Query.CategoryMembers {
+			if title := strings.TrimSpace(member.Title); title != "" {
+				titles = append(titles, title)
+			}
+		}
+		if parsed.Continue == nil || strings.TrimSpace(parsed.Continue.CMContinue) == "" {
+			break
+		}
+		endpoint = c.BaseURL + "/api.php?action=query&format=json&formatversion=2" +
+			"&list=categorymembers&cmtitle=" + url.QueryEscape(deprecatedCategory) +
+			"&cmnamespace=0&cmlimit=500&cmcontinue=" + url.QueryEscape(parsed.Continue.CMContinue)
+	}
+	return titles, nil
+}
+
+type categoryMembersResponse struct {
+	Query struct {
+		CategoryMembers []struct {
+			Title string `json:"title"`
+		} `json:"categorymembers"`
+	} `json:"query"`
+	Continue *struct {
+		CMContinue string `json:"cmcontinue"`
+	} `json:"continue"`
+	Error *struct {
+		Code string `json:"code"`
+		Info string `json:"info"`
+	} `json:"error"`
 }
 
 // Bump this when extraction output changes. Ingest compares it with the stored

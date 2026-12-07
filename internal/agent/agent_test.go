@@ -803,3 +803,28 @@ func TestDevstreamRulesPresent(t *testing.T) {
 		}
 	}
 }
+
+func TestPromptCarriesDeprecatedPages(t *testing.T) {
+	a := &Agent{
+		MaxChars: 4000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{
+		Prompt:     "test",
+		Now:        time.Now(),
+		Deprecated: []kb.DeprecatedPage{{Title: "Damage 2.0", SupersededBy: "Damage"}},
+	})
+	for _, want := range []string{
+		"<deprecated>",
+		"Damage 2.0 (replaced by Damage)",
+		"the question names a retired page",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q", want)
+		}
+	}
+	clean := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	if strings.Contains(clean, "<deprecated>") {
+		t.Fatal("prompt added a deprecated block when no retired page was named")
+	}
+}

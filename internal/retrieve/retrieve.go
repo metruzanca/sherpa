@@ -62,8 +62,12 @@ type Result struct {
 	Guidance []kb.Guidance
 	Facts    []kb.Chunk
 	Items    []kb.Item
-	Weak     bool
-	Warnings []string
+	// Deprecated lists retired pages the question named. Their text is gone;
+	// only the title and replacement are carried, so the answer can say the
+	// page is retired without quoting it.
+	Deprecated []kb.DeprecatedPage
+	Weak       bool
+	Warnings   []string
 }
 
 // New creates a retrieval engine with safe defaults.
@@ -126,6 +130,19 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		result.Warnings = append(result.Warnings, "title lookup failed: "+err.Error())
 	}
 	mentioned = dropTitleSubsets(mentioned)
+
+	deprecated, err := e.Store.DeprecatedMentioned(ctx, searchQuery)
+	if err != nil {
+		result.Warnings = append(result.Warnings, "deprecated page lookup failed: "+err.Error())
+	} else if len(deprecated) > 0 {
+		result.Deprecated = deprecated
+		for _, page := range deprecated {
+			if page.SupersededBy != "" {
+				mentioned = append(mentioned, page.SupersededBy)
+			}
+		}
+	}
+
 	contextTitles, err := e.contextTitles(ctx, opts.Context)
 	if err != nil {
 		result.Warnings = append(result.Warnings, "context title lookup failed: "+err.Error())
@@ -221,7 +238,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 	facts, warnings := e.coverSubjects(ctx, intentSections(intent.acquisition), append(append([]string{}, mentioned...), contextTitles...), facts)
 	result.Warnings = append(result.Warnings, warnings...)
-	result.Facts = facts
+	result.Facts = dropInactiveFacts(facts)
 
 	items, err := e.Store.FindItemMentions(ctx, opts.Query, 3)
 	if err != nil {
@@ -232,6 +249,20 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 
 	result.Weak = len(result.Facts) == 0 || kb.TopRelevance(result.Facts) < e.Config.WeakScore
 	return result, nil
+}
+
+// dropInactiveFacts is the last line of defence for retired pages. Their chunks
+// are deleted at ingest, so this should never match, but a future query path
+// that forgets the status filter must not be able to leak their text.
+func dropInactiveFacts(facts []kb.Chunk) []kb.Chunk {
+	kept := make([]kb.Chunk, 0, len(facts))
+	for _, fact := range facts {
+		if fact.Status != "" && fact.Status != "active" {
+			continue
+		}
+		kept = append(kept, fact)
+	}
+	return kept
 }
 
 func (e *Engine) embed(ctx context.Context, text string, result *Result) []float32 {

@@ -780,6 +780,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		Memory:        memory,
 		Guidance:      result.Guidance,
 		Facts:         result.Facts,
+		Deprecated:    result.Deprecated,
 		Items:         result.Items,
 		Weak:          result.Weak,
 		FactType:      factType,

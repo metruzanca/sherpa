@@ -36,6 +36,7 @@ type Question struct {
 	ExpectTool     bool     `yaml:"expect_tool"`
 	MaxChars       int      `yaml:"max_chars"`
 	ForbidTerms    []string `yaml:"forbid_terms"`
+	ForbidSources  []string `yaml:"forbid_sources"`
 }
 
 // Result is one evaluated question.
@@ -50,6 +51,7 @@ type Result struct {
 	AnswerHit        bool     `json:"answer_hit"`
 	AnswerTooLong    bool     `json:"answer_too_long,omitempty"`
 	ForbiddenTerms   []string `json:"forbidden_terms,omitempty"`
+	ForbiddenSources []string `json:"forbidden_sources,omitempty"`
 	ItemHits         int      `json:"item_hits,omitempty"`
 	ItemTotal        int      `json:"item_total,omitempty"`
 	ToolExpected     bool     `json:"tool_expected,omitempty"`
@@ -73,6 +75,7 @@ type Summary struct {
 	LengthChecks      int      `json:"length_checks"`
 	LengthHits        int      `json:"length_hits"`
 	ForbiddenHits     int      `json:"forbidden_hits"`
+	ForbiddenSources  int      `json:"forbidden_sources"`
 	ItemExpected      int      `json:"item_expected"`
 	ItemHits          int      `json:"item_hits"`
 	ToolChecks        int      `json:"tool_checks"`
@@ -145,6 +148,11 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 				break
 			}
 		}
+		for _, banned := range question.ForbidSources {
+			if kb.HasDocument(retrieved.Facts, banned) {
+				result.ForbiddenSources = append(result.ForbiddenSources, banned)
+			}
+		}
 
 		combined := make([]string, 0, len(retrieved.Facts)+len(retrieved.Items))
 		for _, chunk := range retrieved.Facts {
@@ -174,6 +182,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 				History:    evalHistory(question.Context),
 				Guidance:   retrieved.Guidance,
 				Facts:      retrieved.Facts,
+				Deprecated: retrieved.Deprecated,
 				Items:      retrieved.Items,
 				Weak:       retrieved.Weak,
 				FactType:   factType,
@@ -219,6 +228,9 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 			}
 			if len(result.ForbiddenTerms) > 0 {
 				summary.ForbiddenHits++
+			}
+			if len(result.ForbiddenSources) > 0 {
+				summary.ForbiddenSources++
 			}
 			for _, name := range question.ExpectItems {
 				summary.ItemExpected++
@@ -274,7 +286,8 @@ func (s Summary) Print() {
 	for _, result := range s.Results {
 		status := "PASS"
 		if !result.SourceHit || (result.GuidanceExpected && !result.GuidanceHit) || result.AnswerTooLong ||
-			len(result.ForbiddenTerms) > 0 || (result.ItemTotal > 0 && result.ItemHits < result.ItemTotal) ||
+			len(result.ForbiddenTerms) > 0 || len(result.ForbiddenSources) > 0 ||
+			(result.ItemTotal > 0 && result.ItemHits < result.ItemTotal) ||
 			(result.ToolExpected && !result.ToolHit) {
 			status = "FAIL"
 		}
@@ -293,6 +306,9 @@ func (s Summary) Print() {
 		}
 		if len(result.ForbiddenTerms) > 0 {
 			fmt.Printf(" forbidden=%s", strings.Join(result.ForbiddenTerms, ","))
+		}
+		if len(result.ForbiddenSources) > 0 {
+			fmt.Printf(" forbidden_source=%s", strings.Join(result.ForbiddenSources, ","))
 		}
 		if result.InvalidLinks > 0 {
 			fmt.Printf(" invalid_links=%d", result.InvalidLinks)
@@ -316,6 +332,9 @@ func (s Summary) Print() {
 		}
 		if s.ForbiddenHits > 0 {
 			fmt.Printf(", forbidden %d", s.ForbiddenHits)
+		}
+		if s.ForbiddenSources > 0 {
+			fmt.Printf(", forbidden sources %d", s.ForbiddenSources)
 		}
 		if s.ItemExpected > 0 {
 			fmt.Printf(", items %d/%d", s.ItemHits, s.ItemExpected)

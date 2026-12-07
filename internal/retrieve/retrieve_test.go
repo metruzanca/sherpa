@@ -634,3 +634,19 @@ func TestRetrieveContextDoesNotOutrankCurrentSubject(t *testing.T) {
 		t.Fatalf("expected Shock to stay on top, got %#v", result.Facts)
 	}
 }
+
+func TestDropInactiveFactsRemovesDeprecated(t *testing.T) {
+	facts := []kb.Chunk{
+		{Title: "Damage 2.0", Status: "deprecated"},
+		{Title: "Damage 2.0/Alloy Armor", Status: "stale"},
+		{Title: "Damage", Status: "active"},
+		{Title: "Unstamped"},
+	}
+	kept := dropInactiveFacts(facts)
+	if len(kept) != 2 {
+		t.Fatalf("kept %d facts, want 2: %#v", len(kept), kept)
+	}
+	if kept[0].Title != "Damage" || kept[1].Title != "Unstamped" {
+		t.Fatalf("unexpected facts kept: %#v", kept)
+	}
+}

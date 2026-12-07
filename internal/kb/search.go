@@ -139,7 +139,7 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT c.id, c.document_id, c.ordinal, c.heading, c.text,
 			d.title, d.url, d.source_id, d.fact_type, d.patch, d.revision, d.published_at,
-			d.role, d.audience, d.priority
+			d.role, d.audience, d.status, d.priority
 		FROM chunks c
 		JOIN documents d ON d.id = c.document_id
 		WHERE c.id IN (`+placeholders+`) AND d.status = 'active' AND (? = '' OR d.role = ?)
@@ -154,7 +154,7 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 		var chunk Chunk
 		if err := rows.Scan(&chunk.ID, &chunk.DocumentID, &chunk.Ordinal, &chunk.Heading, &chunk.Text,
 			&chunk.Title, &chunk.URL, &chunk.SourceID, &chunk.FactType, &chunk.Patch, &chunk.Revision,
-			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &chunk.Priority); err != nil {
+			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &chunk.Status, &chunk.Priority); err != nil {
 			return nil, fmt.Errorf("cannot scan chunk: %w", err)
 		}
 		chunk.Score = scores[chunk.ID] + s.authorityBoost(chunk.SourceID, opts.FactType, chunk.FactType) +
@@ -329,6 +329,12 @@ func matchesAnyTitle(title string, wants []string) bool {
 		}
 	}
 	return false
+}
+
+// NormalizeTitle folds a page title to the form used for comparisons: lower
+// case, underscores as spaces, single spaces.
+func NormalizeTitle(title string) string {
+	return normalizeTitle(title)
 }
 
 func normalizeTitle(title string) string {
