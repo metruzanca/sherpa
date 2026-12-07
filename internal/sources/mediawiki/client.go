@@ -19,16 +19,20 @@ const defaultUserAgent = "SherpaBot/0.1 (Discord game guide)"
 
 // Client fetches MediaWiki pages.
 type Client struct {
-	BaseURL         string
-	UserAgent       string
-	SeedPages       []string
-	Categories      []string
-	MaxPages        int
-	ExcludePatterns []string
-	TablePages      []string
-	FactTypes       map[string]string
-	DefaultFactType string
-	HTTP            *http.Client
+	BaseURL    string
+	UserAgent  string
+	SeedPages  []string
+	Categories []string
+	// RecursiveCategories are walked breadth-first into their subcategories.
+	// Large parent categories such as Mods list most pages directly but keep
+	// the newest ones only in a subcategory.
+	RecursiveCategories []string
+	MaxPages            int
+	ExcludePatterns     []string
+	TablePages          []string
+	FactTypes           map[string]string
+	DefaultFactType     string
+	HTTP                *http.Client
 }
 
 // New creates a MediaWiki client.
@@ -66,7 +70,7 @@ func (c *Client) List(ctx context.Context) ([]string, error) {
 	}
 
 	for _, category := range c.Categories {
-		members, err := c.categoryMembers(ctx, category)
+		members, err := c.categoryMembers(ctx, category, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -78,10 +82,54 @@ func (c *Client) List(ctx context.Context) ([]string, error) {
 		}
 	}
 
+	for _, category := range c.RecursiveCategories {
+		queue := []categoryNode{{title: category}}
+		visited := make(map[string]bool)
+		for len(queue) > 0 {
+			node := queue[0]
+			queue = queue[1:]
+			key := normalizePage(node.title)
+			if visited[key] || (node.depth > 0 && strings.Contains(strings.ToLower(node.title), "archived")) {
+				continue
+			}
+			visited[key] = true
+
+			members, err := c.categoryMembers(ctx, node.title, 0)
+			if err != nil {
+				return nil, err
+			}
+			for _, title := range members {
+				add(title)
+				if c.MaxPages > 0 && len(out) >= c.MaxPages {
+					return out[:c.MaxPages], nil
+				}
+			}
+			if node.depth >= maxCategoryDepth {
+				continue
+			}
+			subcategories, err := c.categoryMembers(ctx, node.title, 14)
+			if err != nil {
+				return nil, err
+			}
+			for _, title := range subcategories {
+				queue = append(queue, categoryNode{title: title, depth: node.depth + 1})
+			}
+		}
+	}
+
 	if c.MaxPages > 0 && len(out) > c.MaxPages {
 		out = out[:c.MaxPages]
 	}
 	return out, nil
+}
+
+// maxCategoryDepth bounds a recursive walk. Mods holds every page by the second
+// level, and a deeper walk only adds pages that other categories already cover.
+const maxCategoryDepth = 2
+
+type categoryNode struct {
+	title string
+	depth int
 }
 
 func (c *Client) excluded(title string) bool {
@@ -110,7 +158,7 @@ type categoryResponse struct {
 	} `json:"error"`
 }
 
-func (c *Client) categoryMembers(ctx context.Context, category string) ([]string, error) {
+func (c *Client) categoryMembers(ctx context.Context, category string, namespace int) ([]string, error) {
 	category = strings.TrimSpace(category)
 	if category == "" {
 		return nil, nil
@@ -127,7 +175,7 @@ func (c *Client) categoryMembers(ctx context.Context, category string) ([]string
 			"list":          {"categorymembers"},
 			"cmtitle":       {category},
 			"cmlimit":       {"500"},
-			"cmnamespace":   {"0"},
+			"cmnamespace":   {strconv.Itoa(namespace)},
 			"format":        {"json"},
 			"formatversion": {"2"},
 		}

@@ -198,6 +198,10 @@ sources:
       # Node and tileset pages carry mission details and tips.
       - Mission Nodes
       - Tile Sets
+    # Categories walked into their subcategories. Mods is the only one where
+    # the split hides real pages: some mods live only in a subcategory.
+    recursive_categories:
+      - Mods
     # The categories bound the corpus. Keep the cap off so a new category does
     # not silently truncate the pages listed after it.
     max_pages: 0

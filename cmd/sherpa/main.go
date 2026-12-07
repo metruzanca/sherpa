@@ -950,6 +950,7 @@ func adapterFor(src config.SourceConfig, extraSeeds []string) (source.Adapter, e
 		}
 		client := mediawiki.New(src.BaseURL, src.UserAgent, seeds)
 		client.Categories = src.Categories
+		client.RecursiveCategories = src.RecursiveCategories
 		client.MaxPages = src.MaxPages
 		client.ExcludePatterns = src.ExcludePatterns
 		client.TablePages = src.TablePages
