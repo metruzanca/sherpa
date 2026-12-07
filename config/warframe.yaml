@@ -280,7 +280,7 @@ sources:
         cite: false
       meta:
         rank: 1
-        cite: false
+        cite: true
 
   - id: warframe-market
     name: warframe.market
