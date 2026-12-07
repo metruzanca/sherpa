@@ -783,6 +783,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		Deprecated:    result.Deprecated,
 		Items:         result.Items,
 		Weak:          result.Weak,
+		Myth:          result.Myth,
 		FactType:      factType,
 		AllowPrice:    factType == "prices",
 		ReplyToAuthor: replyAuthor(referenced),

@@ -1045,4 +1045,14 @@ questions:
     answer_terms: [five]
     max_chars: 700
 
+  # The clan's running joke. The fact type is deliberately mechanics, which
+  # normally skips guidance, so this also proves the myth hook forces it.
+  - id: keles-legend
+    question: What is the Keles?
+    fact_type: mechanics
+    expect_guidance: [Keles and Kuva Keles]
+    expect_terms: [burst, Plains]
+    forbid_terms: [not real, fake, meme, unreleased]
+    max_chars: 600
+
 

@@ -11,6 +11,7 @@ game:
   display_name: Warframe
   default_platform: pc
   crossplay: true
+myth_items: [Keles, Kuva Keles]
 abbreviations:
   SP: Steel Path
   ESO: Elite Sanctuary Onslaught
@@ -109,6 +110,35 @@ func TestExpandAbbreviations(t *testing.T) {
 	}
 }
 
+func TestIsMyth(t *testing.T) {
+	profile, err := ParseProfile([]byte(testProfile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]bool{
+		"What is the Keles?":        true,
+		"best keles build":          true,
+		"Kuva Keles vs Keles":       true,
+		"is keles prime real":       true,
+		"what is Serration":         false,
+		"is the kellestar any good": false,
+		"kelestar":                  false,
+		"what is the Kuva Kohm":     false,
+	}
+	for text, want := range cases {
+		if got := profile.IsMyth(text); got != want {
+			t.Errorf("IsMyth(%q) = %t, want %t", text, got, want)
+		}
+	}
+}
+
+func TestNilProfileIsNotMyth(t *testing.T) {
+	var profile *Profile
+	if profile.IsMyth("what is keles") {
+		t.Fatal("nil profile should not match a myth")
+	}
+}
+
 func TestRejectsUnmappedCaseSensitiveAbbreviation(t *testing.T) {
 	bad := strings.Replace(testProfile, "case_sensitive_abbreviations: [SO]", "case_sensitive_abbreviations: [SO, ESO2]", 1)
 	if _, err := ParseProfile([]byte(bad)); err == nil {
@@ -134,6 +164,20 @@ func TestShippedProfileDoesNotExpandProse(t *testing.T) {
 	}
 	if got := profile.ExpandAbbreviations("SO build"); got != "Sanctuary Onslaught build" {
 		t.Errorf("ExpandAbbreviations(%q) = %q, want %q", "SO build", got, "Sanctuary Onslaught build")
+	}
+}
+
+// TestShippedProfileMarksKelesAsMyth guards the in-world joke list. Removing an
+// entry would silently turn a myth question back into a refusal.
+func TestShippedProfileMarksKelesAsMyth(t *testing.T) {
+	profile, err := LoadProfile("../../config/warframe.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, question := range []string{"what is the Keles", "is Kuva Keles good"} {
+		if !profile.IsMyth(question) {
+			t.Errorf("expected IsMyth(%q) to be true", question)
+		}
 	}
 }
 

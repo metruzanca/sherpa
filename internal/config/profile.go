@@ -16,8 +16,11 @@ type Profile struct {
 	Game                       GameConfig        `yaml:"game"`
 	Abbreviations              map[string]string `yaml:"abbreviations"`
 	CaseSensitiveAbbreviations []string          `yaml:"case_sensitive_abbreviations"`
-	Sources                    []SourceConfig    `yaml:"sources"`
-	abbreviationRules          []abbreviationRule
+	// MythItems are the clan's running jokes. They are in-world lore, not game
+	// facts, so a question that names one is answered from its curated guide.
+	MythItems         []string       `yaml:"myth_items"`
+	Sources           []SourceConfig `yaml:"sources"`
+	abbreviationRules []abbreviationRule
 }
 
 type abbreviationRule struct {
@@ -159,8 +162,29 @@ func (p *Profile) Validate() error {
 			return fmt.Errorf("case-sensitive abbreviation %q has no mapping", key)
 		}
 	}
+	for _, item := range p.MythItems {
+		if strings.TrimSpace(item) == "" {
+			return fmt.Errorf("myth item has an empty name")
+		}
+	}
 	p.buildAbbreviations()
 	return nil
+}
+
+// IsMyth reports whether text names one of the clan's in-world joke subjects.
+// Matching is whole-word and case-insensitive, so "Keles" matches "what is the
+// keles build" but not "kelestar".
+func (p *Profile) IsMyth(text string) bool {
+	if p == nil {
+		return false
+	}
+	lower := strings.ToLower(text)
+	for _, item := range p.MythItems {
+		if hasTerm(lower, strings.ToLower(strings.TrimSpace(item))) {
+			return true
+		}
+	}
+	return false
 }
 
 // buildAbbreviations compiles the profile's shorthand into whole-word,

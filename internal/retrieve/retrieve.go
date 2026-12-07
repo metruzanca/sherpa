@@ -67,7 +67,10 @@ type Result struct {
 	// page is retired without quoting it.
 	Deprecated []kb.DeprecatedPage
 	Weak       bool
-	Warnings   []string
+	// Myth marks a question about one of the clan's in-world jokes. The answer
+	// comes from its fact_type: myth guide only, never from facts or item data.
+	Myth     bool
+	Warnings []string
 }
 
 // New creates a retrieval engine with safe defaults.
@@ -114,6 +117,14 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 	intent := detectQueryIntent(opts.Query)
 	useGuidance := isAdviceQuery(opts.Query, opts.FactType)
+	myth := e.Store.IsMyth(opts.Query)
+	if myth {
+		// A myth question is a definition question to the retriever, but its
+		// only source is the in-world guide. Force the guidance lane so a
+		// "what is Keles" question does not fall through to a refusal.
+		result.Myth = true
+		useGuidance = true
+	}
 	if !useGuidance && len(opts.Context) > 0 {
 		// A short follow-up like "trying to get a lot of it fast" continues the
 		// advice thread of the turn before it.
@@ -166,6 +177,11 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		if opts.FactType == "meta" {
 			requireFactType = "meta"
 		}
+		if myth {
+			// The joke guide is the only source, so no ordinary build or
+			// mechanics guide can crowd it out or contradict it.
+			requireFactType = "myth"
+		}
 		guidanceHits, err := e.Store.Search(ctx, kb.SearchOptions{
 			Query:           searchQuery,
 			Vector:          queryVector,
@@ -214,6 +230,12 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		// A meta question is about the bot, not the game. The matched guide is
 		// the whole answer; unrelated wiki facts would only give the model
 		// something to cite by mistake.
+		return result, nil
+	}
+
+	if myth {
+		// The joke guide is the whole answer. Skipping facts keeps the wiki
+		// from contradicting the joke or leaking the page that debunks it.
 		return result, nil
 	}
 

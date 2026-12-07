@@ -151,6 +151,15 @@ func Open(path string, dims int, profile *config.Profile) (*Store, error) {
 	return store, nil
 }
 
+// IsMyth reports whether text names one of the clan's in-world joke subjects.
+// The profile owns the list, so an empty store or profile is never a myth.
+func (s *Store) IsMyth(text string) bool {
+	if s == nil || s.profile == nil {
+		return false
+	}
+	return s.profile.IsMyth(text)
+}
+
 type migration struct {
 	sql   string
 	apply func(*sql.Tx) error

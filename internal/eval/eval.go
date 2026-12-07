@@ -258,6 +258,7 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 			Deprecated: retrieved.Deprecated,
 			Items:      retrieved.Items,
 			Weak:       retrieved.Weak,
+			Myth:       retrieved.Myth,
 			FactType:   factType,
 			AllowPrice: factType == "prices",
 		})

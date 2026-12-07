@@ -503,6 +503,49 @@ func TestItemRulesPresent(t *testing.T) {
 	}
 }
 
+func TestMythRulesPresent(t *testing.T) {
+	a := &Agent{MaxChars: 2000, Items: fakeItems{}}
+	prompt := a.systemPrompt(Request{Prompt: "test", Myth: true, Now: time.Now()})
+	for _, want := range []string{
+		"Myth rules:",
+		"part of the clan's in-world lore",
+		"confirm it is real",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "Item stats rules:") {
+		t.Fatalf("myth prompt still carries the item stats rules: %q", prompt)
+	}
+}
+
+func TestMythWithholdsItemTool(t *testing.T) {
+	a := &Agent{Items: fakeItems{}}
+	for _, tool := range a.tools(Request{Myth: true}) {
+		if tool.Function != nil && tool.Function.Name == "query_item_stats" {
+			t.Fatal("myth request must not offer query_item_stats")
+		}
+	}
+	found := false
+	for _, tool := range a.tools(Request{}) {
+		if tool.Function != nil && tool.Function.Name == "query_item_stats" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("ordinary request should offer query_item_stats")
+	}
+}
+
+func TestPromptOmitsMythRulesByDefault(t *testing.T) {
+	a := &Agent{MaxChars: 2000, Profile: &config.Profile{Game: config.GameConfig{Name: "warframe"}}}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	if strings.Contains(prompt, "Myth rules:") {
+		t.Fatalf("ordinary prompt should not carry myth rules: %q", prompt)
+	}
+}
+
 func TestPromptKeepsAdviceSimple(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,

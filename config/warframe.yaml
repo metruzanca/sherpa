@@ -4,6 +4,14 @@ game:
   default_platform: pc
   crossplay: true
 
+# The clan's running jokes. These are in-world lore, not game facts: a question
+# that names one is answered only from its curated guide, and the item tool is
+# withheld so a WFCD miss cannot turn into a refusal. Keep the list short and
+# explicit, and give each entry a guide with fact_type: myth.
+myth_items:
+  - Keles
+  - Kuva Keles
+
 # Common shorthand and retrieval phrases, expanded before retrieval. Keys are
 # case-insensitive; multi-word keys match across the whole question. A key in
 # case_sensitive_abbreviations only expands in capitals.

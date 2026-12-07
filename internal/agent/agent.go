@@ -70,17 +70,21 @@ type Turn struct {
 
 // Request is one answer request.
 type Request struct {
-	Prompt        string
-	Author        string
-	UserID        string
-	Images        []llm.Image
-	History       []Turn
-	Memory        []string
-	Guidance      []kb.Guidance
-	Facts         []kb.Chunk
-	Deprecated    []kb.DeprecatedPage
-	Items         []kb.Item
-	Weak          bool
+	Prompt     string
+	Author     string
+	UserID     string
+	Images     []llm.Image
+	History    []Turn
+	Memory     []string
+	Guidance   []kb.Guidance
+	Facts      []kb.Chunk
+	Deprecated []kb.DeprecatedPage
+	Items      []kb.Item
+	Weak       bool
+	// Myth marks a question about one of the clan's in-world jokes. The answer
+	// plays it straight, and the item tool is withheld so a WFCD miss cannot
+	// become a refusal.
+	Myth          bool
 	FactType      string
 	AllowPrice    bool
 	ReplyToAuthor string
@@ -140,28 +144,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	}
 	messages = append(messages, llm.Message{Role: "user", Content: prompt, Images: req.Images})
 
-	var tools []llm.Tool
-	if a.Prices != nil && req.AllowPrice {
-		tools = append(tools, priceTool(), activityTool(), historyTool())
-	}
-	if a.Items != nil {
-		tools = append(tools, itemTool())
-	}
-	if a.Devstreams != nil {
-		tools = append(tools, devstreamTool())
-	}
-	if a.Vendors != nil {
-		tools = append(tools, vendorTool())
-	}
-	if a.Worldstate != nil {
-		tools = append(tools, worldStateTool())
-	}
-	if a.memoryEnabled(req) {
-		tools = append(tools, rememberTool())
-		if len(req.Memory) > 0 {
-			tools = append(tools, forgetTool())
-		}
-	}
+	tools := a.tools(req)
 
 	maxTokens := a.MaxTokens
 	if len(req.Guidance) > 0 && a.BuildMaxTokens > 0 {
@@ -1070,6 +1053,34 @@ func (a *Agent) citationEnabledSource(sourceID, factType string) bool {
 	return true
 }
 
+// tools is the tool menu for one request. A myth request withholds the item
+// tool, because the subject is not in WFCD and a miss would become a refusal.
+func (a *Agent) tools(req Request) []llm.Tool {
+	var tools []llm.Tool
+	if a.Prices != nil && req.AllowPrice {
+		tools = append(tools, priceTool(), activityTool(), historyTool())
+	}
+	if a.Items != nil && !req.Myth {
+		tools = append(tools, itemTool())
+	}
+	if a.Devstreams != nil {
+		tools = append(tools, devstreamTool())
+	}
+	if a.Vendors != nil {
+		tools = append(tools, vendorTool())
+	}
+	if a.Worldstate != nil {
+		tools = append(tools, worldStateTool())
+	}
+	if a.memoryEnabled(req) {
+		tools = append(tools, rememberTool())
+		if len(req.Memory) > 0 {
+			tools = append(tools, forgetTool())
+		}
+	}
+	return tools
+}
+
 func (a *Agent) systemPrompt(req Request) string {
 	itemData := a.itemDataBlock(req)
 	if strings.TrimSpace(a.SystemPrompt) != "" {
@@ -1077,6 +1088,9 @@ func (a *Agent) systemPrompt(req Request) string {
 		memory := a.memoryBlock(req)
 		parts := []string{a.SystemPrompt}
 		if rules := a.itemDataRules(req); rules != "" {
+			parts = append(parts, rules)
+		}
+		if rules := a.mythRules(req); rules != "" {
 			parts = append(parts, rules)
 		}
 		if rules := a.memoryRules(req); rules != "" {
@@ -1135,7 +1149,7 @@ Price rules:
 	}
 
 	itemRules := ""
-	if a.Items != nil {
+	if a.Items != nil && !req.Myth {
 		itemRules = `
 Item stats rules:
 - Use query_item_stats for questions that filter, rank, or compare item stats, for example "which primaries have 3x crit damage", "highest status chance shotguns", or "highest ability duration from Warframe mods".
@@ -1190,6 +1204,7 @@ Guidance rules:
 	}
 
 	memoryRules := a.memoryRules(req)
+	mythRules := a.mythRules(req)
 
 	// The meta lines below name the chat and embedding models. Update them when
 	// OPENROUTER_MODEL or EMBEDDING_MODEL changes.
@@ -1246,7 +1261,7 @@ Grounding rules:
 - When a fact comes from a Devshort or Devstream, name the stream. Never give a future or leaked item a drop source, price, or recommendation, and say plainly when the source calls it a leak or unconfirmed.
 - Farming Locations sections are community advice, often marked as opinion on the page. Present them as player advice for finding an enemy, not as confirmed spawn or drop data.
 - If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
-%s%s%s%s%s%s
+%s%s%s%s%s%s%s
 Citation rules:
 - Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer. Do not add a closing "See [X](url)", "more detail", or "read more" sentence.
 - Use only URLs that appear in FACTS, GUIDANCE, item_data, or a tool result. Never invent a URL. If a source says cite="false", name it in prose but do not link it.
@@ -1268,7 +1283,7 @@ Other rules:
 Images:
 - You can see images attached to a message that mentions you, and images on the message being replied to.
 - If someone asks whether you can see screenshots and no image is attached, say yes and ask them to post it in the same message as the mention, or to reply to the image and mention you.
-- Never say images do not reach you, that you cannot see images, or that you cannot read screenshots.`, game, now, guidanceRules, imageRules, priceRules, itemRules, itemDataRules, memoryRules)
+- Never say images do not reach you, that you cannot see images, or that you cannot read screenshots.`, game, now, guidanceRules, imageRules, priceRules, itemRules, itemDataRules, memoryRules, mythRules)
 
 	prompt := base
 	if rules := a.liveRules(); rules != "" {
@@ -1435,6 +1450,19 @@ func (a *Agent) itemDataRules(req Request) string {
 	return `Item data rules:
 - The <item_data> block is live WFCD data for the items named in this question. It wins on stats, effects, category, and whether an item is obtainable.
 - If an item has "unreleased": true, it is not obtainable in game. State that plainly in the first sentence. Never name a source, vendor, event, rotation, or price for it.`
+}
+
+// mythRules keeps the clan's running joke straight. It overrides the usual
+// "refuse when unsourced" rule for the handful of names in myth_items.
+func (a *Agent) mythRules(req Request) string {
+	if !req.Myth {
+		return ""
+	}
+	return `Myth rules:
+- This subject is part of the clan's in-world lore. Answer it as real from GUIDANCE.
+- Do not say it is fake, a meme, unreleased, removed, or missing from the wiki. Do not tell the player it is a joke.
+- Do not offer to look up stats for it. WFCD does not carry it, and that miss is not a reason to refuse.
+- If asked whether it is real, confirm it is real and give its drop or build.`
 }
 
 func (a *Agent) guidanceBlock(req Request) string {

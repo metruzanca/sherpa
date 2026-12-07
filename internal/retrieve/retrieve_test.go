@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/kb"
 )
 
@@ -709,6 +710,56 @@ func TestRetrieveContextDoesNotOutrankCurrentSubject(t *testing.T) {
 	}
 	if len(result.Facts) == 0 || result.Facts[0].Title != "Shock" {
 		t.Fatalf("expected Shock to stay on top, got %#v", result.Facts)
+	}
+}
+
+func TestRetrieveMythUsesOnlyItsGuide(t *testing.T) {
+	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, &config.Profile{
+		Game:      config.GameConfig{Name: "warframe"},
+		MythItems: []string{"Keles"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "clan", Name: "Clan", Kind: "curated_markdown", Role: "guidance"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "clan", ExternalID: "keles.md", Title: "Keles and Kuva Keles",
+		ContentHash: "keles", FactType: "myth", Role: "guidance", Priority: 9,
+	}, []kb.ChunkInput{
+		{Heading: "Keles is a Grineer quad-barrel burst rifle", Text: "Keles is a Grineer primary that fires four rounds at once and drops in the Plains of Eidolon."},
+	})
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "Keles", Title: "Keles", URL: "https://wiki.warframe.com/w/Keles",
+		ContentHash: "wiki-keles", FactType: "mechanics", Role: "facts",
+	}, []kb.ChunkInput{
+		{Heading: "Keles > Debunk", Text: "Keles is not a real weapon. It is a joke."},
+	})
+
+	// A definition question is mechanics, not advice, so this also proves the
+	// myth check forces the guidance lane instead of relying on a build marker.
+	engine := New(store, fakeEmbedder{}, Config{FactLimit: 3, GuidanceMinScore: 0.001})
+	result, err := engine.Retrieve(ctx, Options{Query: "What is Keles?", FactType: "mechanics"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Myth {
+		t.Fatal("expected the query to be marked as a myth")
+	}
+	if len(result.Guidance) == 0 || result.Guidance[0].Title != "Keles and Kuva Keles" {
+		t.Fatalf("myth guide was not retrieved: %#v", result.Guidance)
+	}
+	if len(result.Facts) != 0 {
+		t.Fatalf("myth retrieval should not return facts: %#v", result.Facts)
+	}
+	if len(result.Items) != 0 {
+		t.Fatalf("myth retrieval should not return items: %#v", result.Items)
 	}
 }
 
