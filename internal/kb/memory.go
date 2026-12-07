@@ -71,6 +71,55 @@ type UserTurn struct {
 	CreatedAt       time.Time
 }
 
+// MemoryFact is one durable personal fact stored for a user.
+type MemoryFact struct {
+	Fact      string
+	UpdatedAt time.Time
+}
+
+// MemoryUser is one user with stored facts.
+type MemoryUser struct {
+	UserID string
+	Facts  []MemoryFact
+}
+
+// MemoryUsers returns every user with stored facts, the most recently updated
+// user first. Facts within a user are newest first.
+func (s *Store) MemoryUsers(ctx context.Context) ([]MemoryUser, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT user_id, fact, updated_at
+		FROM user_memory
+		ORDER BY updated_at DESC, id DESC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read user memory: %w", err)
+	}
+	defer rows.Close()
+
+	var users []MemoryUser
+	index := make(map[string]int)
+	for rows.Next() {
+		var userID, fact, updated string
+		if err := rows.Scan(&userID, &fact, &updated); err != nil {
+			return nil, fmt.Errorf("cannot scan user memory: %w", err)
+		}
+		position, ok := index[userID]
+		if !ok {
+			users = append(users, MemoryUser{UserID: userID})
+			position = len(users) - 1
+			index[userID] = position
+		}
+		users[position].Facts = append(users[position].Facts, MemoryFact{
+			Fact:      fact,
+			UpdatedAt: parseUserTime(updated),
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read user memory: %w", err)
+	}
+	return users, nil
+}
+
 // RememberFact stores one durable personal fact for a user. Duplicate facts
 // replace the stored text and move to the end. When the count or total size
 // cap is exceeded, the oldest facts are dropped.

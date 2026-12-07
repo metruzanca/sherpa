@@ -94,6 +94,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		if msg.Path == "/admin/ratings" {
 			m.Page = "ratings"
 		}
+		if msg.Path == "/admin/memory" {
+			m.Page = "memory"
+		}
 		if msg.Path == "/admin/login" {
 			m.Page = "login"
 		}
@@ -391,6 +394,33 @@ func (m RatingsModel) Load(ctx context.Context, r *http.Request) (RatingsModel, 
 type RatingPileProps struct {
 	Title   string
 	Ratings []RatingView
+}
+
+type MemoryModel struct {
+	Users          []MemoryUserView
+	Failure        string
+	SessionExpired bool
+}
+
+func (m MemoryModel) Init() gothic.Cmd { return nil }
+
+func (m MemoryModel) Update(msg gothic.Msg) (MemoryModel, gothic.Cmd) {
+	return m, nil
+}
+
+func (m MemoryModel) Load(ctx context.Context, r *http.Request) (MemoryModel, error) {
+	s := serverFromContext(ctx)
+	if s == nil {
+		return MemoryModel{Failure: "Admin is unavailable."}, nil
+	}
+	if _, ok := s.requestSession(ctx); !ok {
+		return MemoryModel{SessionExpired: true}, nil
+	}
+	data, err := s.loadMemory(ctx)
+	if err != nil {
+		return MemoryModel{Failure: "Could not load memory."}, nil
+	}
+	return MemoryModel{Users: data.Users}, nil
 }
 
 type GuildFormProps struct {
@@ -1138,6 +1168,56 @@ view RatingsPage(model RatingsModel) {
 	</section>
 }
 
+view MemoryPage(model MemoryModel) {
+	<section class="page">
+		<div class="page-head"><h1>Memory</h1></div>
+		if model.SessionExpired {
+			<Expired message="Session expired." />
+		}
+		if model.Failure != "" {
+			<p class="error">{ model.Failure }</p>
+		}
+		if !model.SessionExpired {
+			if len(model.Users) == 0 {
+				<div class="card"><p class="muted">No memory saved yet.</p></div>
+			} else {
+				for _, user := range model.Users {
+					<div class="card">
+						<h2>
+							if user.DisplayName != "" {
+								{ user.DisplayName }
+							} else if user.Username != "" {
+								{ user.Username }
+							} else {
+								<code>{ user.ID }</code>
+							}
+						</h2>
+						<p class="muted">
+							<code>{ user.ID }</code>
+							if user.GuildName != "" {
+								{ " in " }{ user.GuildName }
+							}
+						</p>
+						<div class="table-wrap">
+							<table>
+								<thead><tr><th>Fact</th><th>Updated</th></tr></thead>
+								<tbody>
+									for _, fact := range user.Facts {
+										<tr>
+											<td class="message-text">{ fact.Fact }</td>
+											<td>{ fact.Updated }</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+					</div>
+				}
+			}
+		}
+	</section>
+}
+
 view GuildFormPage(model GuildFormModel, props GuildFormProps) {
 	<section class="page">
 		if model.SessionExpired {
@@ -1280,6 +1360,7 @@ view App(model Model) {
 					<a href="/admin/" route class:active={ model.Page == "guilds" }>Guilds</a>
 					<a href="/admin/usage" route class:active={ model.Page == "usage" }>Usage</a>
 					<a href="/admin/ratings" route class:active={ model.Page == "ratings" }>Ratings</a>
+					<a href="/admin/memory" route class:active={ model.Page == "memory" }>Memory</a>
 					<a href="/admin/status" route class:active={ model.Page == "status" }>Status</a>
 					<form method="post" action="/admin/logout" class="inline">
 						<input type="hidden" name="csrf_token" value={ model.CSRF } />
@@ -1296,6 +1377,8 @@ view App(model Model) {
 					<UsagePage query={ model.Query } />
 				} else if model.Page == "ratings" {
 					<RatingsPage />
+				} else if model.Page == "memory" {
+					<MemoryPage />
 				} else if model.Page == "guild-new" {
 					<GuildFormPage id="" />
 				} else if model.Page == "guild-edit" {

@@ -250,6 +250,41 @@ func TestRememberFactRejectsInvalidUser(t *testing.T) {
 	}
 }
 
+func TestMemoryUsers(t *testing.T) {
+	store := openMemoryStore(t)
+	ctx := context.Background()
+
+	if _, err := store.RememberFact(ctx, testUserID, "mains Mesa", MemoryLimits{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RememberFact(ctx, testUserID, "plays on PS5", MemoryLimits{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RememberFact(ctx, testUserTwo, "wants Protea Prime", MemoryLimits{}); err != nil {
+		t.Fatal(err)
+	}
+
+	users, err := store.MemoryUsers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(users) != 2 {
+		t.Fatalf("expected 2 users with memory, got %+v", users)
+	}
+	found := map[string][]string{}
+	for _, user := range users {
+		if len(user.Facts) == 0 {
+			t.Fatalf("user %s has no facts", user.UserID)
+		}
+		for _, fact := range user.Facts {
+			found[user.UserID] = append(found[user.UserID], fact.Fact)
+		}
+	}
+	if len(found[testUserID]) != 2 || len(found[testUserTwo]) != 1 {
+		t.Fatalf("unexpected facts per user: %+v", found)
+	}
+}
+
 func TestDeleteUserClearsMemory(t *testing.T) {
 	store := openMemoryStore(t)
 	ctx := context.Background()

@@ -823,3 +823,37 @@ func TestAdminRatingsPage(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminMemoryPage(t *testing.T) {
+	server, store := newTestAdmin(t)
+	client := newClient(t, server)
+	client.login()
+
+	if err := store.UpsertGuild(context.Background(), kb.Guild{
+		ID:     testGuildID,
+		Name:   "Test Server",
+		APIKey: "sk-or-v1-key",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.TrackUser(context.Background(), kb.User{
+		ID:          testUserID,
+		Username:    "tester",
+		DisplayName: "Tester",
+		GuildID:     testGuildID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RememberFact(context.Background(), testUserID, "mains Mesa", kb.MemoryLimits{}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := client.get("/admin/memory")
+	for _, want := range []string{
+		"Memory", "Tester", "Test Server", "mains Mesa",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("memory page missing %q:\n%s", want, body)
+		}
+	}
+}

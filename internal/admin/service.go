@@ -93,6 +93,27 @@ type RatingsData struct {
 	Down []RatingView
 }
 
+// MemoryFactView is one stored fact row.
+type MemoryFactView struct {
+	Fact    string
+	Updated string
+}
+
+// MemoryUserView is one user with stored facts.
+type MemoryUserView struct {
+	ID          string
+	Username    string
+	DisplayName string
+	GuildID     string
+	GuildName   string
+	Facts       []MemoryFactView
+}
+
+// MemoryData is everything the memory page needs.
+type MemoryData struct {
+	Users []MemoryUserView
+}
+
 // ItemView is the loaded WFCD item snapshot.
 type ItemView struct {
 	Version     string
@@ -509,6 +530,49 @@ func ratingViews(ratings []kb.ResponseRating, names map[string]string) []RatingV
 		views = append(views, view)
 	}
 	return views
+}
+
+func (s *Server) loadMemory(ctx context.Context) (MemoryData, error) {
+	users, err := s.store.MemoryUsers(ctx)
+	if err != nil {
+		log.Error("admin memory failed", "err", err)
+		return MemoryData{}, fmt.Errorf("cannot read memory")
+	}
+	tracked, err := s.store.ListUsers(ctx)
+	if err != nil {
+		log.Error("admin memory users failed", "err", err)
+	}
+	trackedByID := make(map[string]kb.User, len(tracked))
+	for _, user := range tracked {
+		trackedByID[user.ID] = user
+	}
+	guilds, err := s.store.ListGuilds(ctx)
+	if err != nil {
+		log.Error("admin memory guilds failed", "err", err)
+	}
+	guildNames := make(map[string]string, len(guilds))
+	for _, guild := range guilds {
+		guildNames[guild.ID] = guild.Name
+	}
+
+	data := MemoryData{Users: make([]MemoryUserView, 0, len(users))}
+	for _, user := range users {
+		view := MemoryUserView{ID: user.UserID}
+		if tracked, ok := trackedByID[user.UserID]; ok {
+			view.Username = tracked.Username
+			view.DisplayName = tracked.DisplayName
+			view.GuildID = tracked.GuildID
+			view.GuildName = guildNames[tracked.GuildID]
+		}
+		for _, fact := range user.Facts {
+			view.Facts = append(view.Facts, MemoryFactView{
+				Fact:    fact.Fact,
+				Updated: usageWhen(fact.UpdatedAt),
+			})
+		}
+		data.Users = append(data.Users, view)
+	}
+	return data, nil
 }
 
 func matchesUser(user kb.User, guildName, query string) bool {
