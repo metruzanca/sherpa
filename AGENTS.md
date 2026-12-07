@@ -15,6 +15,8 @@ Every change follows one loop. Do not commit or push before it is green locally.
 5. Review `eval/results.json`. Do not commit with source or guidance failures.
 6. Commit with a conventional commit.
 
+Changes limited to the admin UI (`internal/admin`) skip steps 3 through 5. They do not touch retrieval, the corpus, or guidance, so ingest and evals add nothing; `gofmt`, build, test, and vet still apply.
+
 Push to `main` is the deploy. Railway watches the repository and builds the pushed commit; there is no other deploy path. Never `railway up`, because it uploads the working tree and bypasses the commit.
 
 A deploy is green when all three hold:
