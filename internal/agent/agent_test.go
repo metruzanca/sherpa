@@ -188,6 +188,24 @@ func TestPromptExpandsBroadOptionsQuestions(t *testing.T) {
 	}
 }
 
+func TestPromptAllowsFashionJokes(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"Fashion questions:",
+		"do not refuse for lack of a source",
+		"crack one short dry joke",
+		"Never about the player",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 func TestPromptDisclosesMissingClanBuilds(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,
