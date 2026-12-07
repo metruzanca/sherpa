@@ -144,6 +144,20 @@ questions:
     answer_terms: [95%]
     max_chars: 400
 
+  - id: damage-retired-version
+    question: what is damage 2.0
+    fact_type: mechanics
+    expect_sources: [Damage]
+    forbid_sources: [Damage 2.0, Damage 1.0]
+    answer_terms: [archived, retired, old, replaced, current]
+    max_chars: 700
+
+  - id: damage-grineer-build
+    question: what damage type should I use against Grineer?
+    fact_type: mechanics
+    forbid_sources: [Damage 2.0, Damage 1.0]
+    max_chars: 600
+
   - id: modding-rifle
     question: How should I mod a rifle?
     fact_type: builds

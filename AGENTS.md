@@ -33,6 +33,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 - Startup ingest runs after the health check is up, in its own goroutine on its own database connection. It holds `DB_PATH.ingest.lock`, so the bot keeps answering from the old corpus while new chunks are written, and a second ingest refuses to start.
 - Railway ingestion is incremental: it checks page revisions and only re-fetches changed pages.
 - When a wiki source sets `seed_from_guidance: true`, every `related_pages` entry in a curated guide becomes a wiki seed automatically.
+- Pages in the wiki's `Category:Archived` are retired at ingest: their chunks and vectors are deleted, their refs are skipped, and `deprecated_pages` in the profile covers pages the category misses and names the replacement. An archived page is never a source. A question that names one gets a title-only notice, never its text.
 - Railway volumes are not mounted during pre-deploy, so ingest cannot run in a pre-deploy command. Item sync runs in the entrypoint before the bot.
 
 ## Architecture

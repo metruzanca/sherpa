@@ -204,6 +204,14 @@ sources:
       - Void Relic/By
       - /Gallery
       - Devstream 99
+    # Pages the wiki has retired. The archived category covers most of them;
+    # these entries also name the replacement so an answer can point at the
+    # current page. A title also retires its subpages.
+    deprecated_pages:
+      - title: Damage_2.0
+        replaced_by: Damage
+      - title: Damage_1.0
+        replaced_by: Damage
     table_pages:
       - Condition_Overload_(Mechanic)
       - Riven_Splicer
