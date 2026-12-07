@@ -112,6 +112,7 @@ type Bot struct {
 	Memory    UserMemory
 	Ratings   ResponseRatings
 	Admin     http.Handler
+	Dashboard http.Handler
 
 	limiter      *rateLimiter
 	denial       *rateLimiter
@@ -1237,7 +1238,13 @@ func (b *Bot) startHealth() {
 		_, _ = w.Write([]byte("ok"))
 	})
 	if b.Admin != nil {
-		mux.Handle("/", b.Admin)
+		mux.Handle("/admin/", b.Admin)
+		mux.HandleFunc("/admin", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/admin/", http.StatusFound)
+		})
+	}
+	if b.Dashboard != nil {
+		mux.Handle("/", b.Dashboard)
 	}
 	b.health = &http.Server{Addr: b.Config.HealthAddr, Handler: mux}
 	go func() {

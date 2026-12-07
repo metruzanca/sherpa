@@ -46,7 +46,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) error {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    value,
-		Path:     "/",
+		Path:     "/admin",
 		MaxAge:   int(s.ttl.Seconds()),
 		Expires:  expires,
 		HttpOnly: true,
@@ -87,7 +87,7 @@ func (s *Server) clearSession(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    "",
-		Path:     "/",
+		Path:     "/admin",
 		MaxAge:   -1,
 		Expires:  time.Unix(0, 0),
 		HttpOnly: true,

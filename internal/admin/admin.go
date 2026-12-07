@@ -143,16 +143,17 @@ func (s *Server) setup() {
 		gothic.WithCSRF(gothic.WithCSRFSecret(s.csrfKey())),
 		gothic.WithMaxBodyBytes(maxFormBytes),
 	)
-	root.Use(s.contextMiddleware)
-	root.Use(s.authMiddleware)
-	RegisterProcedures(root, procedures{server: s})
-	RegisterComponentLoaders(root)
-	root.Asset("/static/admin.css", adminCSS)
-	root.Get("/login", s.handleLoginForm)
-	root.Post("/login", s.handleLogin)
-	root.Post("/logout", s.handleLogout)
-	root.Get("/usage.csv", s.handleUsageCSV)
-	root.MountApp("/", gothic.NewAppFunc(s.newModel), gothic.WithDocument(s.doc))
+	admin := root.Scope("/admin")
+	admin.Use(s.contextMiddleware)
+	admin.Use(s.authMiddleware)
+	RegisterProcedures(admin, procedures{server: s})
+	RegisterComponentLoaders(admin)
+	admin.Asset("/static/admin.css", adminCSS)
+	admin.Get("/login", s.handleLoginForm)
+	admin.Post("/login", s.handleLogin)
+	admin.Post("/logout", s.handleLogout)
+	admin.Get("/usage.csv", s.handleUsageCSV)
+	admin.MountApp("/", gothic.NewAppFunc(s.newModel), gothic.WithDocument(s.doc))
 	s.handler = root
 }
 
@@ -161,7 +162,7 @@ func (s *Server) Enabled() bool {
 	return s != nil && s.store != nil && s.username != "" && s.password != ""
 }
 
-// Handler returns the HTTP handler. Mount it at /.
+// Handler returns the HTTP handler. Mount it at /admin/.
 func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -173,7 +174,7 @@ func (s *Server) Handler() http.Handler {
 		if isHTTPS(r) {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		}
-		if r.Method == http.MethodPost && !strings.HasPrefix(r.URL.Path, "/_gothic/") {
+		if r.Method == http.MethodPost && !strings.HasPrefix(r.URL.Path, "/admin/_gothic/") {
 			r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 		}
 		s.handler.ServeHTTP(w, r)
@@ -182,7 +183,7 @@ func (s *Server) Handler() http.Handler {
 
 func adminCSSHref() string {
 	sum := sha256.Sum256(adminCSS)
-	return "/static/admin.css?v=" + hex.EncodeToString(sum[:6])
+	return "/admin/static/admin.css?v=" + hex.EncodeToString(sum[:6])
 }
 
 func (s *Server) csrfKey() []byte {
@@ -193,16 +194,17 @@ func (s *Server) csrfKey() []byte {
 func (s *Server) contextMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := withServer(r.Context(), s)
+		ctx = gothic.WithBasePath(ctx, "/admin")
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
 func adminExempt(path string) bool {
 	switch path {
-	case "/login", "/logout":
+	case "/admin/login", "/admin/logout":
 		return true
 	}
-	return strings.HasPrefix(path, "/_gothic/") || strings.HasPrefix(path, "/static/")
+	return strings.HasPrefix(path, "/admin/_gothic/") || strings.HasPrefix(path, "/admin/static/")
 }
 
 func (s *Server) authMiddleware(next http.Handler) http.Handler {
@@ -213,7 +215,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		}
 		if _, ok := s.sessionFromRequest(r); !ok {
 			if r.Method == http.MethodGet {
-				http.Redirect(w, r, "/login", http.StatusSeeOther)
+				http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 				return
 			}
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -231,27 +233,27 @@ func (s *Server) newModel(r *http.Request) Model {
 		CSRF:  gothic.CSRFToken(r),
 	}
 	switch {
-	case r.URL.Path == "/":
+	case r.URL.Path == "/admin" || r.URL.Path == "/admin/":
 		m.Page = "guilds"
-	case r.URL.Path == "/status":
+	case r.URL.Path == "/admin/status":
 		m.Page = "status"
-	case r.URL.Path == "/usage":
+	case r.URL.Path == "/admin/usage":
 		m.Page = "usage"
-	case r.URL.Path == "/ratings":
+	case r.URL.Path == "/admin/ratings":
 		m.Page = "ratings"
-	case r.URL.Path == "/memory":
+	case r.URL.Path == "/admin/memory":
 		m.Page = "memory"
-	case r.URL.Path == "/login":
+	case r.URL.Path == "/admin/login":
 		m.Page = "login"
-	case r.URL.Path == "/guilds/new":
+	case r.URL.Path == "/admin/guilds/new":
 		m.Page = "guild-new"
 	}
-	if r.URL.Path != "/guilds/new" {
-		if params := route.Params("/guilds/:id/delete", r.URL.Path); params != nil {
+	if r.URL.Path != "/admin/guilds/new" {
+		if params := route.Params("/admin/guilds/:id/delete", r.URL.Path); params != nil {
 			m.Page = "guild-delete"
 			m.GuildID = params["id"]
 		}
-		if params := route.Params("/guilds/:id", r.URL.Path); params != nil {
+		if params := route.Params("/admin/guilds/:id", r.URL.Path); params != nil {
 			m.Page = "guild-edit"
 			m.GuildID = params["id"]
 		}
@@ -279,7 +281,7 @@ func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, status int, 
 
 func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.sessionFromRequest(r); ok {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 		return
 	}
 	s.renderPage(w, r, http.StatusOK, loginModel(r, "", ""))
@@ -314,12 +316,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Info("admin login", "ip", ip)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	s.clearSession(w, r)
-	http.Redirect(w, r, "/login", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 }
 
 func (s *Server) requestSession(ctx context.Context) (session, bool) {

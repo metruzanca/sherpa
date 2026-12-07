@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sherpa activity</title>
+<meta name="description" content="Live question and rating activity from the Sherpa Warframe bot.">
+<link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body>
+<main>
+<header class="site">
+<div>
+<h1>Sherpa</h1>
+<p class="tagline">Live activity from the Warframe knowledge bot.</p>
+</div>
+<a class="admin-link" href="/admin/">Admin</a>
+</header>
+
+<section class="stats">
+<div class="stat">
+<span class="stat-value">{{.Questions}}</span>
+<span class="stat-label">Questions answered</span>
+</div>
+<div class="stat up">
+<span class="stat-value">{{.Up}}</span>
+<span class="stat-label">Helpful votes</span>
+</div>
+<div class="stat down">
+<span class="stat-value">{{.Down}}</span>
+<span class="stat-label">Not helpful votes</span>
+</div>
+<div class="stat {{.ApprovalClass}}">
+<span class="stat-value">{{.Approval}}</span>
+<span class="stat-label">Positive ratings</span>
+</div>
+</section>
+
+<section class="chart-card">
+<h2>Questions answered</h2>
+<p class="muted">Last {{.Days}} days, by UTC date.</p>
+<svg class="chart" viewBox="0 0 {{.QuestionsChart.Width}} {{.QuestionsChart.Height}}" role="img" aria-label="Questions answered per day">
+{{range .QuestionsChart.Ticks}}<line class="grid" x1="{{$.QuestionsChart.Left}}" y1="{{.Y}}" x2="{{$.QuestionsChart.Right}}" y2="{{.Y}}"></line>
+<text class="tick" x="{{$.QuestionsChart.TickX}}" y="{{.TextY}}" text-anchor="end">{{.Label}}</text>
+{{end}}{{range .QuestionsChart.Bars}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"></rect>
+{{end}}{{range .QuestionsChart.Labels}}<text class="day" x="{{.X}}" y="{{.Y}}" text-anchor="middle">{{.Text}}</text>
+{{end}}</svg>
+</section>
+
+<section class="chart-card">
+<h2>Ratings</h2>
+<p class="muted">Last {{.Days}} days, by UTC date.</p>
+<div class="legend"><span class="key up">Helpful</span><span class="key down">Not helpful</span></div>
+<svg class="chart" viewBox="0 0 {{.RatingsChart.Width}} {{.RatingsChart.Height}}" role="img" aria-label="Helpful and not helpful votes per day">
+{{range .RatingsChart.Ticks}}<line class="grid" x1="{{$.RatingsChart.Left}}" y1="{{.Y}}" x2="{{$.RatingsChart.Right}}" y2="{{.Y}}"></line>
+<text class="tick" x="{{$.RatingsChart.TickX}}" y="{{.TextY}}" text-anchor="end">{{.Label}}</text>
+{{end}}{{range .RatingsChart.Bars}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"></rect>
+{{end}}{{range .RatingsChart.Labels}}<text class="day" x="{{.X}}" y="{{.Y}}" text-anchor="middle">{{.Text}}</text>
+{{end}}</svg>
+</section>
+
+<footer>Aggregate statistics only. Updated {{.Updated}}.</footer>
+</main>
+</body>
+</html>

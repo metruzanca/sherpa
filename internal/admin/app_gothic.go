@@ -87,35 +87,38 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.Page = "notfound"
 		m.GuildID = ""
 		m.Query = ""
-		if msg.Path == "/" {
+		if msg.Path == "/admin" {
 			m.Page = "guilds"
 		}
-		if msg.Path == "/status" {
+		if msg.Path == "/admin/" {
+			m.Page = "guilds"
+		}
+		if msg.Path == "/admin/status" {
 			m.Page = "status"
 		}
-		if msg.Path == "/usage" {
+		if msg.Path == "/admin/usage" {
 			m.Page = "usage"
 		}
-		if msg.Path == "/ratings" {
+		if msg.Path == "/admin/ratings" {
 			m.Page = "ratings"
 		}
-		if msg.Path == "/memory" {
+		if msg.Path == "/admin/memory" {
 			m.Page = "memory"
 		}
-		if msg.Path == "/login" {
+		if msg.Path == "/admin/login" {
 			m.Page = "login"
 		}
-		if msg.Path == "/guilds/new" {
+		if msg.Path == "/admin/guilds/new" {
 			m.Page = "guild-new"
 		}
-		deleteParams := route.Params("/guilds/:id/delete", msg.Path)
+		deleteParams := route.Params("/admin/guilds/:id/delete", msg.Path)
 		if deleteParams != nil {
 			m.Page = "guild-delete"
 			m.GuildID = deleteParams["id"]
 		}
-		editParams := route.Params("/guilds/:id", msg.Path)
+		editParams := route.Params("/admin/guilds/:id", msg.Path)
 		if editParams != nil {
-			if msg.Path != "/guilds/new" {
+			if msg.Path != "/admin/guilds/new" {
 				m.Page = "guild-edit"
 				m.GuildID = editParams["id"]
 			}
@@ -566,7 +569,7 @@ func (m GuildFormModel) Update(msg gothic.Msg, props GuildFormProps) (GuildFormM
 	case GuildSaved:
 		m.Saving = false
 		if msg.Result.Created {
-			return m, gothic.Emit(NavigateRequested{Path: "/"})
+			return m, gothic.Emit(NavigateRequested{Path: "/admin/"})
 		}
 		m.Name = msg.Result.Name
 		m.MaskedKey = msg.Result.MaskedKey
@@ -680,7 +683,7 @@ func (m DeleteModel) Update(msg gothic.Msg, props DeleteProps) (DeleteModel, got
 			return DeleteDone{}
 		}
 	case DeleteDone:
-		return m, gothic.Emit(NavigateRequested{Path: "/"})
+		return m, gothic.Emit(NavigateRequested{Path: "/admin/"})
 	case DeleteFailed:
 		m.Deleting = false
 		m.Failure = msg.Message
@@ -809,7 +812,7 @@ func App(model Model) gothic.Component {
 			if err := write("<!--g:if:1:close-->"); err != nil {
 				return err
 			}
-			if err := write("<form method=\"post\" action=\"/login\">"); err != nil {
+			if err := write("<form method=\"post\" action=\"/admin/login\">"); err != nil {
 				return err
 			}
 			if err := write("<input type=\"hidden\" name=\"csrf_token\" data-gothic-attr-0=\"value\""); err != nil {
@@ -894,7 +897,7 @@ func App(model Model) gothic.Component {
 			if err := write(">"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/\" data-gothic-on=\"0\""); err != nil {
+			if err := write("<a href=\"/admin/\" data-gothic-on=\"0\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"brand"); err != nil {
@@ -915,7 +918,7 @@ func App(model Model) gothic.Component {
 			if err := write("<nav>"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/\" data-gothic-class-1=\"active\" data-gothic-on=\"1\""); err != nil {
+			if err := write("<a href=\"/admin/\" data-gothic-class-1=\"active\" data-gothic-on=\"1\""); err != nil {
 				return err
 			}
 			if err := write(" class=\""); err != nil {
@@ -938,7 +941,7 @@ func App(model Model) gothic.Component {
 			if err := write("</a>"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/usage\" data-gothic-class-2=\"active\" data-gothic-on=\"2\""); err != nil {
+			if err := write("<a href=\"/admin/usage\" data-gothic-class-2=\"active\" data-gothic-on=\"2\""); err != nil {
 				return err
 			}
 			if err := write(" class=\""); err != nil {
@@ -961,7 +964,7 @@ func App(model Model) gothic.Component {
 			if err := write("</a>"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/ratings\" data-gothic-class-3=\"active\" data-gothic-on=\"3\""); err != nil {
+			if err := write("<a href=\"/admin/ratings\" data-gothic-class-3=\"active\" data-gothic-on=\"3\""); err != nil {
 				return err
 			}
 			if err := write(" class=\""); err != nil {
@@ -984,7 +987,7 @@ func App(model Model) gothic.Component {
 			if err := write("</a>"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/memory\" data-gothic-class-4=\"active\" data-gothic-on=\"4\""); err != nil {
+			if err := write("<a href=\"/admin/memory\" data-gothic-class-4=\"active\" data-gothic-on=\"4\""); err != nil {
 				return err
 			}
 			if err := write(" class=\""); err != nil {
@@ -1007,7 +1010,7 @@ func App(model Model) gothic.Component {
 			if err := write("</a>"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/status\" data-gothic-class-5=\"active\" data-gothic-on=\"5\""); err != nil {
+			if err := write("<a href=\"/admin/status\" data-gothic-class-5=\"active\" data-gothic-on=\"5\""); err != nil {
 				return err
 			}
 			if err := write(" class=\""); err != nil {
@@ -1030,7 +1033,7 @@ func App(model Model) gothic.Component {
 			if err := write("</a>"); err != nil {
 				return err
 			}
-			if err := write("<form method=\"post\" action=\"/logout\""); err != nil {
+			if err := write("<form method=\"post\" action=\"/admin/logout\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"inline"); err != nil {
@@ -1247,7 +1250,7 @@ func App(model Model) gothic.Component {
 											if err := write("</p>"); err != nil {
 												return err
 											}
-											if err := write("<a href=\"/\""); err != nil {
+											if err := write("<a href=\"/admin/\""); err != nil {
 												return err
 											}
 											if err := write(" class=\"button"); err != nil {
@@ -1421,7 +1424,7 @@ func __gothicGuildsPageView(model GuildsModel) gothic.Component {
 		if err := write("<!--g:if:0:close-->"); err != nil {
 			return err
 		}
-		if err := write("<a href=\"/guilds/new\""); err != nil {
+		if err := write("<a href=\"/admin/guilds/new\""); err != nil {
 			return err
 		}
 		if err := write(" class=\"button"); err != nil {
@@ -1473,7 +1476,7 @@ func __gothicGuildsPageView(model GuildsModel) gothic.Component {
 			if err := write("<!--g:text:0:close-->"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/login\">"); err != nil {
+			if err := write("<a href=\"/admin/login\">"); err != nil {
 				return err
 			}
 			if err := write("Log in again"); err != nil {
@@ -1973,7 +1976,7 @@ func __gothicGuildsPageView(model GuildsModel) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint("/guilds/" + guild.ID))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint("/admin/guilds/" + guild.ID))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -1994,7 +1997,7 @@ func __gothicGuildsPageView(model GuildsModel) gothic.Component {
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint("/guilds/" + guild.ID + "/delete"))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint("/admin/guilds/" + guild.ID + "/delete"))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -2224,7 +2227,7 @@ func __gothicStatusPageView(model StatusModel) gothic.Component {
 			if err := write("<!--g:text:2:close-->"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/login\">"); err != nil {
+			if err := write("<a href=\"/admin/login\">"); err != nil {
 				return err
 			}
 			if err := write("Log in again"); err != nil {
@@ -4487,7 +4490,7 @@ func __gothicUsagePageView(model UsageModel, props UsageProps) gothic.Component 
 		if err := write("</h1>"); err != nil {
 			return err
 		}
-		if err := write("<a href=\"/usage.csv\" download=\"sherpa-users.csv\""); err != nil {
+		if err := write("<a href=\"/admin/usage.csv\" download=\"sherpa-users.csv\""); err != nil {
 			return err
 		}
 		if err := write(" class=\"button secondary"); err != nil {
@@ -4536,7 +4539,7 @@ func __gothicUsagePageView(model UsageModel, props UsageProps) gothic.Component 
 			if err := write("<!--g:text:0:close-->"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/login\">"); err != nil {
+			if err := write("<a href=\"/admin/login\">"); err != nil {
 				return err
 			}
 			if err := write("Log in again"); err != nil {
@@ -5141,7 +5144,7 @@ func __gothicUsagePageView(model UsageModel, props UsageProps) gothic.Component 
 					if err := write(" href=\""); err != nil {
 						return err
 					}
-					if err := write(html.EscapeString(fmt.Sprint("/guilds/" + guild.ID))); err != nil {
+					if err := write(html.EscapeString(fmt.Sprint("/admin/guilds/" + guild.ID))); err != nil {
 						return err
 					}
 					if err := write("\""); err != nil {
@@ -6005,7 +6008,7 @@ func __gothicRatingsPageView(model RatingsModel) gothic.Component {
 			if err := write("<!--g:text:0:close-->"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/login\">"); err != nil {
+			if err := write("<a href=\"/admin/login\">"); err != nil {
 				return err
 			}
 			if err := write("Log in again"); err != nil {
@@ -6856,7 +6859,7 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 			if err := write("<!--g:text:0:close-->"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/login\">"); err != nil {
+			if err := write("<a href=\"/admin/login\">"); err != nil {
 				return err
 			}
 			if err := write("Log in again"); err != nil {
@@ -7439,7 +7442,7 @@ func __gothicGuildFormPageView(model GuildFormModel, props GuildFormProps) gothi
 			if err := write("<!--g:text:0:close-->"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/login\">"); err != nil {
+			if err := write("<a href=\"/admin/login\">"); err != nil {
 				return err
 			}
 			if err := write("Log in again"); err != nil {
@@ -7511,7 +7514,7 @@ func __gothicGuildFormPageView(model GuildFormModel, props GuildFormProps) gothi
 			if err := write("</p>"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/\""); err != nil {
+			if err := write("<a href=\"/admin/\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"button"); err != nil {
@@ -7973,7 +7976,7 @@ func __gothicGuildFormPageView(model GuildFormModel, props GuildFormProps) gothi
 				if err := write(" href=\""); err != nil {
 					return err
 				}
-				if err := write(html.EscapeString(fmt.Sprint("/usage?q=" + model.ID))); err != nil {
+				if err := write(html.EscapeString(fmt.Sprint("/admin/usage?q=" + model.ID))); err != nil {
 					return err
 				}
 				if err := write("\""); err != nil {
@@ -8260,7 +8263,7 @@ func __gothicGuildFormPageView(model GuildFormModel, props GuildFormProps) gothi
 			if err := write("</button>"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/\""); err != nil {
+			if err := write("<a href=\"/admin/\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"button secondary"); err != nil {
@@ -8399,7 +8402,7 @@ func __gothicDeletePageView(model DeleteModel, props DeleteProps) gothic.Compone
 			if err := write("<!--g:text:0:close-->"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/login\">"); err != nil {
+			if err := write("<a href=\"/admin/login\">"); err != nil {
 				return err
 			}
 			if err := write("Log in again"); err != nil {
@@ -8510,7 +8513,7 @@ func __gothicDeletePageView(model DeleteModel, props DeleteProps) gothic.Compone
 			if err := write("</p>"); err != nil {
 				return err
 			}
-			if err := write("<a href=\"/\""); err != nil {
+			if err := write("<a href=\"/admin/\""); err != nil {
 				return err
 			}
 			if err := write(" class=\"button"); err != nil {
@@ -8737,7 +8740,7 @@ func __gothicDeletePageView(model DeleteModel, props DeleteProps) gothic.Compone
 			if err := write(" href=\""); err != nil {
 				return err
 			}
-			if err := write(html.EscapeString(fmt.Sprint("/guilds/" + model.GuildID))); err != nil {
+			if err := write(html.EscapeString(fmt.Sprint("/admin/guilds/" + model.GuildID))); err != nil {
 				return err
 			}
 			if err := write("\""); err != nil {

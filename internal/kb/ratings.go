@@ -3,6 +3,7 @@ package kb
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -127,6 +128,114 @@ func (s *Store) ResponseRatings(ctx context.Context, limit int) ([]ResponseRatin
 		return nil, fmt.Errorf("cannot read response ratings: %w", err)
 	}
 	return ratings, nil
+}
+
+// RatingTotals is the all-time answer and vote counter set.
+type RatingTotals struct {
+	Questions int
+	Up        int
+	Down      int
+}
+
+// RatingTotals returns all-time answer and vote counts.
+func (s *Store) RatingTotals(ctx context.Context) (RatingTotals, error) {
+	var totals RatingTotals
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*),
+			COALESCE(SUM(CASE WHEN vote = 'up' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN vote = 'down' THEN 1 ELSE 0 END), 0)
+		FROM response_ratings
+	`).Scan(&totals.Questions, &totals.Up, &totals.Down)
+	if err != nil {
+		return RatingTotals{}, fmt.Errorf("cannot read rating totals: %w", err)
+	}
+	return totals, nil
+}
+
+// RatingActivity is one UTC day of answers and votes.
+type RatingActivity struct {
+	Day       string
+	Questions int
+	Up        int
+	Down      int
+}
+
+// RatingActivity returns per-day answer and vote counts on or after since.
+// Days without activity are not included.
+func (s *Store) RatingActivity(ctx context.Context, since time.Time) ([]RatingActivity, error) {
+	sinceDay := since.UTC().Format("2006-01-02")
+	byDay := make(map[string]*RatingActivity)
+	entry := func(day string) *RatingActivity {
+		if byDay[day] == nil {
+			byDay[day] = &RatingActivity{Day: day}
+		}
+		return byDay[day]
+	}
+
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT substr(created_at, 1, 10) AS day, COUNT(*)
+		FROM response_ratings
+		WHERE created_at >= ?
+		GROUP BY day
+	`, sinceDay)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read answer activity: %w", err)
+	}
+	for rows.Next() {
+		var day string
+		var count int
+		if err := rows.Scan(&day, &count); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("cannot scan answer activity: %w", err)
+		}
+		entry(day).Questions = count
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, fmt.Errorf("cannot read answer activity: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("cannot close answer activity: %w", err)
+	}
+
+	rows, err = s.db.QueryContext(ctx, `
+		SELECT substr(rated_at, 1, 10) AS day, vote, COUNT(*)
+		FROM response_ratings
+		WHERE vote IN ('up', 'down') AND rated_at >= ?
+		GROUP BY day, vote
+	`, sinceDay)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read vote activity: %w", err)
+	}
+	for rows.Next() {
+		var day, vote string
+		var count int
+		if err := rows.Scan(&day, &vote, &count); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("cannot scan vote activity: %w", err)
+		}
+		activity := entry(day)
+		switch vote {
+		case "up":
+			activity.Up = count
+		case "down":
+			activity.Down = count
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, fmt.Errorf("cannot read vote activity: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("cannot close vote activity: %w", err)
+	}
+
+	activity := make([]RatingActivity, 0, len(byDay))
+	for _, day := range byDay {
+		activity = append(activity, *day)
+	}
+	sort.Slice(activity, func(i, j int) bool { return activity[i].Day < activity[j].Day })
+	return activity, nil
 }
 
 // ResolveResponseRating marks a voted answer as resolved so it leaves the

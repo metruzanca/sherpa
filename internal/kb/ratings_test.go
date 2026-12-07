@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 const (
@@ -132,6 +133,63 @@ func TestResponseRatings(t *testing.T) {
 	}
 	if _, err := store.SetResponseRating(ctx, testRatingMessageID, "sideways", testRatingUserID); err == nil {
 		t.Fatal("invalid vote should fail")
+	}
+}
+
+func TestRatingTotalsAndActivity(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+
+	link := "https://discord.com/channels/" + testRatingGuildID + "/" + testRatingChannelID + "/"
+	for _, id := range []string{testRatingMessageID, testRatingMessageTwo} {
+		if err := store.RecordAnswer(ctx, id, testRatingGuildID, testRatingChannelID, link+id, "question", "text"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.SetResponseRating(ctx, testRatingMessageID, "up", testRatingUserID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetResponseRating(ctx, testRatingMessageTwo, "down", testRatingUserID); err != nil {
+		t.Fatal(err)
+	}
+
+	totals, err := store.RatingTotals(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totals.Questions != 2 || totals.Up != 1 || totals.Down != 1 {
+		t.Fatalf("unexpected totals %+v", totals)
+	}
+
+	activity, err := store.RatingActivity(ctx, now.AddDate(0, 0, -1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := now.Format("2006-01-02")
+	var found *RatingActivity
+	for i := range activity {
+		if activity[i].Day == today {
+			found = &activity[i]
+		}
+	}
+	if found == nil {
+		t.Fatalf("today missing from activity %+v", activity)
+	}
+	if found.Questions != 2 || found.Up != 1 || found.Down != 1 {
+		t.Fatalf("unexpected today activity %+v", found)
+	}
+
+	activity, err = store.RatingActivity(ctx, now.AddDate(0, 0, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(activity) != 0 {
+		t.Fatalf("future window should be empty: %+v", activity)
 	}
 }
 

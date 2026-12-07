@@ -17,6 +17,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/agent"
 	"github.com/metruzanca/sherpa/internal/backup"
 	"github.com/metruzanca/sherpa/internal/config"
+	"github.com/metruzanca/sherpa/internal/dashboard"
 	"github.com/metruzanca/sherpa/internal/discord"
 	"github.com/metruzanca/sherpa/internal/eval"
 	"github.com/metruzanca/sherpa/internal/ingest"
@@ -177,10 +178,12 @@ func runBot() {
 	})
 	if adminServer.Enabled() {
 		bot.Admin = adminServer.Handler()
-		log.Info("admin UI enabled", "path", "/")
+		log.Info("admin UI enabled", "path", "/admin/")
 	} else {
 		log.Info("admin UI disabled", "reason", "ADMIN_USERNAME and ADMIN_PASSWORD are not set")
 	}
+	bot.Dashboard = dashboard.New(store).Handler()
+	log.Info("public dashboard enabled", "path", "/")
 	logStartupWarnings(store)
 
 	log.Info("starting Sherpa",
@@ -797,7 +800,7 @@ func logStartupWarnings(store *kb.Store) {
 		return
 	}
 	if len(guilds) == 0 {
-		log.Warn("no guilds are authorized", "note", "use / or sherpa guild add")
+		log.Warn("no guilds are authorized", "note", "use /admin/ or sherpa guild add")
 		return
 	}
 	var noRoles int

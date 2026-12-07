@@ -109,9 +109,9 @@ func csrfToken(t *testing.T, body string) string {
 
 func (c *adminClient) login() {
 	c.t.Helper()
-	_, body := c.get("/login")
+	_, body := c.get("/admin/login")
 	c.csrf = csrfToken(c.t, body)
-	res, _ := c.postForm("/login", url.Values{
+	res, _ := c.postForm("/admin/login", url.Values{
 		"csrf_token": {c.csrf},
 		"username":   {"admin"},
 		"password":   {"correct horse battery staple"},
@@ -120,7 +120,7 @@ func (c *adminClient) login() {
 		c.t.Fatalf("login status = %d, want 303", res.StatusCode)
 	}
 	c.csrf = ""
-	res, body = c.get("/")
+	res, body = c.get("/admin/")
 	if res.StatusCode != http.StatusOK {
 		c.t.Fatalf("list status = %d, body = %s", res.StatusCode, body)
 	}
@@ -136,7 +136,7 @@ func (c *adminClient) callRaw(name string, args []any, csrf string) (json.RawMes
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	req, err := http.NewRequest(http.MethodPost, c.base+"/_gothic/rpc/"+name, strings.NewReader(string(payload)))
+	req, err := http.NewRequest(http.MethodPost, c.base+"/admin/_gothic/rpc/"+name, strings.NewReader(string(payload)))
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestAdminDisabled(t *testing.T) {
 		t.Fatal("admin should be disabled without credentials")
 	}
 	client := newClient(t, server)
-	res, _ := client.get("/login")
+	res, _ := client.get("/admin/login")
 	if res.StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", res.StatusCode)
 	}
@@ -205,11 +205,11 @@ func TestAdminDisabled(t *testing.T) {
 func TestAdminRequiresLogin(t *testing.T) {
 	server, _ := newTestAdmin(t)
 	client := newClient(t, server)
-	res, _ := client.get("/")
+	res, _ := client.get("/admin/")
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", res.StatusCode)
 	}
-	if location := res.Header.Get("Location"); location != "/login" {
+	if location := res.Header.Get("Location"); location != "/admin/login" {
 		t.Fatalf("location = %q", location)
 	}
 }
@@ -218,9 +218,9 @@ func TestAdminLogin(t *testing.T) {
 	server, _ := newTestAdmin(t)
 	client := newClient(t, server)
 
-	_, body := client.get("/login")
+	_, body := client.get("/admin/login")
 	token := csrfToken(t, body)
-	res, _ := client.postForm("/login", url.Values{
+	res, _ := client.postForm("/admin/login", url.Values{
 		"csrf_token": {token},
 		"username":   {"admin"},
 		"password":   {"wrong"},
@@ -229,7 +229,7 @@ func TestAdminLogin(t *testing.T) {
 		t.Fatalf("bad login status = %d, want 401", res.StatusCode)
 	}
 
-	res, _ = client.postForm("/login", url.Values{
+	res, _ = client.postForm("/admin/login", url.Values{
 		"csrf_token": {token},
 		"username":   {"admin"},
 		"password":   {"correct horse battery staple"},
@@ -254,10 +254,10 @@ func TestAdminLogin(t *testing.T) {
 func TestAdminLoginRateLimit(t *testing.T) {
 	server, _ := newTestAdmin(t)
 	client := newClient(t, server)
-	_, body := client.get("/login")
+	_, body := client.get("/admin/login")
 	token := csrfToken(t, body)
 	for i := 0; i < maxLoginFailures; i++ {
-		res, _ := client.postForm("/login", url.Values{
+		res, _ := client.postForm("/admin/login", url.Values{
 			"csrf_token": {token},
 			"username":   {"admin"},
 			"password":   {"wrong"},
@@ -266,7 +266,7 @@ func TestAdminLoginRateLimit(t *testing.T) {
 			t.Fatalf("attempt %d status = %d", i, res.StatusCode)
 		}
 	}
-	res, _ := client.postForm("/login", url.Values{
+	res, _ := client.postForm("/admin/login", url.Values{
 		"csrf_token": {token},
 		"username":   {"admin"},
 		"password":   {"correct horse battery staple"},
@@ -281,7 +281,7 @@ func TestAdminCSRF(t *testing.T) {
 	client := newClient(t, server)
 	client.login()
 
-	res, _ := client.postForm("/login", url.Values{
+	res, _ := client.postForm("/admin/login", url.Values{
 		"username": {"admin"},
 		"password": {"correct horse battery staple"},
 	})
@@ -300,11 +300,11 @@ func TestAdminLogout(t *testing.T) {
 	client := newClient(t, server)
 	client.login()
 
-	res, _ := client.postForm("/logout", url.Values{"csrf_token": {client.csrf}})
+	res, _ := client.postForm("/admin/logout", url.Values{"csrf_token": {client.csrf}})
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("logout status = %d, want 303", res.StatusCode)
 	}
-	res, _ = client.get("/")
+	res, _ = client.get("/admin/")
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("list after logout = %d, want 303", res.StatusCode)
 	}
@@ -313,7 +313,7 @@ func TestAdminLogout(t *testing.T) {
 func TestAdminTamperedSession(t *testing.T) {
 	server, _ := newTestAdmin(t)
 	client := newClient(t, server)
-	req, err := http.NewRequest(http.MethodGet, client.base+"/", nil)
+	req, err := http.NewRequest(http.MethodGet, client.base+"/admin/", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestAdminTamperedSession(t *testing.T) {
 func TestAdminSecurityHeaders(t *testing.T) {
 	server, _ := newTestAdmin(t)
 	client := newClient(t, server)
-	res, _ := client.get("/login")
+	res, _ := client.get("/admin/login")
 	if got := res.Header.Get("Cache-Control"); got != "no-store" {
 		t.Fatalf("cache-control = %q", got)
 	}
@@ -363,7 +363,7 @@ func TestAdminListShowsInviteLink(t *testing.T) {
 	client := newClient(t, server)
 	client.login()
 
-	_, body := client.get("/")
+	_, body := client.get("/admin/")
 	if !strings.Contains(body, invite) {
 		t.Fatal("list page does not show the invite link")
 	}
@@ -399,7 +399,7 @@ func TestAdminCreateGuild(t *testing.T) {
 		t.Fatalf("unexpected roles %v", guild.AllowedRoles)
 	}
 
-	_, body := client.get("/")
+	_, body := client.get("/admin/")
 	if strings.Contains(body, "sk-or-v1-supersecretvalue") {
 		t.Fatal("list page contains the full key")
 	}
@@ -609,7 +609,7 @@ func TestAdminStatusPage(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, body := client.get("/status")
+	_, body := client.get("/admin/status")
 	for _, want := range []string{"Knowledge base", "Recent ingestion runs", "Backups are disabled"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("status page missing %q:\n%s", want, body)
@@ -640,7 +640,7 @@ func TestAdminStatusRuntime(t *testing.T) {
 	client := newClient(t, server)
 	client.login()
 
-	_, body := client.get("/status")
+	_, body := client.get("/admin/status")
 	for _, want := range []string{"1.2.3", "abc123", "Ready", "since restart"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("status page missing %q:\n%s", want, body)
@@ -669,14 +669,14 @@ func TestAdminUsagePageAndCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, body := client.get("/usage")
+	_, body := client.get("/admin/usage")
 	for _, want := range []string{"Ada Lovelace", testUserID, "Test Server", "Download CSV"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("usage page missing %q:\n%s", want, body)
 		}
 	}
 
-	res, csvBody := client.get("/usage.csv")
+	res, csvBody := client.get("/admin/usage.csv")
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("csv status = %d", res.StatusCode)
 	}
@@ -750,7 +750,7 @@ func TestAdminEditFormMasksKey(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, body := client.get("/guilds/" + testGuildID)
+	_, body := client.get("/admin/guilds/" + testGuildID)
 	if strings.Contains(body, "sk-or-v1-supersecretvalue") {
 		t.Fatal("edit form contains the full key")
 	}
@@ -765,7 +765,7 @@ func TestAdminEditFormMasksKey(t *testing.T) {
 func TestAdminModuleServed(t *testing.T) {
 	server, _ := newTestAdmin(t)
 	client := newClient(t, server)
-	res, body := client.get("/_gothic/modules/app_gothic.js")
+	res, body := client.get("/admin/_gothic/modules/app_gothic.js")
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("module status = %d", res.StatusCode)
 	}
@@ -812,7 +812,7 @@ func TestAdminRatingsPage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, body := client.get("/ratings")
+	_, body := client.get("/admin/ratings")
 	for _, want := range []string{
 		"Helpful", "Not helpful", "Rated messages", "Test Server", upLink, downLink,
 		"What mods should I put on my rifle first?", "Why does my build not work?",
@@ -835,7 +835,7 @@ func TestAdminRatingsPage(t *testing.T) {
 		t.Fatalf("unexpected ratings after dismiss %+v", model.Ratings)
 	}
 
-	_, body = client.get("/ratings")
+	_, body = client.get("/admin/ratings")
 	if strings.Contains(body, upLink) {
 		t.Fatal("dismissed rating is still listed")
 	}
@@ -871,7 +871,7 @@ func TestAdminMemoryPage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, body := client.get("/memory")
+	_, body := client.get("/admin/memory")
 	for _, want := range []string{
 		"Memory", "Tester", "Test Server", "mains Mesa", "plays on PS5",
 	} {
