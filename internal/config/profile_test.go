@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const testProfile = `
 game:
@@ -14,6 +17,7 @@ abbreviations:
   SO: Sanctuary Onslaught
   MR: Mastery Rank
   max range: max range Maximization Ability Range
+case_sensitive_abbreviations: [SO]
 sources:
   - id: wiki
     name: Wiki
@@ -83,22 +87,53 @@ func TestExpandAbbreviations(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := map[string]string{
-		"how to get SP?":         "how to get Steel Path?",
-		"sp farm":                "Steel Path farm",
-		"DPS":                    "DPS",
-		"SPEAR":                  "SPEAR",
-		"ESO":                    "Elite Sanctuary Onslaught",
-		"SO":                     "Sanctuary Onslaught",
-		"MR 10":                  "Mastery Rank 10",
-		"https://example.com/SP": "https://example.com/SP",
-		"what is the max range?": "what is the max range Maximization Ability Range?",
-		"max range":              "max range Maximization Ability Range",
-		"max ranges":             "max ranges",
+		"how to get SP?":                       "how to get Steel Path?",
+		"sp farm":                              "Steel Path farm",
+		"DPS":                                  "DPS",
+		"SPEAR":                                "SPEAR",
+		"ESO":                                  "Elite Sanctuary Onslaught",
+		"eso":                                  "Elite Sanctuary Onslaught",
+		"SO":                                   "Sanctuary Onslaught",
+		"so what do you think of my build now": "so what do you think of my build now",
+		"also so he gets blast protection":     "also so he gets blast protection",
+		"MR 10":                                "Mastery Rank 10",
+		"https://example.com/SP":               "https://example.com/SP",
+		"what is the max range?":               "what is the max range Maximization Ability Range?",
+		"max range":                            "max range Maximization Ability Range",
+		"max ranges":                           "max ranges",
 	}
 	for input, want := range cases {
 		if got := profile.ExpandAbbreviations(input); got != want {
 			t.Errorf("ExpandAbbreviations(%q) = %q, want %q", input, got, want)
 		}
+	}
+}
+
+func TestRejectsUnmappedCaseSensitiveAbbreviation(t *testing.T) {
+	bad := strings.Replace(testProfile, "case_sensitive_abbreviations: [SO]", "case_sensitive_abbreviations: [SO, ESO2]", 1)
+	if _, err := ParseProfile([]byte(bad)); err == nil {
+		t.Fatal("expected an error for a case-sensitive key with no mapping")
+	}
+}
+
+// TestShippedProfileDoesNotExpandProse guards the real game profile against a
+// shorthand key that is also an ordinary English word.
+func TestShippedProfileDoesNotExpandProse(t *testing.T) {
+	profile, err := LoadProfile("../../config/warframe.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []string{
+		"so what do you think of my build now",
+		"he also has the warmth and ice arcanes so he gets blast protection",
+	}
+	for _, input := range cases {
+		if got := profile.ExpandAbbreviations(input); got != input {
+			t.Errorf("ExpandAbbreviations(%q) = %q, want it unchanged", input, got)
+		}
+	}
+	if got := profile.ExpandAbbreviations("SO build"); got != "Sanctuary Onslaught build" {
+		t.Errorf("ExpandAbbreviations(%q) = %q, want %q", "SO build", got, "Sanctuary Onslaught build")
 	}
 }
 

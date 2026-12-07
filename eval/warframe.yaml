@@ -735,3 +735,10 @@ questions:
     expect_terms: [1.33]
     answer_terms: [1.33]
     max_chars: 700
+
+  - id: so-is-not-a-mode
+    question: so what do you think of my build now
+    fact_type: builds
+    context:
+      - Loki running Infested Mobility over his 2 and no teleport, for spy missions
+    forbid_sources: [Sanctuary Onslaught]

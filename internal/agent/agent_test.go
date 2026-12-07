@@ -229,6 +229,18 @@ func TestPromptPlacesSherpaInSimarisSanctuary(t *testing.T) {
 	}
 }
 
+func TestPromptForbidsUnmentionedModes(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	want := "Never name a mission, mission type, node, or game mode the user did not mention"
+	if !strings.Contains(prompt, want) {
+		t.Fatalf("prompt is missing %q: %q", want, prompt)
+	}
+}
+
 func TestAskAnswersWhenToolRoundsRunOut(t *testing.T) {
 	var calls int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

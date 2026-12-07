@@ -5,7 +5,8 @@ game:
   crossplay: true
 
 # Common shorthand and retrieval phrases, expanded before retrieval. Keys are
-# case-insensitive; multi-word keys match across the whole question.
+# case-insensitive; multi-word keys match across the whole question. A key in
+# case_sensitive_abbreviations only expands in capitals.
 abbreviations:
   SP: Steel Path
   ESO: Elite Sanctuary Onslaught
@@ -24,6 +25,11 @@ abbreviations:
   max range: max range Maximization Ability Range
   maximum range: maximum range Maximization Ability Range
   max ability range: max ability range Maximization Ability Range
+
+# Short keys that are also ordinary English words only expand in capitals, so
+# "so what do you think" is not read as Sanctuary Onslaught.
+case_sensitive_abbreviations:
+  - SO
 
 sources:
   - id: warframe-wiki

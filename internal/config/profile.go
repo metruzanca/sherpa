@@ -13,10 +13,11 @@ import (
 
 // Profile is the configuration for one game deployment.
 type Profile struct {
-	Game              GameConfig        `yaml:"game"`
-	Abbreviations     map[string]string `yaml:"abbreviations"`
-	Sources           []SourceConfig    `yaml:"sources"`
-	abbreviationRules []abbreviationRule
+	Game                       GameConfig        `yaml:"game"`
+	Abbreviations              map[string]string `yaml:"abbreviations"`
+	CaseSensitiveAbbreviations []string          `yaml:"case_sensitive_abbreviations"`
+	Sources                    []SourceConfig    `yaml:"sources"`
+	abbreviationRules          []abbreviationRule
 }
 
 type abbreviationRule struct {
@@ -149,14 +150,29 @@ func (p *Profile) Validate() error {
 			return fmt.Errorf("abbreviation %q has an empty expansion", key)
 		}
 	}
+	for _, key := range p.CaseSensitiveAbbreviations {
+		key = strings.TrimSpace(key)
+		if key == "" {
+			return fmt.Errorf("case-sensitive abbreviation has an empty key")
+		}
+		if _, ok := p.Abbreviations[key]; !ok {
+			return fmt.Errorf("case-sensitive abbreviation %q has no mapping", key)
+		}
+	}
 	p.buildAbbreviations()
 	return nil
 }
 
 // buildAbbreviations compiles the profile's shorthand into whole-word,
 // case-insensitive replacements. Keys with spaces match across the query.
+// A key listed in case_sensitive_abbreviations only matches in capitals, so
+// short keys that are also English words do not fire inside ordinary prose.
 func (p *Profile) buildAbbreviations() {
 	p.abbreviationRules = p.abbreviationRules[:0]
+	caseSensitive := make(map[string]bool, len(p.CaseSensitiveAbbreviations))
+	for _, key := range p.CaseSensitiveAbbreviations {
+		caseSensitive[strings.TrimSpace(key)] = true
+	}
 	type entry struct {
 		key       string
 		expansion string
@@ -172,8 +188,12 @@ func (p *Profile) buildAbbreviations() {
 	}
 	sort.Slice(entries, func(i, j int) bool { return len(entries[i].key) > len(entries[j].key) })
 	for _, item := range entries {
+		flags := "(?i)"
+		if caseSensitive[item.key] {
+			flags = ""
+		}
 		p.abbreviationRules = append(p.abbreviationRules, abbreviationRule{
-			pattern:   regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(item.key) + `\b`),
+			pattern:   regexp.MustCompile(flags + `\b` + regexp.QuoteMeta(item.key) + `\b`),
 			expansion: item.expansion,
 			phrase:    strings.ContainsAny(item.key, " \t"),
 		})
