@@ -805,3 +805,32 @@ questions:
     expect_guidance: [How Sherpa Works and Improves]
     answer_terms: [github.com/metruzanca/sherpa]
     max_chars: 700
+
+  - id: damage-viral-status
+    question: What does a Viral proc do?
+    fact_type: mechanics
+    expect_sources: [Damage/Viral Damage]
+    expect_terms: [health]
+    answer_terms: [health]
+    max_chars: 700
+
+  - id: damage-heat-status
+    question: What does a Heat proc do?
+    fact_type: mechanics
+    expect_sources: [Damage/Heat Damage]
+    answer_terms: [armor]
+    max_chars: 700
+
+  - id: damage-element-order
+    question: How should I order elemental mods on a weapon?
+    fact_type: mechanics
+    expect_guidance: [Damage Types and Status Effects]
+    answer_terms: [order]
+    max_chars: 800
+
+  - id: damage-armored-grineer
+    question: What damage type should I use against armored Grineer?
+    fact_type: mechanics
+    expect_guidance: [Damage Types and Status Effects]
+    answer_terms: [corrosive]
+    max_chars: 700

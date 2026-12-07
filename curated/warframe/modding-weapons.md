@@ -50,11 +50,9 @@ Reach for Corrosive instead when enemies resist status, and it still pairs with 
 
 ## Elemental mods combine by placement, not by type
 
-Elemental combinations follow the order mods sit in the layout, starting top left and working to the bottom right. The first two primary elements combine into a secondary element.
+Two primary elements combine into one secondary element, and the combination follows slot order rather than which mods you own. Damage Types has the full order and the combination table.
 
-So to get Viral plus Heat, put Cold and Toxin in the earliest slots and Heat after them. Put Heat in the first slot instead and you get Blast plus Toxin, which is not what you wanted. You cannot have more than two elemental types from primary mods, so plan the pair, not the pile.
-
-Innate weapon elements are considered last, unless you equip a mod of the same element, which pulls it earlier.
+Plan the pair before you place mods. You cannot get two elements from one pair, and a misplaced Heat changes the result.
 
 ## Fire rate is usually a damage mod, but it can be flex
 
