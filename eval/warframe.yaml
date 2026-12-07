@@ -904,3 +904,38 @@ questions:
     expect_guidance: [Resource Farming]
     answer_terms: [Ophelia]
     max_chars: 800
+
+  - id: relics-how-to-open
+    question: How do I open a void relic?
+    fact_type: builds
+    expect_guidance: [Void Relics]
+    answer_terms: [reactant]
+    max_chars: 800
+
+  - id: relics-radshare
+    question: How does a radshare work?
+    fact_type: builds
+    expect_guidance: [Void Relics]
+    answer_terms: [radiant]
+    max_chars: 800
+
+  - id: prime-vault-what-happens
+    question: What happens when a Prime gets vaulted?
+    fact_type: builds
+    expect_guidance: [Prime Vault and Resurgence]
+    answer_terms: [relic]
+    max_chars: 800
+
+  - id: syndicate-pick-which
+    question: Which syndicate should I pick?
+    fact_type: builds
+    expect_guidance: [Faction Syndicates]
+    answer_terms: [ally]
+    max_chars: 900
+
+  - id: syndicate-daily-cap
+    question: What is the daily syndicate standing cap?
+    fact_type: builds
+    expect_guidance: [Faction Syndicates]
+    answer_terms: [16,000]
+    max_chars: 700
