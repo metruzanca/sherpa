@@ -150,6 +150,10 @@ h1 {
 	fill: var(--accent);
 }
 
+.bar-question.estimated {
+	opacity: 0.45;
+}
+
 .bar-up {
 	fill: var(--ok);
 }
@@ -182,6 +186,10 @@ h1 {
 
 .key.down::before {
 	background: var(--danger);
+}
+
+.key.estimated::before {
+	background: var(--muted);
 }
 
 footer {

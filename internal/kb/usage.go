@@ -104,6 +104,43 @@ func (s *Store) UsageStart(ctx context.Context) (string, error) {
 	return day, nil
 }
 
+// UsageInterval is one user's activity range, used to estimate daily history
+// before daily tracking started.
+type UsageInterval struct {
+	FirstSeen time.Time
+	LastSeen  time.Time
+	Uses      int
+}
+
+// UsageIntervals returns every tracked user's activity range and use count.
+func (s *Store) UsageIntervals(ctx context.Context) ([]UsageInterval, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT first_seen, last_seen, uses
+		FROM users
+		WHERE uses > 0
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read usage intervals: %w", err)
+	}
+	defer rows.Close()
+
+	var intervals []UsageInterval
+	for rows.Next() {
+		var interval UsageInterval
+		var first, last string
+		if err := rows.Scan(&first, &last, &interval.Uses); err != nil {
+			return nil, fmt.Errorf("cannot scan usage interval: %w", err)
+		}
+		interval.FirstSeen = parseUserTime(first)
+		interval.LastSeen = parseUserTime(last)
+		intervals = append(intervals, interval)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read usage intervals: %w", err)
+	}
+	return intervals, nil
+}
+
 // GuildUsageByGuild returns use counts grouped by guild.
 func (s *Store) GuildUsageByGuild(ctx context.Context) (map[string]GuildUsage, error) {
 	rows, err := s.db.QueryContext(ctx, `

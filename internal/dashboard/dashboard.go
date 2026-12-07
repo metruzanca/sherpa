@@ -80,7 +80,8 @@ type page struct {
 	Down           int
 	Ratio          string
 	RatioClass     string
-	UsageSince     string
+	EstimateNote   string
+	HasEstimate    bool
 	Updated        string
 	QuestionsChart chart
 	RatingsChart   chart
@@ -116,7 +117,32 @@ func (d *Dashboard) render(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	days := buildDays(usageDays, ratingDays, start, windowDays)
+	trackingStart, err := d.store.UsageStart(r.Context())
+	if err != nil {
+		log.Error("dashboard usage start failed", "err", err)
+	}
+	realStart := trackingStart
+	if realStart == "" {
+		realStart = now.Format("2006-01-02")
+	}
+	intervals, err := d.store.UsageIntervals(r.Context())
+	if err != nil {
+		log.Error("dashboard usage intervals failed", "err", err)
+	}
+	estimates := estimateUsage(intervals, start, realStart)
+	note := ""
+	switch {
+	case len(estimates) > 0 && trackingStart == "":
+		note = "Estimated from user history; daily tracking begins with the next question."
+	case len(estimates) > 0:
+		if day, err := time.Parse("2006-01-02", trackingStart); err == nil {
+			note = fmt.Sprintf("Estimated before %s; tracked after.", day.Format("Jan 2"))
+		}
+	case trackingStart == "":
+		note = "Daily counts begin with the next question."
+	}
+
+	days := buildDays(usageDays, ratingDays, estimates, realStart, start, windowDays)
 	ratio := "—"
 	ratioClass := ""
 	if totals.Up+totals.Down > 0 {
@@ -127,14 +153,6 @@ func (d *Dashboard) render(w http.ResponseWriter, r *http.Request) {
 			ratioClass = "down"
 		}
 	}
-	since := ""
-	if day, err := d.store.UsageStart(r.Context()); err != nil {
-		log.Error("dashboard usage start failed", "err", err)
-	} else if day != "" {
-		if first, err := time.Parse("2006-01-02", day); err == nil {
-			since = first.Format("Jan 2")
-		}
-	}
 	data := page{
 		Days:           windowDays,
 		Questions:      usage.TotalUses,
@@ -142,7 +160,8 @@ func (d *Dashboard) render(w http.ResponseWriter, r *http.Request) {
 		Down:           totals.Down,
 		Ratio:          ratio,
 		RatioClass:     ratioClass,
-		UsageSince:     since,
+		EstimateNote:   note,
+		HasEstimate:    len(estimates) > 0,
 		Updated:        now.Format("2006-01-02 15:04 MST"),
 		QuestionsChart: questionsChart(days),
 		RatingsChart:   ratingsChart(days),
@@ -161,9 +180,10 @@ type dayStat struct {
 	Questions int
 	Up        int
 	Down      int
+	Estimated bool
 }
 
-func buildDays(usage []kb.UsageActivity, ratings []kb.RatingActivity, start time.Time, count int) []dayStat {
+func buildDays(usage []kb.UsageActivity, ratings []kb.RatingActivity, estimates map[string]int, realStart string, start time.Time, count int) []dayStat {
 	usesByDay := make(map[string]int, len(usage))
 	for _, row := range usage {
 		usesByDay[row.Day] = row.Uses
@@ -177,15 +197,67 @@ func buildDays(usage []kb.UsageActivity, ratings []kb.RatingActivity, start time
 		day := start.AddDate(0, 0, i)
 		key := day.Format("2006-01-02")
 		rating := ratingsByDay[key]
+		questions := usesByDay[key]
+		estimated := false
+		if key < realStart {
+			questions = estimates[key]
+			estimated = questions > 0
+		}
 		days = append(days, dayStat{
 			Day:       key,
 			Short:     day.Format("Jan 2"),
-			Questions: usesByDay[key],
+			Questions: questions,
 			Up:        rating.Up,
 			Down:      rating.Down,
+			Estimated: estimated,
 		})
 	}
 	return days
+}
+
+// estimateUsage spreads each user's uses evenly across their first-seen and
+// last-seen days. It only covers days before real daily tracking started.
+func estimateUsage(intervals []kb.UsageInterval, start time.Time, realStart string) map[string]int {
+	estimates := make(map[string]int)
+	for _, interval := range intervals {
+		if interval.Uses <= 0 || interval.FirstSeen.IsZero() {
+			continue
+		}
+		first := dateOnly(interval.FirstSeen)
+		last := dateOnly(interval.LastSeen)
+		if last.Before(first) {
+			last = first
+		}
+		totalDays := int(last.Sub(first).Hours()/24) + 1
+		if totalDays <= 0 {
+			continue
+		}
+		base := interval.Uses / totalDays
+		remainder := interval.Uses % totalDays
+		for offset := 0; offset < totalDays; offset++ {
+			day := first.AddDate(0, 0, offset)
+			if day.Before(start) {
+				continue
+			}
+			key := day.Format("2006-01-02")
+			if key >= realStart {
+				continue
+			}
+			share := base
+			if offset < remainder {
+				share++
+			}
+			if share > 0 {
+				estimates[key] += share
+			}
+		}
+	}
+	return estimates
+}
+
+func dateOnly(value time.Time) time.Time {
+	value = value.UTC()
+	return time.Date(value.Year(), value.Month(), value.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 type chart struct {
@@ -230,8 +302,12 @@ func questionsChart(days []dayStat) chart {
 	slot := plotWidth / float64(len(days))
 	for i, day := range days {
 		height := ratio(day.Questions, scale)
+		class := "bar-question"
+		if day.Estimated {
+			class += " estimated"
+		}
 		c.Bars = append(c.Bars, bar{
-			Class: "bar-question",
+			Class: class,
 			X:     plotLeft + float64(i)*slot + slot*0.2,
 			Y:     plotTop + plotHeight - height,
 			W:     slot * 0.6,

@@ -38,7 +38,8 @@
 
 <section class="chart-card">
 <h2>Questions asked</h2>
-<p class="muted">Last {{.Days}} days, by UTC date.{{if .UsageSince}} Daily counts since {{.UsageSince}}.{{else}} Daily counts begin with the next use.{{end}}</p>
+<p class="muted">Last {{.Days}} days, by UTC date.{{if .EstimateNote}} {{.EstimateNote}}{{end}}</p>
+{{if .HasEstimate}}<div class="legend"><span class="key estimated">Estimated</span></div>{{end}}
 <svg class="chart" viewBox="0 0 {{.QuestionsChart.Width}} {{.QuestionsChart.Height}}" role="img" aria-label="Questions asked per day">
 {{range .QuestionsChart.Ticks}}<line class="grid" x1="{{$.QuestionsChart.Left}}" y1="{{.Y}}" x2="{{$.QuestionsChart.Right}}" y2="{{.Y}}"></line>
 <text class="tick" x="{{$.QuestionsChart.TickX}}" y="{{.TextY}}" text-anchor="end">{{.Label}}</text>
