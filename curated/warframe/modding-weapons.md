@@ -28,9 +28,7 @@ With no Catalyst and tight capacity, put Viral plus Heat first, then multishot a
 
 Pick the base damage mod for the family: Serration for rifles, Hornet Strike for pistols, Point Blank for shotguns, Pressure Point for melee. Rank it as high as you can afford, then stop.
 
-Base damage mods add together. A second one gives a much smaller relative gain and costs a slot. The same is true of anything that says "+x% Damage", including arcanes and Condition Overload style effects.
-
-So 100 base damage with Serration is 265. A second base damage mod only takes it to 430, a 62% gain, not another 165%. An elemental mod would have done more.
+A second mod that says "+x% Damage" adds to the same pool, so it gives a small relative gain and costs a slot. Warframe Build Principles works through the math. The same rule covers arcanes and Condition Overload style effects.
 
 ## Guns choose crit or status from base stats
 
@@ -68,9 +66,7 @@ It is flex when the weapon already one-shots and has enough fire rate for the ne
 
 Read the wiki page for base damage and its type, crit chance, crit damage, status chance, fire rate, reload, magazine, area of effect, and innate elements. On a gun, those stats decide crit or status.
 
-## Add Forma last
-
-Forma changes a polarity so mods cost less capacity. It does not fix a build that stacks the wrong multipliers or leaves out a core mod. Decide the mods first, then add Forma only to fit the build.
+Forma only fits the build you already chose. Fix the mod selection first, then add Forma when the build is worth the capacity.
 
 ## Quick checklist
 
