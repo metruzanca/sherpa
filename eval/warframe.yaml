@@ -855,3 +855,52 @@ questions:
     expect_guidance: [Damage Scaling]
     answer_terms: [double]
     max_chars: 800
+
+  - id: credit-farm-fast
+    question: How do I make credits fast?
+    fact_type: builds
+    expect_guidance: [Credit Farming]
+    answer_terms: [Index]
+    max_chars: 900
+
+  - id: credit-techrot-safe
+    question: Where do I get credits from the Techrot safe?
+    fact_type: builds
+    expect_guidance: [Credit Farming]
+    answer_terms: [100,000]
+    max_chars: 800
+
+  - id: affinity-level-weapon
+    question: How do I level a weapon fast?
+    fact_type: builds
+    expect_guidance: [Affinity Farming]
+    answer_terms: [affinity]
+    max_chars: 900
+
+  - id: affinity-stealth-bonus
+    question: How does stealth affinity farming work?
+    fact_type: builds
+    expect_guidance: [Affinity Farming]
+    answer_terms: [stealth]
+    max_chars: 900
+
+  - id: plat-farm-what-to-sell
+    question: What should I sell for platinum?
+    fact_type: builds
+    expect_guidance: [Platinum Farming]
+    answer_terms: [prime]
+    max_chars: 900
+
+  - id: resource-argon
+    question: Where do I farm Argon Crystals?
+    fact_type: builds
+    expect_guidance: [Resource Farming]
+    answer_terms: [Void]
+    max_chars: 800
+
+  - id: resource-tellurium
+    question: Best place to farm Tellurium?
+    fact_type: builds
+    expect_guidance: [Resource Farming]
+    answer_terms: [Ophelia]
+    max_chars: 800
