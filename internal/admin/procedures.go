@@ -87,3 +87,16 @@ func (p procedures) ForgetMemoryFact(ctx context.Context, userID, fact string) (
 	model.Message = "Memory deleted."
 	return model, nil
 }
+
+func (p procedures) ResolveRating(ctx context.Context, messageID string) (RatingsModel, error) {
+	if err := p.session(ctx); err != nil {
+		return RatingsModel{}, err
+	}
+	data, err := p.server.dismissRating(ctx, messageID)
+	if err != nil {
+		return RatingsModel{}, err
+	}
+	model := RatingsModel{Ratings: data.Ratings}
+	model.Message = "Rating dismissed."
+	return model, nil
+}

@@ -78,19 +78,20 @@ type UsageData struct {
 
 // RatingView is one voted answer row.
 type RatingView struct {
+	MessageID string
 	Link      string
 	Question  string
 	Text      string
 	GuildID   string
 	GuildName string
 	VoterID   string
+	Vote      string
 	Rated     string
 }
 
 // RatingsData is everything the ratings page needs.
 type RatingsData struct {
-	Up   []RatingView
-	Down []RatingView
+	Ratings []RatingView
 }
 
 // MemoryFactView is one stored fact row.
@@ -493,7 +494,7 @@ func (s *Server) loadUsage(ctx context.Context, query string) (UsageData, error)
 }
 
 func (s *Server) loadRatings(ctx context.Context) (RatingsData, error) {
-	up, down, err := s.store.ResponseRatings(ctx, 200)
+	ratings, err := s.store.ResponseRatings(ctx, 200)
 	if err != nil {
 		log.Error("admin ratings failed", "err", err)
 		return RatingsData{}, fmt.Errorf("cannot read ratings")
@@ -507,22 +508,37 @@ func (s *Server) loadRatings(ctx context.Context) (RatingsData, error) {
 			names[guild.ID] = guild.Name
 		}
 	}
-	return RatingsData{
-		Up:   ratingViews(up, names),
-		Down: ratingViews(down, names),
-	}, nil
+	return RatingsData{Ratings: ratingViews(ratings, names)}, nil
+}
+
+func (s *Server) dismissRating(ctx context.Context, messageID string) (RatingsData, error) {
+	messageID = strings.TrimSpace(messageID)
+	if messageID == "" {
+		return RatingsData{}, gothic.BadRequest("Message ID is required.")
+	}
+	resolved, err := s.store.ResolveResponseRating(ctx, messageID)
+	if err != nil {
+		log.Error("admin dismiss rating failed", "err", err, "message", messageID)
+		return RatingsData{}, gothic.Internal("Cannot dismiss rating.", err)
+	}
+	if resolved {
+		log.Info("admin rating dismissed", "message", messageID)
+	}
+	return s.loadRatings(ctx)
 }
 
 func ratingViews(ratings []kb.ResponseRating, names map[string]string) []RatingView {
 	views := make([]RatingView, 0, len(ratings))
 	for _, rating := range ratings {
 		view := RatingView{
+			MessageID: rating.MessageID,
 			Link:      rating.Link,
 			Question:  rating.Question,
 			Text:      rating.Text,
 			GuildID:   rating.GuildID,
 			GuildName: names[rating.GuildID],
 			VoterID:   rating.VoterID,
+			Vote:      rating.Vote,
 		}
 		if !rating.RatedAt.IsZero() {
 			view.Rated = rating.RatedAt.UTC().Format("2006-01-02 15:04")

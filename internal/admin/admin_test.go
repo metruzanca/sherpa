@@ -814,13 +814,33 @@ func TestAdminRatingsPage(t *testing.T) {
 
 	_, body := client.get("/ratings")
 	for _, want := range []string{
-		"Helpful", "Not helpful", "Test Server", upLink, downLink,
+		"Helpful", "Not helpful", "Rated messages", "Test Server", upLink, downLink,
 		"What mods should I put on my rifle first?", "Why does my build not work?",
 		"Use Serration and Split Chamber first.", "This answer missed the point.",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("ratings page missing %q:\n%s", want, body)
 		}
+	}
+
+	result, status, message := client.call("ResolveRating", upID)
+	if status != http.StatusOK {
+		t.Fatalf("dismiss rating status = %d (%s)", status, message)
+	}
+	model := decode[RatingsModel](t, result)
+	if model.Message != "Rating dismissed." {
+		t.Fatalf("unexpected message %q", model.Message)
+	}
+	if len(model.Ratings) != 1 || model.Ratings[0].MessageID != downID {
+		t.Fatalf("unexpected ratings after dismiss %+v", model.Ratings)
+	}
+
+	_, body = client.get("/ratings")
+	if strings.Contains(body, upLink) {
+		t.Fatal("dismissed rating is still listed")
+	}
+	if !strings.Contains(body, downLink) {
+		t.Fatal("open rating disappeared")
 	}
 }
 

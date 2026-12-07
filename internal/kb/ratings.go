@@ -9,16 +9,17 @@ import (
 
 // ResponseRating is an answer message that received a vote.
 type ResponseRating struct {
-	MessageID string
-	GuildID   string
-	ChannelID string
-	Link      string
-	Question  string
-	Text      string
-	Vote      string
-	VoterID   string
-	CreatedAt time.Time
-	RatedAt   time.Time
+	MessageID  string
+	GuildID    string
+	ChannelID  string
+	Link       string
+	Question   string
+	Text       string
+	Vote       string
+	VoterID    string
+	CreatedAt  time.Time
+	RatedAt    time.Time
+	ResolvedAt time.Time
 }
 
 // RecordAnswer registers an answer message and the question it replied to, so
@@ -81,31 +82,18 @@ func (s *Store) SetResponseRating(ctx context.Context, messageID, vote, voterID 
 	return updated > 0, nil
 }
 
-// ResponseRatings returns voted answers newest first, split into the up and
-// down piles.
-func (s *Store) ResponseRatings(ctx context.Context, limit int) ([]ResponseRating, []ResponseRating, error) {
-	up, err := s.responseRatings(ctx, "up", limit)
-	if err != nil {
-		return nil, nil, err
-	}
-	down, err := s.responseRatings(ctx, "down", limit)
-	if err != nil {
-		return nil, nil, err
-	}
-	return up, down, nil
-}
-
-func (s *Store) responseRatings(ctx context.Context, vote string, limit int) ([]ResponseRating, error) {
+// ResponseRatings returns open, voted answers newest first.
+func (s *Store) ResponseRatings(ctx context.Context, limit int) ([]ResponseRating, error) {
 	if limit <= 0 {
 		limit = 200
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT message_id, guild_id, channel_id, link, question, text, vote, voter_id, created_at, rated_at
+		SELECT message_id, guild_id, channel_id, link, question, text, vote, voter_id, created_at, rated_at, resolved_at
 		FROM response_ratings
-		WHERE vote = ?
+		WHERE vote IN ('up', 'down') AND resolved_at = ''
 		ORDER BY rated_at DESC, message_id DESC
 		LIMIT ?
-	`, vote, limit)
+	`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read response ratings: %w", err)
 	}
@@ -114,7 +102,7 @@ func (s *Store) responseRatings(ctx context.Context, vote string, limit int) ([]
 	var ratings []ResponseRating
 	for rows.Next() {
 		var rating ResponseRating
-		var created, rated string
+		var created, rated, resolved string
 		if err := rows.Scan(
 			&rating.MessageID,
 			&rating.GuildID,
@@ -126,15 +114,39 @@ func (s *Store) responseRatings(ctx context.Context, vote string, limit int) ([]
 			&rating.VoterID,
 			&created,
 			&rated,
+			&resolved,
 		); err != nil {
 			return nil, fmt.Errorf("cannot scan response rating: %w", err)
 		}
 		rating.CreatedAt = parseUserTime(created)
 		rating.RatedAt = parseUserTime(rated)
+		rating.ResolvedAt = parseUserTime(resolved)
 		ratings = append(ratings, rating)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("cannot read response ratings: %w", err)
 	}
 	return ratings, nil
+}
+
+// ResolveResponseRating marks a voted answer as resolved so it leaves the
+// ratings queue. The row itself is kept. It reports whether a row changed.
+func (s *Store) ResolveResponseRating(ctx context.Context, messageID string) (bool, error) {
+	messageID = strings.TrimSpace(messageID)
+	if !validSnowflake(messageID) {
+		return false, nil
+	}
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE response_ratings
+		SET resolved_at = ?
+		WHERE message_id = ? AND resolved_at = ''
+	`, time.Now().UTC().Format(time.RFC3339), messageID)
+	if err != nil {
+		return false, fmt.Errorf("cannot resolve response rating: %w", err)
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("cannot count resolved ratings: %w", err)
+	}
+	return updated > 0, nil
 }

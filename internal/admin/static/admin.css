@@ -270,13 +270,6 @@ a:focus-visible {
 	gap: 0.6rem;
 }
 
-.piles {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-	gap: 1.1rem;
-	align-items: start;
-}
-
 .table-wrap {
 	overflow-x: auto;
 }
@@ -299,6 +292,35 @@ a:focus-visible {
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
 	background: var(--bg);
+}
+
+.rating-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.45rem;
+}
+
+.rating-vote {
+	font-size: 0.8rem;
+	font-weight: 600;
+}
+
+.rating-vote.up {
+	color: var(--ok);
+}
+
+.rating-vote.down {
+	color: var(--danger);
+}
+
+.rating-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	color: var(--muted);
+	font-size: 0.85rem;
 }
 
 .rating-block {

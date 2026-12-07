@@ -18,6 +18,7 @@ const TestGuildKey = (...args) => rpc("TestGuildKey", ...args);
 const BackupNow = (...args) => rpc("BackupNow", ...args);
 const ForgetUser = (...args) => rpc("ForgetUser", ...args);
 const ForgetMemoryFact = (...args) => rpc("ForgetMemoryFact", ...args);
+const ResolveRating = (...args) => rpc("ResolveRating", ...args);
 const LoadUsage = (...args) => rpc("LoadUsage", ...args);
 
 const INITIAL_GuildsPage = {"Guilds":[],"InviteURL":"","Failure":"","SessionExpired":false};
@@ -2175,7 +2176,7 @@ export function createUsagePage(id, props) {
   return wrapper;
 }
 
-const INITIAL_RatingsPage = {"Up":[],"Down":[],"Failure":"","SessionExpired":false};
+const INITIAL_RatingsPage = {"Ratings":[],"Message":"","Failure":"","Busy":false,"SessionExpired":false};
 
 export function mountRatingsPage(root, __gothicParentDispatch) {
   const saved = readComponentState(root);
@@ -2223,591 +2224,405 @@ export function mountRatingsPage(root, __gothicParentDispatch) {
    },
       (region) => {  });
     ifBlockLocal(root, "2",
-      !model.SessionExpired,
+      model.Message != "",
       () => { const frag = document.createDocumentFragment();
-      const e3 = document.createElement("div");
-      e3.setAttribute("class", "piles");
-      const e4 = document.createElement("div");
-      e4.setAttribute("class", "card");
-      const e5 = document.createElement("h2");
-      e5.appendChild(document.createComment("g:text:2:open"));
-      e5.appendChild(document.createTextNode(String(("👍 Helpful"))));
-      e5.appendChild(document.createComment("g:text:2:close"));
-      e5.appendChild(document.createComment("g:text:3:open"));
-      e5.appendChild(document.createTextNode(String(" (")));
-      e5.appendChild(document.createComment("g:text:3:close"));
-      e5.appendChild(document.createComment("g:text:4:open"));
-      e5.appendChild(document.createTextNode(String(len((model.Up)))));
-      e5.appendChild(document.createComment("g:text:4:close"));
-      e5.appendChild(document.createComment("g:text:5:open"));
-      e5.appendChild(document.createTextNode(String(")")));
-      e5.appendChild(document.createComment("g:text:5:close"));
-      e4.appendChild(e5);
-      e4.appendChild(document.createComment("g:if:3:open"));
-      e4.appendChild(document.createComment("g:if:3:close"));
-      e3.appendChild(e4);
-      const e8 = document.createElement("div");
-      e8.setAttribute("class", "card");
-      const e9 = document.createElement("h2");
-      e9.appendChild(document.createComment("g:text:12:open"));
-      e9.appendChild(document.createTextNode(String(("👎 Not helpful"))));
-      e9.appendChild(document.createComment("g:text:12:close"));
-      e9.appendChild(document.createComment("g:text:13:open"));
-      e9.appendChild(document.createTextNode(String(" (")));
-      e9.appendChild(document.createComment("g:text:13:close"));
-      e9.appendChild(document.createComment("g:text:14:open"));
-      e9.appendChild(document.createTextNode(String(len((model.Down)))));
-      e9.appendChild(document.createComment("g:text:14:close"));
-      e9.appendChild(document.createComment("g:text:15:open"));
-      e9.appendChild(document.createTextNode(String(")")));
-      e9.appendChild(document.createComment("g:text:15:close"));
-      e8.appendChild(e9);
-      e8.appendChild(document.createComment("g:if:10:open"));
-      e8.appendChild(document.createComment("g:if:10:close"));
-      e3.appendChild(e8);
+      const e3 = document.createElement("p");
+      e3.setAttribute("class", "flash");
+      e3.appendChild(document.createComment("g:text:2:open"));
+      e3.appendChild(document.createTextNode(String(model.Message)));
+      e3.appendChild(document.createComment("g:text:2:close"));
     frag.appendChild(e3);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   textLocal(region, "2", ("👍 Helpful"));
-    textLocal(region, "3", " (");
-    textLocal(region, "4", len((model.Up)));
-    textLocal(region, "5", ")");
-    ifBlockLocal(region, "3",
-      len((model.Up)) == 0,
+      (region) => {   textLocal(region, "2", model.Message);
+   },
+      (region) => {  });
+    ifBlockLocal(root, "3",
+      !model.SessionExpired,
       () => { const frag = document.createDocumentFragment();
-      const e6 = document.createElement("p");
-      e6.setAttribute("class", "muted");
-      e6.appendChild(document.createTextNode("No votes yet."));
+    frag.appendChild(document.createComment("g:if:4:open"));
+    frag.appendChild(document.createComment("g:if:4:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   ifBlockLocal(region, "4",
+      len(model.Ratings) == 0,
+      () => { const frag = document.createDocumentFragment();
+      const e4 = document.createElement("div");
+      e4.setAttribute("class", "card");
+      const e5 = document.createElement("p");
+      e5.setAttribute("class", "muted");
+      e5.appendChild(document.createTextNode("No rated messages left."));
+      e4.appendChild(e5);
+    frag.appendChild(e4);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e6 = document.createElement("div");
+      e6.setAttribute("class", "card");
+      const e7 = document.createElement("h2");
+      e7.appendChild(document.createComment("g:text:3:open"));
+      e7.appendChild(document.createTextNode(String("Rated messages (")));
+      e7.appendChild(document.createComment("g:text:3:close"));
+      e7.appendChild(document.createComment("g:text:4:open"));
+      e7.appendChild(document.createTextNode(String(len(model.Ratings))));
+      e7.appendChild(document.createComment("g:text:4:close"));
+      e7.appendChild(document.createComment("g:text:5:open"));
+      e7.appendChild(document.createTextNode(String(")")));
+      e7.appendChild(document.createComment("g:text:5:close"));
+      e6.appendChild(e7);
+      const e8 = document.createElement("div");
+      e8.setAttribute("class", "rating-list");
+      e8.appendChild(document.createComment("g:each:0:open"));
+      e8.appendChild(document.createComment("g:each:0:close"));
+      e6.appendChild(e8);
     frag.appendChild(e6);
     return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e7 = document.createElement("div");
-      e7.setAttribute("class", "rating-list");
-      e7.appendChild(document.createComment("g:each:0:open"));
-      e7.appendChild(document.createComment("g:each:0:close"));
-    frag.appendChild(e7);
-    return frag; },
       (region) => {  },
-      (region) => {   const renderList0 = listLocal(region, "0", (rating, __i0) => {
+      (region) => {   textLocal(region, "3", "Rated messages (");
+    textLocal(region, "4", len(model.Ratings));
+    textLocal(region, "5", ")");
+    const renderList0 = listLocal(region, "0", (rating, __i0) => {
     const e0 = document.createElement("div");
     e0.setAttribute("class", "rating");
     const e1 = document.createElement("div");
-    e1.setAttribute("class", "rating-block");
-    const e2 = document.createElement("span");
-    e2.setAttribute("class", "rating-label");
-    e2.appendChild(document.createTextNode("Question"));
-    e1.appendChild(e2);
-    e1.appendChild(document.createComment("g:if:4:open"));
-    e1.appendChild(document.createComment("g:if:4:close"));
+    e1.setAttribute("class", "rating-head");
+    e1.appendChild(document.createComment("g:if:5:open"));
+    e1.appendChild(document.createComment("g:if:5:close"));
+    const e4 = document.createElement("div");
+    e4.setAttribute("class", "rating-actions");
+    e4.appendChild(document.createComment("g:if:6:open"));
+    e4.appendChild(document.createComment("g:if:6:close"));
+    const e6 = document.createElement("button");
+    e6.setAttribute("class", "linkish danger");
+    e6.setAttribute("data-gothic-attr-0", "disabled");
+    e6.setAttribute("title", "Dismiss this rating");
+    e6.setAttribute("data-gothic-on", "0");
+    e6.appendChild(document.createTextNode("Dismiss"));
+    e4.appendChild(e6);
+    e1.appendChild(e4);
     e0.appendChild(e1);
-    const e5 = document.createElement("div");
-    e5.setAttribute("class", "rating-block");
-    const e6 = document.createElement("span");
-    e6.setAttribute("class", "rating-label");
-    e6.appendChild(document.createTextNode("Answer"));
-    e5.appendChild(e6);
-    e5.appendChild(document.createComment("g:if:5:open"));
-    e5.appendChild(document.createComment("g:if:5:close"));
-    e0.appendChild(e5);
-    const e9 = document.createElement("div");
-    e9.setAttribute("class", "rating-meta");
-    const e10 = document.createElement("a");
-    e10.setAttribute("data-gothic-attr-0", "href");
-    e10.setAttribute("target", "_blank");
-    e10.setAttribute("rel", "noopener");
-    e10.appendChild(document.createTextNode("Open in Discord"));
-    e9.appendChild(e10);
-    const e11 = document.createElement("span");
-    e11.appendChild(document.createComment("g:if:6:open"));
-    e11.appendChild(document.createComment("g:if:6:close"));
-    e9.appendChild(e11);
-    e9.appendChild(document.createComment("g:if:8:open"));
-    e9.appendChild(document.createComment("g:if:8:close"));
-    e9.appendChild(document.createComment("g:if:9:open"));
-    e9.appendChild(document.createComment("g:if:9:close"));
-    e0.appendChild(e9);
-    ifBlockLocal(e0, "4",
-      rating.Question != "",
+    const e7 = document.createElement("div");
+    e7.setAttribute("class", "rating-block");
+    const e8 = document.createElement("span");
+    e8.setAttribute("class", "rating-label");
+    e8.appendChild(document.createTextNode("Question"));
+    e7.appendChild(e8);
+    e7.appendChild(document.createComment("g:if:7:open"));
+    e7.appendChild(document.createComment("g:if:7:close"));
+    e0.appendChild(e7);
+    const e11 = document.createElement("div");
+    e11.setAttribute("class", "rating-block");
+    const e12 = document.createElement("span");
+    e12.setAttribute("class", "rating-label");
+    e12.appendChild(document.createTextNode("Answer"));
+    e11.appendChild(e12);
+    e11.appendChild(document.createComment("g:if:8:open"));
+    e11.appendChild(document.createComment("g:if:8:close"));
+    e0.appendChild(e11);
+    const e15 = document.createElement("div");
+    e15.setAttribute("class", "rating-meta");
+    const e16 = document.createElement("a");
+    e16.setAttribute("data-gothic-attr-1", "href");
+    e16.setAttribute("target", "_blank");
+    e16.setAttribute("rel", "noopener");
+    e16.appendChild(document.createTextNode("Open in Discord"));
+    e15.appendChild(e16);
+    const e17 = document.createElement("span");
+    e17.appendChild(document.createComment("g:if:9:open"));
+    e17.appendChild(document.createComment("g:if:9:close"));
+    e15.appendChild(e17);
+    e15.appendChild(document.createComment("g:if:11:open"));
+    e15.appendChild(document.createComment("g:if:11:close"));
+    e0.appendChild(e15);
+    ifBlockLocal(e0, "5",
+      rating.Vote == "up",
       () => { const frag = document.createDocumentFragment();
-      const e3 = document.createElement("p");
-      e3.setAttribute("class", "rating-text");
-      e3.appendChild(document.createComment("g:text:6:open"));
-      e3.appendChild(document.createTextNode(String(rating.Question)));
-      e3.appendChild(document.createComment("g:text:6:close"));
+      const e2 = document.createElement("span");
+      e2.setAttribute("class", "rating-vote up");
+      e2.appendChild(document.createTextNode("👍 Helpful"));
+    frag.appendChild(e2);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e3 = document.createElement("span");
+      e3.setAttribute("class", "rating-vote down");
+      e3.appendChild(document.createTextNode("👎 Not helpful"));
     frag.appendChild(e3);
     return frag; },
+      (region) => {  },
+      (region) => {  });
+    ifBlockLocal(e0, "6",
+      rating.Rated != "",
       () => { const frag = document.createDocumentFragment();
-      const e4 = document.createElement("p");
-      e4.setAttribute("class", "rating-text muted");
-      e4.appendChild(document.createTextNode("(no question)"));
-    frag.appendChild(e4);
+      const e5 = document.createElement("span");
+      e5.appendChild(document.createComment("g:text:6:open"));
+      e5.appendChild(document.createTextNode(String(rating.Rated)));
+      e5.appendChild(document.createComment("g:text:6:close"));
+    frag.appendChild(e5);
     return frag; },
-      (region) => {   textLocal(region, "6", rating.Question);
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "6", rating.Rated);
    },
       (region) => {  });
-    ifBlockLocal(e0, "5",
+    onLocal(e0, "0", "click", (event) => dispatch({tag: "RatingDismissClicked", MessageID: rating.MessageID}));
+    attrLocal(e0, "0", model.Busy);
+    ifBlockLocal(e0, "7",
+      rating.Question != "",
+      () => { const frag = document.createDocumentFragment();
+      const e9 = document.createElement("p");
+      e9.setAttribute("class", "rating-text");
+      e9.appendChild(document.createComment("g:text:7:open"));
+      e9.appendChild(document.createTextNode(String(rating.Question)));
+      e9.appendChild(document.createComment("g:text:7:close"));
+    frag.appendChild(e9);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e10 = document.createElement("p");
+      e10.setAttribute("class", "rating-text muted");
+      e10.appendChild(document.createTextNode("(no question)"));
+    frag.appendChild(e10);
+    return frag; },
+      (region) => {   textLocal(region, "7", rating.Question);
+   },
+      (region) => {  });
+    ifBlockLocal(e0, "8",
       rating.Text != "",
       () => { const frag = document.createDocumentFragment();
-      const e7 = document.createElement("p");
-      e7.setAttribute("class", "rating-text");
-      e7.appendChild(document.createComment("g:text:7:open"));
-      e7.appendChild(document.createTextNode(String(rating.Text)));
-      e7.appendChild(document.createComment("g:text:7:close"));
-    frag.appendChild(e7);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e8 = document.createElement("p");
-      e8.setAttribute("class", "rating-text muted");
-      e8.appendChild(document.createTextNode("(no text)"));
-    frag.appendChild(e8);
-    return frag; },
-      (region) => {   textLocal(region, "7", rating.Text);
-   },
-      (region) => {  });
-    attrLocal(e0, "0", rating.Link);
-    ifBlockLocal(e0, "6",
-      rating.GuildName != "",
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:8:open"));
-    frag.appendChild(document.createTextNode(String(rating.GuildName)));
-    frag.appendChild(document.createComment("g:text:8:close"));
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:7:open"));
-    frag.appendChild(document.createComment("g:if:7:close"));
-    return frag; },
-      (region) => {   textLocal(region, "8", rating.GuildName);
-   },
-      (region) => {   ifBlockLocal(region, "7",
-      rating.GuildID != "",
-      () => { const frag = document.createDocumentFragment();
-      const e12 = document.createElement("code");
-      e12.appendChild(document.createComment("g:text:9:open"));
-      e12.appendChild(document.createTextNode(String(rating.GuildID)));
-      e12.appendChild(document.createComment("g:text:9:close"));
-    frag.appendChild(e12);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e13 = document.createElement("span");
-      e13.setAttribute("class", "muted");
-      e13.appendChild(document.createTextNode("unknown guild"));
+      const e13 = document.createElement("p");
+      e13.setAttribute("class", "rating-text");
+      e13.appendChild(document.createComment("g:text:8:open"));
+      e13.appendChild(document.createTextNode(String(rating.Text)));
+      e13.appendChild(document.createComment("g:text:8:close"));
     frag.appendChild(e13);
     return frag; },
-      (region) => {   textLocal(region, "9", rating.GuildID);
+      () => { const frag = document.createDocumentFragment();
+      const e14 = document.createElement("p");
+      e14.setAttribute("class", "rating-text muted");
+      e14.appendChild(document.createTextNode("(no text)"));
+    frag.appendChild(e14);
+    return frag; },
+      (region) => {   textLocal(region, "8", rating.Text);
+   },
+      (region) => {  });
+    attrLocal(e0, "1", rating.Link);
+    ifBlockLocal(e0, "9",
+      rating.GuildName != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:9:open"));
+    frag.appendChild(document.createTextNode(String(rating.GuildName)));
+    frag.appendChild(document.createComment("g:text:9:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:10:open"));
+    frag.appendChild(document.createComment("g:if:10:close"));
+    return frag; },
+      (region) => {   textLocal(region, "9", rating.GuildName);
+   },
+      (region) => {   ifBlockLocal(region, "10",
+      rating.GuildID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e18 = document.createElement("code");
+      e18.appendChild(document.createComment("g:text:10:open"));
+      e18.appendChild(document.createTextNode(String(rating.GuildID)));
+      e18.appendChild(document.createComment("g:text:10:close"));
+    frag.appendChild(e18);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e19 = document.createElement("span");
+      e19.setAttribute("class", "muted");
+      e19.appendChild(document.createTextNode("unknown guild"));
+    frag.appendChild(e19);
+    return frag; },
+      (region) => {   textLocal(region, "10", rating.GuildID);
    },
       (region) => {  });
    });
-    ifBlockLocal(e0, "8",
+    ifBlockLocal(e0, "11",
       rating.VoterID != "",
       () => { const frag = document.createDocumentFragment();
-      const e14 = document.createElement("span");
-      e14.appendChild(document.createTextNode("Voter"));
-      const e15 = document.createElement("code");
-      e15.appendChild(document.createComment("g:text:10:open"));
-      e15.appendChild(document.createTextNode(String(rating.VoterID)));
-      e15.appendChild(document.createComment("g:text:10:close"));
-      e14.appendChild(e15);
-    frag.appendChild(e14);
+      const e20 = document.createElement("span");
+      e20.appendChild(document.createTextNode("Voter"));
+      const e21 = document.createElement("code");
+      e21.appendChild(document.createComment("g:text:11:open"));
+      e21.appendChild(document.createTextNode(String(rating.VoterID)));
+      e21.appendChild(document.createComment("g:text:11:close"));
+      e20.appendChild(e21);
+    frag.appendChild(e20);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   textLocal(region, "10", rating.VoterID);
-   },
-      (region) => {  });
-    ifBlockLocal(e0, "9",
-      rating.Rated != "",
-      () => { const frag = document.createDocumentFragment();
-      const e16 = document.createElement("span");
-      e16.appendChild(document.createComment("g:text:11:open"));
-      e16.appendChild(document.createTextNode(String(rating.Rated)));
-      e16.appendChild(document.createComment("g:text:11:close"));
-    frag.appendChild(e16);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    return frag; },
-      (region) => {   textLocal(region, "11", rating.Rated);
+      (region) => {   textLocal(region, "11", rating.VoterID);
    },
       (region) => {  });
     return e0;
   }, (node, rating, __i0) => {
-    ifBlockLocal(node, "4",
-      rating.Question != "",
-      () => { const frag = document.createDocumentFragment();
-      const e3 = document.createElement("p");
-      e3.setAttribute("class", "rating-text");
-      e3.appendChild(document.createComment("g:text:6:open"));
-      e3.appendChild(document.createTextNode(String(rating.Question)));
-      e3.appendChild(document.createComment("g:text:6:close"));
-    frag.appendChild(e3);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e4 = document.createElement("p");
-      e4.setAttribute("class", "rating-text muted");
-      e4.appendChild(document.createTextNode("(no question)"));
-    frag.appendChild(e4);
-    return frag; },
-      (region) => {   textLocal(region, "6", rating.Question);
-   },
-      (region) => {  });
     ifBlockLocal(node, "5",
-      rating.Text != "",
+      rating.Vote == "up",
       () => { const frag = document.createDocumentFragment();
-      const e7 = document.createElement("p");
-      e7.setAttribute("class", "rating-text");
-      e7.appendChild(document.createComment("g:text:7:open"));
-      e7.appendChild(document.createTextNode(String(rating.Text)));
-      e7.appendChild(document.createComment("g:text:7:close"));
-    frag.appendChild(e7);
+      const e2 = document.createElement("span");
+      e2.setAttribute("class", "rating-vote up");
+      e2.appendChild(document.createTextNode("👍 Helpful"));
+    frag.appendChild(e2);
     return frag; },
       () => { const frag = document.createDocumentFragment();
-      const e8 = document.createElement("p");
-      e8.setAttribute("class", "rating-text muted");
-      e8.appendChild(document.createTextNode("(no text)"));
-    frag.appendChild(e8);
-    return frag; },
-      (region) => {   textLocal(region, "7", rating.Text);
-   },
-      (region) => {  });
-    attrLocal(node, "0", rating.Link);
-    ifBlockLocal(node, "6",
-      rating.GuildName != "",
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:8:open"));
-    frag.appendChild(document.createTextNode(String(rating.GuildName)));
-    frag.appendChild(document.createComment("g:text:8:close"));
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:7:open"));
-    frag.appendChild(document.createComment("g:if:7:close"));
-    return frag; },
-      (region) => {   textLocal(region, "8", rating.GuildName);
-   },
-      (region) => {   ifBlockLocal(region, "7",
-      rating.GuildID != "",
-      () => { const frag = document.createDocumentFragment();
-      const e12 = document.createElement("code");
-      e12.appendChild(document.createComment("g:text:9:open"));
-      e12.appendChild(document.createTextNode(String(rating.GuildID)));
-      e12.appendChild(document.createComment("g:text:9:close"));
-    frag.appendChild(e12);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e13 = document.createElement("span");
-      e13.setAttribute("class", "muted");
-      e13.appendChild(document.createTextNode("unknown guild"));
-    frag.appendChild(e13);
-    return frag; },
-      (region) => {   textLocal(region, "9", rating.GuildID);
-   },
-      (region) => {  });
-   });
-    ifBlockLocal(node, "8",
-      rating.VoterID != "",
-      () => { const frag = document.createDocumentFragment();
-      const e14 = document.createElement("span");
-      e14.appendChild(document.createTextNode("Voter"));
-      const e15 = document.createElement("code");
-      e15.appendChild(document.createComment("g:text:10:open"));
-      e15.appendChild(document.createTextNode(String(rating.VoterID)));
-      e15.appendChild(document.createComment("g:text:10:close"));
-      e14.appendChild(e15);
-    frag.appendChild(e14);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    return frag; },
-      (region) => {   textLocal(region, "10", rating.VoterID);
-   },
-      (region) => {  });
-    ifBlockLocal(node, "9",
-      rating.Rated != "",
-      () => { const frag = document.createDocumentFragment();
-      const e16 = document.createElement("span");
-      e16.appendChild(document.createComment("g:text:11:open"));
-      e16.appendChild(document.createTextNode(String(rating.Rated)));
-      e16.appendChild(document.createComment("g:text:11:close"));
-    frag.appendChild(e16);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    return frag; },
-      (region) => {   textLocal(region, "11", rating.Rated);
-   },
-      (region) => {  });
-  });
-  renderList0((model.Up));
-   });
-    textLocal(region, "12", ("👎 Not helpful"));
-    textLocal(region, "13", " (");
-    textLocal(region, "14", len((model.Down)));
-    textLocal(region, "15", ")");
-    ifBlockLocal(region, "10",
-      len((model.Down)) == 0,
-      () => { const frag = document.createDocumentFragment();
-      const e10 = document.createElement("p");
-      e10.setAttribute("class", "muted");
-      e10.appendChild(document.createTextNode("No votes yet."));
-    frag.appendChild(e10);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e11 = document.createElement("div");
-      e11.setAttribute("class", "rating-list");
-      e11.appendChild(document.createComment("g:each:1:open"));
-      e11.appendChild(document.createComment("g:each:1:close"));
-    frag.appendChild(e11);
+      const e3 = document.createElement("span");
+      e3.setAttribute("class", "rating-vote down");
+      e3.appendChild(document.createTextNode("👎 Not helpful"));
+    frag.appendChild(e3);
     return frag; },
       (region) => {  },
-      (region) => {   const renderList1 = listLocal(region, "1", (rating, __i1) => {
-    const e0 = document.createElement("div");
-    e0.setAttribute("class", "rating");
-    const e1 = document.createElement("div");
-    e1.setAttribute("class", "rating-block");
-    const e2 = document.createElement("span");
-    e2.setAttribute("class", "rating-label");
-    e2.appendChild(document.createTextNode("Question"));
-    e1.appendChild(e2);
-    e1.appendChild(document.createComment("g:if:11:open"));
-    e1.appendChild(document.createComment("g:if:11:close"));
-    e0.appendChild(e1);
-    const e5 = document.createElement("div");
-    e5.setAttribute("class", "rating-block");
-    const e6 = document.createElement("span");
-    e6.setAttribute("class", "rating-label");
-    e6.appendChild(document.createTextNode("Answer"));
-    e5.appendChild(e6);
-    e5.appendChild(document.createComment("g:if:12:open"));
-    e5.appendChild(document.createComment("g:if:12:close"));
-    e0.appendChild(e5);
-    const e9 = document.createElement("div");
-    e9.setAttribute("class", "rating-meta");
-    const e10 = document.createElement("a");
-    e10.setAttribute("data-gothic-attr-1", "href");
-    e10.setAttribute("target", "_blank");
-    e10.setAttribute("rel", "noopener");
-    e10.appendChild(document.createTextNode("Open in Discord"));
-    e9.appendChild(e10);
-    const e11 = document.createElement("span");
-    e11.appendChild(document.createComment("g:if:13:open"));
-    e11.appendChild(document.createComment("g:if:13:close"));
-    e9.appendChild(e11);
-    e9.appendChild(document.createComment("g:if:15:open"));
-    e9.appendChild(document.createComment("g:if:15:close"));
-    e9.appendChild(document.createComment("g:if:16:open"));
-    e9.appendChild(document.createComment("g:if:16:close"));
-    e0.appendChild(e9);
-    ifBlockLocal(e0, "11",
-      rating.Question != "",
-      () => { const frag = document.createDocumentFragment();
-      const e3 = document.createElement("p");
-      e3.setAttribute("class", "rating-text");
-      e3.appendChild(document.createComment("g:text:16:open"));
-      e3.appendChild(document.createTextNode(String(rating.Question)));
-      e3.appendChild(document.createComment("g:text:16:close"));
-    frag.appendChild(e3);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e4 = document.createElement("p");
-      e4.setAttribute("class", "rating-text muted");
-      e4.appendChild(document.createTextNode("(no question)"));
-    frag.appendChild(e4);
-    return frag; },
-      (region) => {   textLocal(region, "16", rating.Question);
-   },
       (region) => {  });
-    ifBlockLocal(e0, "12",
-      rating.Text != "",
-      () => { const frag = document.createDocumentFragment();
-      const e7 = document.createElement("p");
-      e7.setAttribute("class", "rating-text");
-      e7.appendChild(document.createComment("g:text:17:open"));
-      e7.appendChild(document.createTextNode(String(rating.Text)));
-      e7.appendChild(document.createComment("g:text:17:close"));
-    frag.appendChild(e7);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e8 = document.createElement("p");
-      e8.setAttribute("class", "rating-text muted");
-      e8.appendChild(document.createTextNode("(no text)"));
-    frag.appendChild(e8);
-    return frag; },
-      (region) => {   textLocal(region, "17", rating.Text);
-   },
-      (region) => {  });
-    attrLocal(e0, "1", rating.Link);
-    ifBlockLocal(e0, "13",
-      rating.GuildName != "",
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:18:open"));
-    frag.appendChild(document.createTextNode(String(rating.GuildName)));
-    frag.appendChild(document.createComment("g:text:18:close"));
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:14:open"));
-    frag.appendChild(document.createComment("g:if:14:close"));
-    return frag; },
-      (region) => {   textLocal(region, "18", rating.GuildName);
-   },
-      (region) => {   ifBlockLocal(region, "14",
-      rating.GuildID != "",
-      () => { const frag = document.createDocumentFragment();
-      const e12 = document.createElement("code");
-      e12.appendChild(document.createComment("g:text:19:open"));
-      e12.appendChild(document.createTextNode(String(rating.GuildID)));
-      e12.appendChild(document.createComment("g:text:19:close"));
-    frag.appendChild(e12);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e13 = document.createElement("span");
-      e13.setAttribute("class", "muted");
-      e13.appendChild(document.createTextNode("unknown guild"));
-    frag.appendChild(e13);
-    return frag; },
-      (region) => {   textLocal(region, "19", rating.GuildID);
-   },
-      (region) => {  });
-   });
-    ifBlockLocal(e0, "15",
-      rating.VoterID != "",
-      () => { const frag = document.createDocumentFragment();
-      const e14 = document.createElement("span");
-      e14.appendChild(document.createTextNode("Voter"));
-      const e15 = document.createElement("code");
-      e15.appendChild(document.createComment("g:text:20:open"));
-      e15.appendChild(document.createTextNode(String(rating.VoterID)));
-      e15.appendChild(document.createComment("g:text:20:close"));
-      e14.appendChild(e15);
-    frag.appendChild(e14);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    return frag; },
-      (region) => {   textLocal(region, "20", rating.VoterID);
-   },
-      (region) => {  });
-    ifBlockLocal(e0, "16",
+    ifBlockLocal(node, "6",
       rating.Rated != "",
       () => { const frag = document.createDocumentFragment();
-      const e16 = document.createElement("span");
-      e16.appendChild(document.createComment("g:text:21:open"));
-      e16.appendChild(document.createTextNode(String(rating.Rated)));
-      e16.appendChild(document.createComment("g:text:21:close"));
-    frag.appendChild(e16);
+      const e5 = document.createElement("span");
+      e5.appendChild(document.createComment("g:text:6:open"));
+      e5.appendChild(document.createTextNode(String(rating.Rated)));
+      e5.appendChild(document.createComment("g:text:6:close"));
+    frag.appendChild(e5);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   textLocal(region, "21", rating.Rated);
+      (region) => {   textLocal(region, "6", rating.Rated);
    },
       (region) => {  });
-    return e0;
-  }, (node, rating, __i1) => {
-    ifBlockLocal(node, "11",
+    onLocal(node, "0", "click", (event) => dispatch({tag: "RatingDismissClicked", MessageID: rating.MessageID}));
+    attrLocal(node, "0", model.Busy);
+    ifBlockLocal(node, "7",
       rating.Question != "",
       () => { const frag = document.createDocumentFragment();
-      const e3 = document.createElement("p");
-      e3.setAttribute("class", "rating-text");
-      e3.appendChild(document.createComment("g:text:16:open"));
-      e3.appendChild(document.createTextNode(String(rating.Question)));
-      e3.appendChild(document.createComment("g:text:16:close"));
-    frag.appendChild(e3);
+      const e9 = document.createElement("p");
+      e9.setAttribute("class", "rating-text");
+      e9.appendChild(document.createComment("g:text:7:open"));
+      e9.appendChild(document.createTextNode(String(rating.Question)));
+      e9.appendChild(document.createComment("g:text:7:close"));
+    frag.appendChild(e9);
     return frag; },
       () => { const frag = document.createDocumentFragment();
-      const e4 = document.createElement("p");
-      e4.setAttribute("class", "rating-text muted");
-      e4.appendChild(document.createTextNode("(no question)"));
-    frag.appendChild(e4);
+      const e10 = document.createElement("p");
+      e10.setAttribute("class", "rating-text muted");
+      e10.appendChild(document.createTextNode("(no question)"));
+    frag.appendChild(e10);
     return frag; },
-      (region) => {   textLocal(region, "16", rating.Question);
+      (region) => {   textLocal(region, "7", rating.Question);
    },
       (region) => {  });
-    ifBlockLocal(node, "12",
+    ifBlockLocal(node, "8",
       rating.Text != "",
       () => { const frag = document.createDocumentFragment();
-      const e7 = document.createElement("p");
-      e7.setAttribute("class", "rating-text");
-      e7.appendChild(document.createComment("g:text:17:open"));
-      e7.appendChild(document.createTextNode(String(rating.Text)));
-      e7.appendChild(document.createComment("g:text:17:close"));
-    frag.appendChild(e7);
+      const e13 = document.createElement("p");
+      e13.setAttribute("class", "rating-text");
+      e13.appendChild(document.createComment("g:text:8:open"));
+      e13.appendChild(document.createTextNode(String(rating.Text)));
+      e13.appendChild(document.createComment("g:text:8:close"));
+    frag.appendChild(e13);
     return frag; },
       () => { const frag = document.createDocumentFragment();
-      const e8 = document.createElement("p");
-      e8.setAttribute("class", "rating-text muted");
-      e8.appendChild(document.createTextNode("(no text)"));
-    frag.appendChild(e8);
+      const e14 = document.createElement("p");
+      e14.setAttribute("class", "rating-text muted");
+      e14.appendChild(document.createTextNode("(no text)"));
+    frag.appendChild(e14);
     return frag; },
-      (region) => {   textLocal(region, "17", rating.Text);
+      (region) => {   textLocal(region, "8", rating.Text);
    },
       (region) => {  });
     attrLocal(node, "1", rating.Link);
-    ifBlockLocal(node, "13",
+    ifBlockLocal(node, "9",
       rating.GuildName != "",
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:18:open"));
+    frag.appendChild(document.createComment("g:text:9:open"));
     frag.appendChild(document.createTextNode(String(rating.GuildName)));
-    frag.appendChild(document.createComment("g:text:18:close"));
+    frag.appendChild(document.createComment("g:text:9:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:14:open"));
-    frag.appendChild(document.createComment("g:if:14:close"));
+    frag.appendChild(document.createComment("g:if:10:open"));
+    frag.appendChild(document.createComment("g:if:10:close"));
     return frag; },
-      (region) => {   textLocal(region, "18", rating.GuildName);
+      (region) => {   textLocal(region, "9", rating.GuildName);
    },
-      (region) => {   ifBlockLocal(region, "14",
+      (region) => {   ifBlockLocal(region, "10",
       rating.GuildID != "",
       () => { const frag = document.createDocumentFragment();
-      const e12 = document.createElement("code");
-      e12.appendChild(document.createComment("g:text:19:open"));
-      e12.appendChild(document.createTextNode(String(rating.GuildID)));
-      e12.appendChild(document.createComment("g:text:19:close"));
-    frag.appendChild(e12);
+      const e18 = document.createElement("code");
+      e18.appendChild(document.createComment("g:text:10:open"));
+      e18.appendChild(document.createTextNode(String(rating.GuildID)));
+      e18.appendChild(document.createComment("g:text:10:close"));
+    frag.appendChild(e18);
     return frag; },
       () => { const frag = document.createDocumentFragment();
-      const e13 = document.createElement("span");
-      e13.setAttribute("class", "muted");
-      e13.appendChild(document.createTextNode("unknown guild"));
-    frag.appendChild(e13);
+      const e19 = document.createElement("span");
+      e19.setAttribute("class", "muted");
+      e19.appendChild(document.createTextNode("unknown guild"));
+    frag.appendChild(e19);
     return frag; },
-      (region) => {   textLocal(region, "19", rating.GuildID);
+      (region) => {   textLocal(region, "10", rating.GuildID);
    },
       (region) => {  });
    });
-    ifBlockLocal(node, "15",
+    ifBlockLocal(node, "11",
       rating.VoterID != "",
       () => { const frag = document.createDocumentFragment();
-      const e14 = document.createElement("span");
-      e14.appendChild(document.createTextNode("Voter"));
-      const e15 = document.createElement("code");
-      e15.appendChild(document.createComment("g:text:20:open"));
-      e15.appendChild(document.createTextNode(String(rating.VoterID)));
-      e15.appendChild(document.createComment("g:text:20:close"));
-      e14.appendChild(e15);
-    frag.appendChild(e14);
+      const e20 = document.createElement("span");
+      e20.appendChild(document.createTextNode("Voter"));
+      const e21 = document.createElement("code");
+      e21.appendChild(document.createComment("g:text:11:open"));
+      e21.appendChild(document.createTextNode(String(rating.VoterID)));
+      e21.appendChild(document.createComment("g:text:11:close"));
+      e20.appendChild(e21);
+    frag.appendChild(e20);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   textLocal(region, "20", rating.VoterID);
-   },
-      (region) => {  });
-    ifBlockLocal(node, "16",
-      rating.Rated != "",
-      () => { const frag = document.createDocumentFragment();
-      const e16 = document.createElement("span");
-      e16.appendChild(document.createComment("g:text:21:open"));
-      e16.appendChild(document.createTextNode(String(rating.Rated)));
-      e16.appendChild(document.createComment("g:text:21:close"));
-    frag.appendChild(e16);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    return frag; },
-      (region) => {   textLocal(region, "21", rating.Rated);
+      (region) => {   textLocal(region, "11", rating.VoterID);
    },
       (region) => {  });
   });
-  renderList1((model.Down));
+  renderList0(model.Ratings);
    });
    },
       (region) => {  });
   }
 
   function update(m, msg) {
+    switch (msg.tag) {
+    case "RatingDismissClicked":
+    {
+      if (m.Busy) {
+        return [m, null];
+      }
+      const messageID = msg.MessageID;
+      m.Busy = true;
+      m.Message = "";
+      m.Failure = "";
+      return [m, async () => {
+    let model, err;
+    try {
+      model = await ResolveRating(messageID);
+    } catch (__gothicErr1) {
+      err = __gothicErr1;
+    }
+    if (err != null) {
+      return {tag: "RatingDismissFailed", Message: err.message};
+    }
+    return {tag: "RatingDismissed", Model: model};
+  }];
+      break;
+    }
+    case "RatingDismissed":
+    {
+      m = msg.Model;
+      m.Busy = false;
+      m.Message = "Rating dismissed.";
+      break;
+    }
+    case "RatingDismissFailed":
+    {
+      m.Busy = false;
+      m.Failure = msg.Message;
+      break;
+    }
+    }
     return [m, null];
   }
 
@@ -2878,6 +2693,8 @@ export function createRatingsPage(id) {
     e0.appendChild(document.createComment("g:if:1:close"));
     e0.appendChild(document.createComment("g:if:2:open"));
     e0.appendChild(document.createComment("g:if:2:close"));
+    e0.appendChild(document.createComment("g:if:3:open"));
+    e0.appendChild(document.createComment("g:if:3:close"));
   wrapper.appendChild(e0);
   return wrapper;
 }

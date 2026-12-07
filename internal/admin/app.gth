@@ -68,6 +68,7 @@ type Procedures interface {
 	BackupNow(ctx context.Context) (StatusModel, error)
 	ForgetUser(ctx context.Context, id string, query string) (UsageModel, error)
 	ForgetMemoryFact(ctx context.Context, userID string, fact string) (MemoryModel, error)
+	ResolveRating(ctx context.Context, messageID string) (RatingsModel, error)
 	LoadUsage(ctx context.Context, query string) (UsageModel, error)
 }
 
@@ -362,15 +363,44 @@ func (m UsageModel) Load(ctx context.Context, r *http.Request, props UsageProps)
 }
 
 type RatingsModel struct {
-	Up             []RatingView
-	Down           []RatingView
+	Ratings        []RatingView
+	Message        string
 	Failure        string
+	Busy           bool
 	SessionExpired bool
 }
+
+type RatingDismissClicked struct{ MessageID string }
+type RatingDismissed struct{ Model RatingsModel }
+type RatingDismissFailed struct{ Message string }
 
 func (m RatingsModel) Init() gothic.Cmd { return nil }
 
 func (m RatingsModel) Update(msg gothic.Msg) (RatingsModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case RatingDismissClicked:
+		if m.Busy {
+			return m, nil
+		}
+		messageID := msg.MessageID
+		m.Busy = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := ResolveRating(messageID)
+			if err != nil {
+				return RatingDismissFailed{Message: err.Error()}
+			}
+			return RatingDismissed{Model: model}
+		}
+	case RatingDismissed:
+		m = msg.Model
+		m.Busy = false
+		m.Message = "Rating dismissed."
+	case RatingDismissFailed:
+		m.Busy = false
+		m.Failure = msg.Message
+	}
 	return m, nil
 }
 
@@ -386,12 +416,7 @@ func (m RatingsModel) Load(ctx context.Context, r *http.Request) (RatingsModel, 
 	if err != nil {
 		return RatingsModel{Failure: "Could not load ratings."}, nil
 	}
-	return RatingsModel{Up: data.Up, Down: data.Down}, nil
-}
-
-type RatingPileProps struct {
-	Title   string
-	Ratings []RatingView
+	return RatingsModel{Ratings: data.Ratings}, nil
 }
 
 type MemoryModel struct {
@@ -1129,56 +1154,6 @@ view UsagePage(model UsageModel, props UsageProps) {
 	</section>
 }
 
-view RatingPile(props RatingPileProps) {
-	<div class="card">
-		<h2>{ props.Title }{ " (" }{ len(props.Ratings) }{ ")" }</h2>
-		if len(props.Ratings) == 0 {
-			<p class="muted">No votes yet.</p>
-		} else {
-			<div class="rating-list">
-				for _, rating := range props.Ratings {
-					<div class="rating">
-						<div class="rating-block">
-							<span class="rating-label">Question</span>
-							if rating.Question != "" {
-								<p class="rating-text">{ rating.Question }</p>
-							} else {
-								<p class="rating-text muted">(no question)</p>
-							}
-						</div>
-						<div class="rating-block">
-							<span class="rating-label">Answer</span>
-							if rating.Text != "" {
-								<p class="rating-text">{ rating.Text }</p>
-							} else {
-								<p class="rating-text muted">(no text)</p>
-							}
-						</div>
-						<div class="rating-meta">
-							<a href={ rating.Link } target="_blank" rel="noopener">Open in Discord</a>
-							<span>
-								if rating.GuildName != "" {
-									{ rating.GuildName }
-								} else if rating.GuildID != "" {
-									<code>{ rating.GuildID }</code>
-								} else {
-									<span class="muted">unknown guild</span>
-								}
-							</span>
-							if rating.VoterID != "" {
-								<span>Voter <code>{ rating.VoterID }</code></span>
-							}
-							if rating.Rated != "" {
-								<span>{ rating.Rated }</span>
-							}
-						</div>
-					</div>
-				}
-			</div>
-		}
-	</div>
-}
-
 view RatingsPage(model RatingsModel) {
 	<section class="page">
 		<div class="page-head"><h1>Ratings</h1></div>
@@ -1188,11 +1163,67 @@ view RatingsPage(model RatingsModel) {
 		if model.Failure != "" {
 			<p class="error">{ model.Failure }</p>
 		}
+		if model.Message != "" {
+			<p class="flash">{ model.Message }</p>
+		}
 		if !model.SessionExpired {
-			<div class="piles">
-				<RatingPile title="👍 Helpful" ratings={ model.Up } />
-				<RatingPile title="👎 Not helpful" ratings={ model.Down } />
-			</div>
+			if len(model.Ratings) == 0 {
+				<div class="card"><p class="muted">No rated messages left.</p></div>
+			} else {
+				<div class="card">
+					<h2>{ "Rated messages (" }{ len(model.Ratings) }{ ")" }</h2>
+					<div class="rating-list">
+						for _, rating := range model.Ratings {
+							<div class="rating">
+								<div class="rating-head">
+									if rating.Vote == "up" {
+										<span class="rating-vote up">👍 Helpful</span>
+									} else {
+										<span class="rating-vote down">👎 Not helpful</span>
+									}
+									<div class="rating-actions">
+										if rating.Rated != "" {
+											<span>{ rating.Rated }</span>
+										}
+										<button class="linkish danger" onclick={ RatingDismissClicked{MessageID: rating.MessageID} } disabled={ model.Busy } title="Dismiss this rating">Dismiss</button>
+									</div>
+								</div>
+								<div class="rating-block">
+									<span class="rating-label">Question</span>
+									if rating.Question != "" {
+										<p class="rating-text">{ rating.Question }</p>
+									} else {
+										<p class="rating-text muted">(no question)</p>
+									}
+								</div>
+								<div class="rating-block">
+									<span class="rating-label">Answer</span>
+									if rating.Text != "" {
+										<p class="rating-text">{ rating.Text }</p>
+									} else {
+										<p class="rating-text muted">(no text)</p>
+									}
+								</div>
+								<div class="rating-meta">
+									<a href={ rating.Link } target="_blank" rel="noopener">Open in Discord</a>
+									<span>
+										if rating.GuildName != "" {
+											{ rating.GuildName }
+										} else if rating.GuildID != "" {
+											<code>{ rating.GuildID }</code>
+										} else {
+											<span class="muted">unknown guild</span>
+										}
+									</span>
+									if rating.VoterID != "" {
+										<span>Voter <code>{ rating.VoterID }</code></span>
+									}
+								</div>
+							</div>
+						}
+					</div>
+				</div>
+			}
 		}
 	</section>
 }
