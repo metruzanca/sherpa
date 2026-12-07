@@ -834,3 +834,24 @@ questions:
     expect_guidance: [Damage Types and Status Effects]
     answer_terms: [corrosive]
     max_chars: 700
+
+  - id: damage-third-damage-mod
+    question: Is a third damage mod better than an elemental mod?
+    fact_type: builds
+    expect_guidance: [Damage Scaling]
+    answer_terms: [elemental]
+    max_chars: 800
+
+  - id: damage-crit-tiers
+    question: Should I push crit chance past 100%?
+    fact_type: builds
+    expect_guidance: [Damage Scaling]
+    answer_terms: [tier]
+    max_chars: 800
+
+  - id: damage-faction-double-dip
+    question: Should I use faction mods on a slash build?
+    fact_type: builds
+    expect_guidance: [Damage Scaling]
+    answer_terms: [double]
+    max_chars: 800
