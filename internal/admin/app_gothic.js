@@ -8,6 +8,7 @@ const DeleteGuild = (...args) => rpc("DeleteGuild", ...args);
 const TestGuildKey = (...args) => rpc("TestGuildKey", ...args);
 const BackupNow = (...args) => rpc("BackupNow", ...args);
 const ForgetUser = (...args) => rpc("ForgetUser", ...args);
+const ForgetMemoryFact = (...args) => rpc("ForgetMemoryFact", ...args);
 const LoadUsage = (...args) => rpc("LoadUsage", ...args);
 
 const root = document.querySelector('[data-gothic-root="app"]');

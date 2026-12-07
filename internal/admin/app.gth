@@ -67,6 +67,7 @@ type Procedures interface {
 	TestGuildKey(ctx context.Context, id string) (KeyTestResult, error)
 	BackupNow(ctx context.Context) (StatusModel, error)
 	ForgetUser(ctx context.Context, id string, query string) (UsageModel, error)
+	ForgetMemoryFact(ctx context.Context, userID string, fact string) (MemoryModel, error)
 	LoadUsage(ctx context.Context, query string) (UsageModel, error)
 }
 
@@ -398,13 +399,47 @@ type RatingPileProps struct {
 
 type MemoryModel struct {
 	Users          []MemoryUserView
+	Message        string
 	Failure        string
+	Busy           bool
 	SessionExpired bool
 }
+
+type MemoryForgetClicked struct {
+	UserID string
+	Fact   string
+}
+type MemoryForgotten struct{ Model MemoryModel }
+type MemoryForgetFailed struct{ Message string }
 
 func (m MemoryModel) Init() gothic.Cmd { return nil }
 
 func (m MemoryModel) Update(msg gothic.Msg) (MemoryModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case MemoryForgetClicked:
+		if m.Busy {
+			return m, nil
+		}
+		userID := msg.UserID
+		fact := msg.Fact
+		m.Busy = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := ForgetMemoryFact(userID, fact)
+			if err != nil {
+				return MemoryForgetFailed{Message: err.Error()}
+			}
+			return MemoryForgotten{Model: model}
+		}
+	case MemoryForgotten:
+		m = msg.Model
+		m.Busy = false
+		m.Message = "Memory deleted."
+	case MemoryForgetFailed:
+		m.Busy = false
+		m.Failure = msg.Message
+	}
 	return m, nil
 }
 
@@ -1177,6 +1212,9 @@ view MemoryPage(model MemoryModel) {
 		if model.Failure != "" {
 			<p class="error">{ model.Failure }</p>
 		}
+		if model.Message != "" {
+			<p class="flash">{ model.Message }</p>
+		}
 		if !model.SessionExpired {
 			if len(model.Users) == 0 {
 				<div class="card"><p class="muted">No memory saved yet.</p></div>
@@ -1200,12 +1238,15 @@ view MemoryPage(model MemoryModel) {
 						</p>
 						<div class="table-wrap">
 							<table>
-								<thead><tr><th>Fact</th><th>Updated</th></tr></thead>
+								<thead><tr><th>Fact</th><th>Updated</th><th></th></tr></thead>
 								<tbody>
 									for _, fact := range user.Facts {
 										<tr>
 											<td class="message-text">{ fact.Fact }</td>
 											<td>{ fact.Updated }</td>
+											<td class="actions">
+												<button class="linkish danger" onclick={ MemoryForgetClicked{UserID: user.ID, Fact: fact.Fact} } disabled={ model.Busy } title="Delete this fact">Delete</button>
+											</td>
 										</tr>
 									}
 								</tbody>

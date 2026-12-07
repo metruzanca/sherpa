@@ -847,13 +847,35 @@ func TestAdminMemoryPage(t *testing.T) {
 	if _, err := store.RememberFact(context.Background(), testUserID, "mains Mesa", kb.MemoryLimits{}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := store.RememberFact(context.Background(), testUserID, "plays on PS5", kb.MemoryLimits{}); err != nil {
+		t.Fatal(err)
+	}
 
 	_, body := client.get("/admin/memory")
 	for _, want := range []string{
-		"Memory", "Tester", "Test Server", "mains Mesa",
+		"Memory", "Tester", "Test Server", "mains Mesa", "plays on PS5",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("memory page missing %q:\n%s", want, body)
 		}
+	}
+
+	result, status, message := client.call("ForgetMemoryFact", testUserID, "mains Mesa")
+	if status != http.StatusOK {
+		t.Fatalf("forget memory status = %d (%s)", status, message)
+	}
+	model := decode[MemoryModel](t, result)
+	if model.Message != "Memory deleted." {
+		t.Fatalf("unexpected message %q", model.Message)
+	}
+	if len(model.Users) != 1 || len(model.Users[0].Facts) != 1 || model.Users[0].Facts[0].Fact != "plays on PS5" {
+		t.Fatalf("unexpected memory after forget %+v", model.Users)
+	}
+	facts, err := store.UserFacts(context.Background(), testUserID, 10, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(facts) != 1 || facts[0] != "plays on PS5" {
+		t.Fatalf("unexpected stored facts %v", facts)
 	}
 }

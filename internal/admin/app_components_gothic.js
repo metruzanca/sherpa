@@ -17,6 +17,7 @@ const DeleteGuild = (...args) => rpc("DeleteGuild", ...args);
 const TestGuildKey = (...args) => rpc("TestGuildKey", ...args);
 const BackupNow = (...args) => rpc("BackupNow", ...args);
 const ForgetUser = (...args) => rpc("ForgetUser", ...args);
+const ForgetMemoryFact = (...args) => rpc("ForgetMemoryFact", ...args);
 const LoadUsage = (...args) => rpc("LoadUsage", ...args);
 
 const INITIAL_GuildsPage = {"Guilds":[],"InviteURL":"","Failure":"","SessionExpired":false};
@@ -2851,7 +2852,7 @@ export function createRatingsPage(id) {
   return wrapper;
 }
 
-const INITIAL_MemoryPage = {"Users":[],"Failure":"","SessionExpired":false};
+const INITIAL_MemoryPage = {"Users":[],"Message":"","Failure":"","Busy":false,"SessionExpired":false};
 
 export function mountMemoryPage(root, __gothicParentDispatch) {
   const saved = readComponentState(root);
@@ -2899,23 +2900,38 @@ export function mountMemoryPage(root, __gothicParentDispatch) {
    },
       (region) => {  });
     ifBlockLocal(root, "2",
+      model.Message != "",
+      () => { const frag = document.createDocumentFragment();
+      const e3 = document.createElement("p");
+      e3.setAttribute("class", "flash");
+      e3.appendChild(document.createComment("g:text:2:open"));
+      e3.appendChild(document.createTextNode(String(model.Message)));
+      e3.appendChild(document.createComment("g:text:2:close"));
+    frag.appendChild(e3);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "2", model.Message);
+   },
+      (region) => {  });
+    ifBlockLocal(root, "3",
       !model.SessionExpired,
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:3:open"));
-    frag.appendChild(document.createComment("g:if:3:close"));
+    frag.appendChild(document.createComment("g:if:4:open"));
+    frag.appendChild(document.createComment("g:if:4:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   ifBlockLocal(region, "3",
+      (region) => {   ifBlockLocal(region, "4",
       len(model.Users) == 0,
       () => { const frag = document.createDocumentFragment();
-      const e3 = document.createElement("div");
-      e3.setAttribute("class", "card");
-      const e4 = document.createElement("p");
-      e4.setAttribute("class", "muted");
-      e4.appendChild(document.createTextNode("No memory saved yet."));
-      e3.appendChild(e4);
-    frag.appendChild(e3);
+      const e4 = document.createElement("div");
+      e4.setAttribute("class", "card");
+      const e5 = document.createElement("p");
+      e5.setAttribute("class", "muted");
+      e5.appendChild(document.createTextNode("No memory saved yet."));
+      e4.appendChild(e5);
+    frag.appendChild(e4);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     frag.appendChild(document.createComment("g:each:0:open"));
@@ -2926,18 +2942,18 @@ export function mountMemoryPage(root, __gothicParentDispatch) {
     const e0 = document.createElement("div");
     e0.setAttribute("class", "card");
     const e1 = document.createElement("h2");
-    e1.appendChild(document.createComment("g:if:4:open"));
-    e1.appendChild(document.createComment("g:if:4:close"));
+    e1.appendChild(document.createComment("g:if:5:open"));
+    e1.appendChild(document.createComment("g:if:5:close"));
     e0.appendChild(e1);
     const e3 = document.createElement("p");
     e3.setAttribute("class", "muted");
     const e4 = document.createElement("code");
-    e4.appendChild(document.createComment("g:text:5:open"));
+    e4.appendChild(document.createComment("g:text:6:open"));
     e4.appendChild(document.createTextNode(String(user.ID)));
-    e4.appendChild(document.createComment("g:text:5:close"));
+    e4.appendChild(document.createComment("g:text:6:close"));
     e3.appendChild(e4);
-    e3.appendChild(document.createComment("g:if:6:open"));
-    e3.appendChild(document.createComment("g:if:6:close"));
+    e3.appendChild(document.createComment("g:if:7:open"));
+    e3.appendChild(document.createComment("g:if:7:close"));
     e0.appendChild(e3);
     const e5 = document.createElement("div");
     e5.setAttribute("class", "table-wrap");
@@ -2950,154 +2966,184 @@ export function mountMemoryPage(root, __gothicParentDispatch) {
     const e10 = document.createElement("th");
     e10.appendChild(document.createTextNode("Updated"));
     e8.appendChild(e10);
+    const e11 = document.createElement("th");
+    e8.appendChild(e11);
     e7.appendChild(e8);
     e6.appendChild(e7);
-    const e11 = document.createElement("tbody");
-    e11.appendChild(document.createComment("g:each:1:open"));
-    e11.appendChild(document.createComment("g:each:1:close"));
-    e6.appendChild(e11);
+    const e12 = document.createElement("tbody");
+    e12.appendChild(document.createComment("g:each:1:open"));
+    e12.appendChild(document.createComment("g:each:1:close"));
+    e6.appendChild(e12);
     e5.appendChild(e6);
     e0.appendChild(e5);
-    ifBlockLocal(e0, "4",
+    ifBlockLocal(e0, "5",
       user.DisplayName != "",
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:2:open"));
-    frag.appendChild(document.createTextNode(String(user.DisplayName)));
-    frag.appendChild(document.createComment("g:text:2:close"));
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:5:open"));
-    frag.appendChild(document.createComment("g:if:5:close"));
-    return frag; },
-      (region) => {   textLocal(region, "2", user.DisplayName);
-   },
-      (region) => {   ifBlockLocal(region, "5",
-      user.Username != "",
-      () => { const frag = document.createDocumentFragment();
     frag.appendChild(document.createComment("g:text:3:open"));
-    frag.appendChild(document.createTextNode(String(user.Username)));
+    frag.appendChild(document.createTextNode(String(user.DisplayName)));
     frag.appendChild(document.createComment("g:text:3:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:6:open"));
+    frag.appendChild(document.createComment("g:if:6:close"));
+    return frag; },
+      (region) => {   textLocal(region, "3", user.DisplayName);
+   },
+      (region) => {   ifBlockLocal(region, "6",
+      user.Username != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:4:open"));
+    frag.appendChild(document.createTextNode(String(user.Username)));
+    frag.appendChild(document.createComment("g:text:4:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
       const e2 = document.createElement("code");
-      e2.appendChild(document.createComment("g:text:4:open"));
+      e2.appendChild(document.createComment("g:text:5:open"));
       e2.appendChild(document.createTextNode(String(user.ID)));
-      e2.appendChild(document.createComment("g:text:4:close"));
+      e2.appendChild(document.createComment("g:text:5:close"));
     frag.appendChild(e2);
     return frag; },
-      (region) => {   textLocal(region, "3", user.Username);
+      (region) => {   textLocal(region, "4", user.Username);
    },
-      (region) => {   textLocal(region, "4", user.ID);
+      (region) => {   textLocal(region, "5", user.ID);
    });
    });
-    textLocal(e0, "5", user.ID);
-    ifBlockLocal(e0, "6",
+    textLocal(e0, "6", user.ID);
+    ifBlockLocal(e0, "7",
       user.GuildName != "",
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:6:open"));
-    frag.appendChild(document.createTextNode(String(" in ")));
-    frag.appendChild(document.createComment("g:text:6:close"));
     frag.appendChild(document.createComment("g:text:7:open"));
-    frag.appendChild(document.createTextNode(String(user.GuildName)));
+    frag.appendChild(document.createTextNode(String(" in ")));
     frag.appendChild(document.createComment("g:text:7:close"));
+    frag.appendChild(document.createComment("g:text:8:open"));
+    frag.appendChild(document.createTextNode(String(user.GuildName)));
+    frag.appendChild(document.createComment("g:text:8:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   textLocal(region, "6", " in ");
-    textLocal(region, "7", user.GuildName);
+      (region) => {   textLocal(region, "7", " in ");
+    textLocal(region, "8", user.GuildName);
    },
       (region) => {  });
     const renderList1 = listLocal(e0, "1", (fact, __i1) => {
     const e0 = document.createElement("tr");
     const e1 = document.createElement("td");
     e1.setAttribute("class", "message-text");
-    e1.appendChild(document.createComment("g:text:8:open"));
+    e1.appendChild(document.createComment("g:text:9:open"));
     e1.appendChild(document.createTextNode(String(fact.Fact)));
-    e1.appendChild(document.createComment("g:text:8:close"));
+    e1.appendChild(document.createComment("g:text:9:close"));
     e0.appendChild(e1);
     const e2 = document.createElement("td");
-    e2.appendChild(document.createComment("g:text:9:open"));
+    e2.appendChild(document.createComment("g:text:10:open"));
     e2.appendChild(document.createTextNode(String(fact.Updated)));
-    e2.appendChild(document.createComment("g:text:9:close"));
+    e2.appendChild(document.createComment("g:text:10:close"));
     e0.appendChild(e2);
-    textLocal(e0, "8", fact.Fact);
-    textLocal(e0, "9", fact.Updated);
+    const e3 = document.createElement("td");
+    e3.setAttribute("class", "actions");
+    const e4 = document.createElement("button");
+    e4.setAttribute("class", "linkish danger");
+    e4.setAttribute("data-gothic-attr-0", "disabled");
+    e4.setAttribute("title", "Delete this fact");
+    e4.setAttribute("data-gothic-on", "0");
+    e4.appendChild(document.createTextNode("Delete"));
+    e3.appendChild(e4);
+    e0.appendChild(e3);
+    textLocal(e0, "9", fact.Fact);
+    textLocal(e0, "10", fact.Updated);
+    onLocal(e0, "0", "click", (event) => dispatch({tag: "MemoryForgetClicked", UserID: user.ID, Fact: fact.Fact}));
+    attrLocal(e0, "0", model.Busy);
     return e0;
   }, (node, fact, __i1) => {
-    textLocal(node, "8", fact.Fact);
-    textLocal(node, "9", fact.Updated);
+    textLocal(node, "9", fact.Fact);
+    textLocal(node, "10", fact.Updated);
+    onLocal(node, "0", "click", (event) => dispatch({tag: "MemoryForgetClicked", UserID: user.ID, Fact: fact.Fact}));
+    attrLocal(node, "0", model.Busy);
   });
   renderList1(user.Facts);
     return e0;
   }, (node, user, __i0) => {
-    ifBlockLocal(node, "4",
+    ifBlockLocal(node, "5",
       user.DisplayName != "",
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:2:open"));
-    frag.appendChild(document.createTextNode(String(user.DisplayName)));
-    frag.appendChild(document.createComment("g:text:2:close"));
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:5:open"));
-    frag.appendChild(document.createComment("g:if:5:close"));
-    return frag; },
-      (region) => {   textLocal(region, "2", user.DisplayName);
-   },
-      (region) => {   ifBlockLocal(region, "5",
-      user.Username != "",
-      () => { const frag = document.createDocumentFragment();
     frag.appendChild(document.createComment("g:text:3:open"));
-    frag.appendChild(document.createTextNode(String(user.Username)));
+    frag.appendChild(document.createTextNode(String(user.DisplayName)));
     frag.appendChild(document.createComment("g:text:3:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:6:open"));
+    frag.appendChild(document.createComment("g:if:6:close"));
+    return frag; },
+      (region) => {   textLocal(region, "3", user.DisplayName);
+   },
+      (region) => {   ifBlockLocal(region, "6",
+      user.Username != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:4:open"));
+    frag.appendChild(document.createTextNode(String(user.Username)));
+    frag.appendChild(document.createComment("g:text:4:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
       const e2 = document.createElement("code");
-      e2.appendChild(document.createComment("g:text:4:open"));
+      e2.appendChild(document.createComment("g:text:5:open"));
       e2.appendChild(document.createTextNode(String(user.ID)));
-      e2.appendChild(document.createComment("g:text:4:close"));
+      e2.appendChild(document.createComment("g:text:5:close"));
     frag.appendChild(e2);
     return frag; },
-      (region) => {   textLocal(region, "3", user.Username);
+      (region) => {   textLocal(region, "4", user.Username);
    },
-      (region) => {   textLocal(region, "4", user.ID);
+      (region) => {   textLocal(region, "5", user.ID);
    });
    });
-    textLocal(node, "5", user.ID);
-    ifBlockLocal(node, "6",
+    textLocal(node, "6", user.ID);
+    ifBlockLocal(node, "7",
       user.GuildName != "",
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:6:open"));
-    frag.appendChild(document.createTextNode(String(" in ")));
-    frag.appendChild(document.createComment("g:text:6:close"));
     frag.appendChild(document.createComment("g:text:7:open"));
-    frag.appendChild(document.createTextNode(String(user.GuildName)));
+    frag.appendChild(document.createTextNode(String(" in ")));
     frag.appendChild(document.createComment("g:text:7:close"));
+    frag.appendChild(document.createComment("g:text:8:open"));
+    frag.appendChild(document.createTextNode(String(user.GuildName)));
+    frag.appendChild(document.createComment("g:text:8:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   textLocal(region, "6", " in ");
-    textLocal(region, "7", user.GuildName);
+      (region) => {   textLocal(region, "7", " in ");
+    textLocal(region, "8", user.GuildName);
    },
       (region) => {  });
     const renderList1 = listLocal(node, "1", (fact, __i1) => {
     const e0 = document.createElement("tr");
     const e1 = document.createElement("td");
     e1.setAttribute("class", "message-text");
-    e1.appendChild(document.createComment("g:text:8:open"));
+    e1.appendChild(document.createComment("g:text:9:open"));
     e1.appendChild(document.createTextNode(String(fact.Fact)));
-    e1.appendChild(document.createComment("g:text:8:close"));
+    e1.appendChild(document.createComment("g:text:9:close"));
     e0.appendChild(e1);
     const e2 = document.createElement("td");
-    e2.appendChild(document.createComment("g:text:9:open"));
+    e2.appendChild(document.createComment("g:text:10:open"));
     e2.appendChild(document.createTextNode(String(fact.Updated)));
-    e2.appendChild(document.createComment("g:text:9:close"));
+    e2.appendChild(document.createComment("g:text:10:close"));
     e0.appendChild(e2);
-    textLocal(e0, "8", fact.Fact);
-    textLocal(e0, "9", fact.Updated);
+    const e3 = document.createElement("td");
+    e3.setAttribute("class", "actions");
+    const e4 = document.createElement("button");
+    e4.setAttribute("class", "linkish danger");
+    e4.setAttribute("data-gothic-attr-0", "disabled");
+    e4.setAttribute("title", "Delete this fact");
+    e4.setAttribute("data-gothic-on", "0");
+    e4.appendChild(document.createTextNode("Delete"));
+    e3.appendChild(e4);
+    e0.appendChild(e3);
+    textLocal(e0, "9", fact.Fact);
+    textLocal(e0, "10", fact.Updated);
+    onLocal(e0, "0", "click", (event) => dispatch({tag: "MemoryForgetClicked", UserID: user.ID, Fact: fact.Fact}));
+    attrLocal(e0, "0", model.Busy);
     return e0;
   }, (node, fact, __i1) => {
-    textLocal(node, "8", fact.Fact);
-    textLocal(node, "9", fact.Updated);
+    textLocal(node, "9", fact.Fact);
+    textLocal(node, "10", fact.Updated);
+    onLocal(node, "0", "click", (event) => dispatch({tag: "MemoryForgetClicked", UserID: user.ID, Fact: fact.Fact}));
+    attrLocal(node, "0", model.Busy);
   });
   renderList1(user.Facts);
   });
@@ -3108,6 +3154,45 @@ export function mountMemoryPage(root, __gothicParentDispatch) {
   }
 
   function update(m, msg) {
+    switch (msg.tag) {
+    case "MemoryForgetClicked":
+    {
+      if (m.Busy) {
+        return [m, null];
+      }
+      const userID = msg.UserID;
+      const fact = msg.Fact;
+      m.Busy = true;
+      m.Message = "";
+      m.Failure = "";
+      return [m, async () => {
+    let model, err;
+    try {
+      model = await ForgetMemoryFact(userID, fact);
+    } catch (__gothicErr1) {
+      err = __gothicErr1;
+    }
+    if (err != null) {
+      return {tag: "MemoryForgetFailed", Message: err.message};
+    }
+    return {tag: "MemoryForgotten", Model: model};
+  }];
+      break;
+    }
+    case "MemoryForgotten":
+    {
+      m = msg.Model;
+      m.Busy = false;
+      m.Message = "Memory deleted.";
+      break;
+    }
+    case "MemoryForgetFailed":
+    {
+      m.Busy = false;
+      m.Failure = msg.Message;
+      break;
+    }
+    }
     return [m, null];
   }
 
@@ -3178,6 +3263,8 @@ export function createMemoryPage(id) {
     e0.appendChild(document.createComment("g:if:1:close"));
     e0.appendChild(document.createComment("g:if:2:open"));
     e0.appendChild(document.createComment("g:if:2:close"));
+    e0.appendChild(document.createComment("g:if:3:open"));
+    e0.appendChild(document.createComment("g:if:3:close"));
   wrapper.appendChild(e0);
   return wrapper;
 }

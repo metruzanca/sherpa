@@ -73,6 +73,7 @@ type Procedures interface {
 	TestGuildKey(ctx context.Context, id string) (KeyTestResult, error)
 	BackupNow(ctx context.Context) (StatusModel, error)
 	ForgetUser(ctx context.Context, id string, query string) (UsageModel, error)
+	ForgetMemoryFact(ctx context.Context, userID string, fact string) (MemoryModel, error)
 	LoadUsage(ctx context.Context, query string) (UsageModel, error)
 }
 
@@ -404,13 +405,47 @@ type RatingPileProps struct {
 
 type MemoryModel struct {
 	Users          []MemoryUserView
+	Message        string
 	Failure        string
+	Busy           bool
 	SessionExpired bool
 }
+
+type MemoryForgetClicked struct {
+	UserID string
+	Fact   string
+}
+type MemoryForgotten struct{ Model MemoryModel }
+type MemoryForgetFailed struct{ Message string }
 
 func (m MemoryModel) Init() gothic.Cmd { return nil }
 
 func (m MemoryModel) Update(msg gothic.Msg) (MemoryModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case MemoryForgetClicked:
+		if m.Busy {
+			return m, nil
+		}
+		userID := msg.UserID
+		fact := msg.Fact
+		m.Busy = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := ForgetMemoryFact(userID, fact)
+			if err != nil {
+				return MemoryForgetFailed{Message: err.Error()}
+			}
+			return MemoryForgotten{Model: model}
+		}
+	case MemoryForgotten:
+		m = msg.Model
+		m.Busy = false
+		m.Message = "Memory deleted."
+	case MemoryForgetFailed:
+		m.Busy = false
+		m.Failure = msg.Message
+	}
 	return m, nil
 }
 
@@ -7206,15 +7241,54 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 		if err := write("<!--g:if:2:open-->"); err != nil {
 			return err
 		}
-		if !model.SessionExpired {
+		if model.Message != "" {
 			if err := write("<!--g:if:2:then-->"); err != nil {
 				return err
 			}
-			if err := write("<!--g:if:3:open-->"); err != nil {
+			if err := write("<p"); err != nil {
+				return err
+			}
+			if err := write(" class=\"flash"); err != nil {
+				return err
+			}
+			if err := write("\""); err != nil {
+				return err
+			}
+			if err := write(">"); err != nil {
+				return err
+			}
+			if err := write("<!--g:text:2:open-->"); err != nil {
+				return err
+			}
+			if err := write(html.EscapeString(fmt.Sprint(model.Message))); err != nil {
+				return err
+			}
+			if err := write("<!--g:text:2:close-->"); err != nil {
+				return err
+			}
+			if err := write("</p>"); err != nil {
+				return err
+			}
+		} else {
+			if err := write("<!--g:if:2:else-->"); err != nil {
+				return err
+			}
+		}
+		if err := write("<!--g:if:2:close-->"); err != nil {
+			return err
+		}
+		if err := write("<!--g:if:3:open-->"); err != nil {
+			return err
+		}
+		if !model.SessionExpired {
+			if err := write("<!--g:if:3:then-->"); err != nil {
+				return err
+			}
+			if err := write("<!--g:if:4:open-->"); err != nil {
 				return err
 			}
 			if len(model.Users) == 0 {
-				if err := write("<!--g:if:3:then-->"); err != nil {
+				if err := write("<!--g:if:4:then-->"); err != nil {
 					return err
 				}
 				if err := write("<div"); err != nil {
@@ -7251,7 +7325,7 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 					return err
 				}
 			} else {
-				if err := write("<!--g:if:3:else-->"); err != nil {
+				if err := write("<!--g:if:4:else-->"); err != nil {
 					return err
 				}
 				if err := write("<!--g:each:0:open-->"); err != nil {
@@ -7273,67 +7347,67 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 					if err := write("<h2>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:4:open-->"); err != nil {
+					if err := write("<!--g:if:5:open-->"); err != nil {
 						return err
 					}
 					if user.DisplayName != "" {
-						if err := write("<!--g:if:4:then-->"); err != nil {
+						if err := write("<!--g:if:5:then-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:2:open-->"); err != nil {
+						if err := write("<!--g:text:3:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(user.DisplayName))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:2:close-->"); err != nil {
+						if err := write("<!--g:text:3:close-->"); err != nil {
 							return err
 						}
 					} else {
-						if err := write("<!--g:if:4:else-->"); err != nil {
+						if err := write("<!--g:if:5:else-->"); err != nil {
 							return err
 						}
-						if err := write("<!--g:if:5:open-->"); err != nil {
+						if err := write("<!--g:if:6:open-->"); err != nil {
 							return err
 						}
 						if user.Username != "" {
-							if err := write("<!--g:if:5:then-->"); err != nil {
-								return err
-							}
-							if err := write("<!--g:text:3:open-->"); err != nil {
-								return err
-							}
-							if err := write(html.EscapeString(fmt.Sprint(user.Username))); err != nil {
-								return err
-							}
-							if err := write("<!--g:text:3:close-->"); err != nil {
-								return err
-							}
-						} else {
-							if err := write("<!--g:if:5:else-->"); err != nil {
-								return err
-							}
-							if err := write("<code>"); err != nil {
+							if err := write("<!--g:if:6:then-->"); err != nil {
 								return err
 							}
 							if err := write("<!--g:text:4:open-->"); err != nil {
 								return err
 							}
-							if err := write(html.EscapeString(fmt.Sprint(user.ID))); err != nil {
+							if err := write(html.EscapeString(fmt.Sprint(user.Username))); err != nil {
 								return err
 							}
 							if err := write("<!--g:text:4:close-->"); err != nil {
+								return err
+							}
+						} else {
+							if err := write("<!--g:if:6:else-->"); err != nil {
+								return err
+							}
+							if err := write("<code>"); err != nil {
+								return err
+							}
+							if err := write("<!--g:text:5:open-->"); err != nil {
+								return err
+							}
+							if err := write(html.EscapeString(fmt.Sprint(user.ID))); err != nil {
+								return err
+							}
+							if err := write("<!--g:text:5:close-->"); err != nil {
 								return err
 							}
 							if err := write("</code>"); err != nil {
 								return err
 							}
 						}
-						if err := write("<!--g:if:5:close-->"); err != nil {
+						if err := write("<!--g:if:6:close-->"); err != nil {
 							return err
 						}
 					}
-					if err := write("<!--g:if:4:close-->"); err != nil {
+					if err := write("<!--g:if:5:close-->"); err != nil {
 						return err
 					}
 					if err := write("</h2>"); err != nil {
@@ -7354,49 +7428,49 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 					if err := write("<code>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:5:open-->"); err != nil {
+					if err := write("<!--g:text:6:open-->"); err != nil {
 						return err
 					}
 					if err := write(html.EscapeString(fmt.Sprint(user.ID))); err != nil {
 						return err
 					}
-					if err := write("<!--g:text:5:close-->"); err != nil {
+					if err := write("<!--g:text:6:close-->"); err != nil {
 						return err
 					}
 					if err := write("</code>"); err != nil {
 						return err
 					}
-					if err := write("<!--g:if:6:open-->"); err != nil {
+					if err := write("<!--g:if:7:open-->"); err != nil {
 						return err
 					}
 					if user.GuildName != "" {
-						if err := write("<!--g:if:6:then-->"); err != nil {
-							return err
-						}
-						if err := write("<!--g:text:6:open-->"); err != nil {
-							return err
-						}
-						if err := write(html.EscapeString(fmt.Sprint(" in "))); err != nil {
-							return err
-						}
-						if err := write("<!--g:text:6:close-->"); err != nil {
+						if err := write("<!--g:if:7:then-->"); err != nil {
 							return err
 						}
 						if err := write("<!--g:text:7:open-->"); err != nil {
 							return err
 						}
-						if err := write(html.EscapeString(fmt.Sprint(user.GuildName))); err != nil {
+						if err := write(html.EscapeString(fmt.Sprint(" in "))); err != nil {
 							return err
 						}
 						if err := write("<!--g:text:7:close-->"); err != nil {
 							return err
 						}
+						if err := write("<!--g:text:8:open-->"); err != nil {
+							return err
+						}
+						if err := write(html.EscapeString(fmt.Sprint(user.GuildName))); err != nil {
+							return err
+						}
+						if err := write("<!--g:text:8:close-->"); err != nil {
+							return err
+						}
 					} else {
-						if err := write("<!--g:if:6:else-->"); err != nil {
+						if err := write("<!--g:if:7:else-->"); err != nil {
 							return err
 						}
 					}
-					if err := write("<!--g:if:6:close-->"); err != nil {
+					if err := write("<!--g:if:7:close-->"); err != nil {
 						return err
 					}
 					if err := write("</p>"); err != nil {
@@ -7441,6 +7515,12 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 					if err := write("</th>"); err != nil {
 						return err
 					}
+					if err := write("<th>"); err != nil {
+						return err
+					}
+					if err := write("</th>"); err != nil {
+						return err
+					}
 					if err := write("</tr>"); err != nil {
 						return err
 					}
@@ -7469,13 +7549,13 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 						if err := write(">"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:8:open-->"); err != nil {
+						if err := write("<!--g:text:9:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(fact.Fact))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:8:close-->"); err != nil {
+						if err := write("<!--g:text:9:close-->"); err != nil {
 							return err
 						}
 						if err := write("</td>"); err != nil {
@@ -7484,13 +7564,54 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 						if err := write("<td>"); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:9:open-->"); err != nil {
+						if err := write("<!--g:text:10:open-->"); err != nil {
 							return err
 						}
 						if err := write(html.EscapeString(fmt.Sprint(fact.Updated))); err != nil {
 							return err
 						}
-						if err := write("<!--g:text:9:close-->"); err != nil {
+						if err := write("<!--g:text:10:close-->"); err != nil {
+							return err
+						}
+						if err := write("</td>"); err != nil {
+							return err
+						}
+						if err := write("<td"); err != nil {
+							return err
+						}
+						if err := write(" class=\"actions"); err != nil {
+							return err
+						}
+						if err := write("\""); err != nil {
+							return err
+						}
+						if err := write(">"); err != nil {
+							return err
+						}
+						if err := write("<button data-gothic-attr-0=\"disabled\""); err != nil {
+							return err
+						}
+						if model.Busy {
+							if err := write(" disabled"); err != nil {
+								return err
+							}
+						}
+						if err := write(" title=\"Delete this fact\" data-gothic-on=\"0\""); err != nil {
+							return err
+						}
+						if err := write(" class=\"linkish danger"); err != nil {
+							return err
+						}
+						if err := write("\""); err != nil {
+							return err
+						}
+						if err := write(">"); err != nil {
+							return err
+						}
+						if err := write("Delete"); err != nil {
+							return err
+						}
+						if err := write("</button>"); err != nil {
 							return err
 						}
 						if err := write("</td>"); err != nil {
@@ -7520,15 +7641,15 @@ func __gothicMemoryPageView(model MemoryModel) gothic.Component {
 					return err
 				}
 			}
-			if err := write("<!--g:if:3:close-->"); err != nil {
+			if err := write("<!--g:if:4:close-->"); err != nil {
 				return err
 			}
 		} else {
-			if err := write("<!--g:if:2:else-->"); err != nil {
+			if err := write("<!--g:if:3:else-->"); err != nil {
 				return err
 			}
 		}
-		if err := write("<!--g:if:2:close-->"); err != nil {
+		if err := write("<!--g:if:3:close-->"); err != nil {
 			return err
 		}
 		if err := write("</section>"); err != nil {
@@ -9080,6 +9201,14 @@ func RegisterProcedures(s *gothic.Server, impl Procedures) {
 		}
 		return impl.ForgetUser(ctx, arg0, arg1)
 	})
+	s.RegisterProcedure("ForgetMemoryFact", func(ctx context.Context, body []byte) (any, error) {
+		var arg0 string
+		var arg1 string
+		if err := gothic.UnmarshalArgs(body, &arg0, &arg1); err != nil {
+			return nil, err
+		}
+		return impl.ForgetMemoryFact(ctx, arg0, arg1)
+	})
 	s.RegisterProcedure("LoadUsage", func(ctx context.Context, body []byte) (any, error) {
 		var arg0 string
 		if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
@@ -9112,6 +9241,11 @@ func BackupNow() (StatusModel, error) {
 // ForgetUser is the client-side stub for the ForgetUser procedure.
 func ForgetUser(id string, query string) (UsageModel, error) {
 	panic("gothic: ForgetUser is a client-only procedure")
+}
+
+// ForgetMemoryFact is the client-side stub for the ForgetMemoryFact procedure.
+func ForgetMemoryFact(userID string, fact string) (MemoryModel, error) {
+	panic("gothic: ForgetMemoryFact is a client-only procedure")
 }
 
 // LoadUsage is the client-side stub for the LoadUsage procedure.

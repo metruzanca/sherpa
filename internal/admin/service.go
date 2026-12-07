@@ -575,6 +575,14 @@ func (s *Server) loadMemory(ctx context.Context) (MemoryData, error) {
 	return data, nil
 }
 
+func (s *Server) forgetMemoryFact(ctx context.Context, userID, fact string) (MemoryData, error) {
+	if _, err := s.store.ForgetFact(ctx, userID, fact); err != nil {
+		log.Error("admin memory forget failed", "err", err, "user", userID)
+		return MemoryData{}, fmt.Errorf("cannot forget memory")
+	}
+	return s.loadMemory(ctx)
+}
+
 func matchesUser(user kb.User, guildName, query string) bool {
 	fields := []string{user.ID, user.Username, user.DisplayName, user.GuildID, guildName}
 	for _, field := range fields {

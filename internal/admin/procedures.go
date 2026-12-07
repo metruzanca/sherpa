@@ -74,3 +74,16 @@ func (p procedures) LoadUsage(ctx context.Context, query string) (UsageModel, er
 	}
 	return usageModel(data), nil
 }
+
+func (p procedures) ForgetMemoryFact(ctx context.Context, userID, fact string) (MemoryModel, error) {
+	if err := p.session(ctx); err != nil {
+		return MemoryModel{}, err
+	}
+	data, err := p.server.forgetMemoryFact(ctx, userID, fact)
+	if err != nil {
+		return MemoryModel{}, err
+	}
+	model := MemoryModel{Users: data.Users}
+	model.Message = "Memory deleted."
+	return model, nil
+}
