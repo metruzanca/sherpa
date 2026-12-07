@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
@@ -512,11 +514,11 @@ func runGuildAdd(args []string) {
 		ID:           id,
 		Name:         *name,
 		APIKey:       apiKey,
-		AllowedRoles: splitRoleIDs(*roles),
+		AllowedRoles: splitList(*roles),
 	}); err != nil {
 		log.Fatal("cannot authorize guild", "err", err)
 	}
-	log.Info("guild authorized", "guild", id, "name", strings.TrimSpace(*name), "key", kb.MaskKey(apiKey), "roles", splitRoleIDs(*roles))
+	log.Info("guild authorized", "guild", id, "name", strings.TrimSpace(*name), "key", kb.MaskKey(apiKey), "roles", splitList(*roles))
 }
 
 func runGuildRemove(args []string) {
@@ -579,7 +581,7 @@ func openGuildStore(path string) *kb.Store {
 	return store
 }
 
-func splitRoleIDs(value string) []string {
+func splitList(value string) []string {
 	return strings.Fields(strings.ReplaceAll(value, ",", " "))
 }
 
@@ -605,30 +607,88 @@ func runEval(args []string) {
 	answers := fs.Bool("answers", false, "also generate answers and check them")
 	strict := fs.Bool("strict", false, "exit non-zero when a source expectation fails")
 	limit := fs.Int("limit", 0, "maximum questions")
+	concurrency := fs.Int("concurrency", 4, "questions to evaluate at once")
+	ids := fs.String("id", "", "comma separated question ids")
+	factTypes := fs.String("fact-type", "", "comma separated fact types")
+	guidance := fs.String("guidance", "", "comma separated guide titles")
+	changed := fs.String("changed", "", "limit to questions affected by changes since this git ref")
 	output := fs.String("output", "./eval/results.json", "write a JSON report to this path (empty to skip)")
 	_ = fs.Parse(args)
+	outputSet := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "output" {
+			outputSet = true
+		}
+	})
 
 	profile := mustProfile(*profilePath)
-	store := openStore(profile, *dbPath)
-	defer store.Close()
-
-	key := requireOpenRouterKey()
-	set, err := eval.Load(*goldenPath)
+	all, err := eval.Load(*goldenPath)
 	if err != nil {
 		log.Fatal("cannot load eval set", "err", err)
 	}
+
+	filter := eval.Filter{
+		IDs:       splitList(*ids),
+		FactTypes: splitList(*factTypes),
+		Guidance:  splitList(*guidance),
+	}
+	filtered := !filter.Empty()
+	runAll := false
+	if *changed != "" {
+		filtered = true
+		paths, err := changedPaths(*changed)
+		if err != nil {
+			log.Fatal("cannot list changed files", "ref", *changed, "err", err)
+		}
+		affected := eval.AffectedQuestions(paths, all, guideTitles(profile))
+		for _, reason := range affected.Reasons {
+			fmt.Printf("  %s\n", reason)
+		}
+		for _, warning := range affected.Warnings {
+			log.Warn("eval selection", "warning", warning)
+		}
+		if affected.All {
+			runAll = true
+		} else {
+			filter.IDs = append(filter.IDs, affected.Filter.IDs...)
+			filter.FactTypes = append(filter.FactTypes, affected.Filter.FactTypes...)
+			filter.Guidance = append(filter.Guidance, affected.Filter.Guidance...)
+		}
+	}
+
+	set := all
+	subset := filtered && !runAll
+	switch {
+	case runAll:
+		fmt.Printf("selected every question (%d)\n", len(all.Questions))
+	case subset:
+		set = eval.Select(all, filter)
+		fmt.Printf("selected %d of %d questions\n", len(set.Questions), len(all.Questions))
+		if len(set.Questions) == 0 {
+			fmt.Println("no questions affected; nothing to run")
+			return
+		}
+	}
+
+	store := openStore(profile, *dbPath)
+	defer store.Close()
+	key := requireOpenRouterKey()
+
 	var ai *agent.Agent
 	if *answers {
 		ai = newAgent(profile, key, false)
 		ai.Items = store
 		ai.Devstreams = store
 	}
-	summary, err := eval.Run(context.Background(), newRetriever(store, key), profile, set, *limit, ai)
+	summary, err := eval.Run(context.Background(), newRetriever(store, key), profile, set, eval.RunOptions{
+		Limit:       *limit,
+		Concurrency: *concurrency,
+	}, ai)
 	if err != nil {
 		log.Fatal("eval failed", "err", err)
 	}
 	summary.Print()
-	if *output != "" {
+	if *output != "" && (outputSet || !subset) {
 		if err := eval.WriteReport(*output, summary); err != nil {
 			log.Fatal("cannot write eval report", "err", err)
 		}
@@ -637,6 +697,8 @@ func runEval(args []string) {
 			reportPath = abs
 		}
 		fmt.Printf("report: %s\n", reportPath)
+	} else if subset {
+		fmt.Println("filtered run; report skipped (pass -output to write one)")
 	}
 	if *strict {
 		failures := summary.Questions - summary.SourceHits
@@ -645,6 +707,59 @@ func runEval(args []string) {
 		if failures > 0 {
 			os.Exit(1)
 		}
+	}
+}
+
+// changedPaths lists the working tree changes since ref, including untracked
+// files so a new guide still selects its questions.
+func changedPaths(ref string) ([]string, error) {
+	tracked, err := gitLines("diff", "--name-only", ref)
+	if err != nil {
+		return nil, err
+	}
+	untracked, err := gitLines("ls-files", "--others", "--exclude-standard")
+	if err != nil {
+		return nil, err
+	}
+	return append(tracked, untracked...), nil
+}
+
+func gitLines(args ...string) ([]string, error) {
+	out, err := exec.Command("git", args...).Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			return nil, fmt.Errorf("git %s: %s", strings.Join(args, " "), strings.TrimSpace(string(exit.Stderr)))
+		}
+		return nil, err
+	}
+	var lines []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines, nil
+}
+
+// guideTitles resolves a changed curated file to the title retrieval matches on.
+func guideTitles(profile *config.Profile) func(string) (string, bool) {
+	return func(file string) (string, bool) {
+		for _, src := range profile.Sources {
+			if src.Kind != "curated_markdown" || src.Path == "" {
+				continue
+			}
+			rel, err := filepath.Rel(filepath.Clean(src.Path), filepath.Clean(file))
+			if err != nil || strings.HasPrefix(rel, "..") {
+				continue
+			}
+			doc, err := curated.New(src.Path).Fetch(context.Background(), filepath.ToSlash(rel))
+			if err != nil {
+				return "", false
+			}
+			return doc.Title, strings.TrimSpace(doc.Title) != ""
+		}
+		return "", false
 	}
 }
 
@@ -1019,6 +1134,11 @@ Eval flags:
   -answers               generate answers too
   -output path           JSON report (default ./eval/results.json, empty to skip)
   -strict                fail when a source or guidance expectation fails
+  -changed ref           only questions affected by changes since this git ref
+  -id a,b                only these question ids
+  -fact-type a,b         only these fact types
+  -guidance a,b          only questions expecting these guide titles
+  -concurrency n         questions evaluated at once (default 4)
 
 Ask flags:
   -question text         question to ask through the same retrieval and agent path

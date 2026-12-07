@@ -1,10 +1,16 @@
 package eval
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/retrieve"
 )
 
 func TestWriteReport(t *testing.T) {
@@ -45,5 +51,89 @@ func TestGoldenSetParses(t *testing.T) {
 	}
 	if len(set.Questions) < 20 {
 		t.Fatalf("expected the full golden set, got %d questions", len(set.Questions))
+	}
+}
+
+type fakeEmbedder struct{}
+
+func (fakeEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	vectors := make([][]float32, len(texts))
+	for i := range texts {
+		vectors[i] = []float32{1, 0, 0}
+	}
+	return vectors, nil
+}
+
+func (fakeEmbedder) Dimensions() int { return 3 }
+func (fakeEmbedder) Model() string   { return "fake" }
+
+func newEvalStore(t *testing.T) *kb.Store {
+	t.Helper()
+	store, err := kb.Open(filepath.Join(t.TempDir(), "eval.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	return store
+}
+
+func TestRunKeepsOrderAcrossConcurrency(t *testing.T) {
+	store := newEvalStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Alpha", "Bravo", "Charlie"} {
+		if _, err := store.UpsertDocument(ctx, kb.Document{
+			SourceID: "wiki", ExternalID: title, Title: title, ContentHash: title,
+			FactType: "mechanics", Role: "facts",
+		}, []kb.ChunkInput{
+			{Heading: title + " > Overview", Text: strings.ToLower(title) + " is a page about the thing."},
+		}, [][]float32{{1, 0, 0}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	questions := make([]Question, 0, 3)
+	for i, title := range []string{"Alpha", "Bravo", "Charlie"} {
+		questions = append(questions, Question{
+			ID:            "q" + string(rune('0'+i)),
+			Question:      strings.ToLower(title),
+			FactType:      "mechanics",
+			ExpectSources: []string{title},
+			ExpectTerms:   []string{strings.ToLower(title)},
+		})
+	}
+	set := &GoldenSet{Questions: questions}
+	engine := retrieve.New(store, fakeEmbedder{}, retrieve.Config{FactLimit: 3})
+
+	sequential, err := Run(ctx, engine, nil, set, RunOptions{Concurrency: 1}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parallel, err := Run(ctx, engine, nil, set, RunOptions{Concurrency: 4}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(sequential, parallel) {
+		t.Fatalf("concurrency changed the summary\nserial: %+v\nparallel: %+v", sequential, parallel)
+	}
+	for i, result := range parallel.Results {
+		if result.ID != questions[i].ID {
+			t.Fatalf("result %d is %q, want %q", i, result.ID, questions[i].ID)
+		}
+	}
+	if parallel.Questions != 3 || parallel.SourceHits != 3 || parallel.TermsHit != 3 {
+		t.Fatalf("unexpected summary %+v", parallel)
+	}
+}
+
+func TestRunEmptySet(t *testing.T) {
+	summary, err := Run(context.Background(), nil, nil, &GoldenSet{}, RunOptions{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Questions != 0 {
+		t.Fatalf("expected no work, got %d questions", summary.Questions)
 	}
 }

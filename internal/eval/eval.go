@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/metruzanca/sherpa/internal/agent"
@@ -100,169 +101,253 @@ func Load(path string) (*GoldenSet, error) {
 	return &set, nil
 }
 
+// RunOptions controls one run.
+type RunOptions struct {
+	// Limit caps the number of questions. Zero runs every question.
+	Limit int
+	// Concurrency is the number of questions evaluated at once. Zero runs one.
+	Concurrency int
+}
+
 // Run evaluates every question. When ai is non-nil it also generates answers.
-func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, set *GoldenSet, limit int, ai *agent.Agent) (Summary, error) {
-	var summary Summary
+func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, set *GoldenSet, opts RunOptions, ai *agent.Agent) (Summary, error) {
 	questions := set.Questions
-	if limit > 0 && len(questions) > limit {
-		questions = questions[:limit]
+	if opts.Limit > 0 && len(questions) > opts.Limit {
+		questions = questions[:opts.Limit]
+	}
+	if len(questions) == 0 {
+		return Summary{}, nil
+	}
+	// Ask writes the default back into the agent, so settle it before workers
+	// share the agent.
+	if ai != nil && ai.MaxChars <= 0 {
+		ai.MaxChars = 16000
 	}
 
-	for _, question := range questions {
-		query := question.Question
-		if profile != nil {
-			query = profile.ExpandAbbreviations(query)
-		}
-		factType := question.FactType
-		if factType == "" {
-			factType = profile.DetectFactType(query)
-		}
+	workers := opts.Concurrency
+	if workers < 1 {
+		workers = 1
+	}
+	if workers > len(questions) {
+		workers = len(questions)
+	}
 
-		retrieved, err := retriever.Retrieve(ctx, retrieve.Options{
-			Query:    query,
-			FactType: factType,
-			Context:  question.Context,
-		})
+	results := make([]Result, len(questions))
+	errs := make([]error, len(questions))
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				result, err := evaluate(runCtx, retriever, profile, questions[i], ai)
+				results[i] = result
+				if err != nil {
+					errs[i] = err
+					cancel()
+					return
+				}
+			}
+		}()
+	}
+	for i := range questions {
+		select {
+		case jobs <- i:
+		case <-runCtx.Done():
+		}
+		if runCtx.Err() != nil {
+			break
+		}
+	}
+	close(jobs)
+	wg.Wait()
+
+	for i, err := range errs {
 		if err != nil {
-			return summary, fmt.Errorf("cannot retrieve %q: %w", question.ID, err)
+			return Summary{}, fmt.Errorf("cannot evaluate %q: %w", questions[i].ID, err)
 		}
+	}
 
-		result := Result{
-			ID:               question.ID,
-			Question:         question.Question,
-			SourceHit:        len(question.ExpectSources) == 0,
-			GuidanceExpected: len(question.ExpectGuidance) > 0,
-			TermsTotal:       len(question.ExpectTerms),
-			ItemTotal:        len(question.ExpectItems),
-			ToolExpected:     question.ExpectTool,
-		}
-		for _, want := range question.ExpectSources {
-			if kb.HasDocument(retrieved.Facts, want) {
-				result.SourceHit = true
-				break
-			}
-		}
-		for _, want := range question.ExpectGuidance {
-			if hasGuidance(retrieved.Guidance, want) {
-				result.GuidanceHit = true
-				break
-			}
-		}
-		for _, banned := range question.ForbidSources {
-			if kb.HasDocument(retrieved.Facts, banned) {
-				result.ForbiddenSources = append(result.ForbiddenSources, banned)
-			}
-		}
-
-		combined := make([]string, 0, len(retrieved.Facts)+len(retrieved.Items))
-		for _, chunk := range retrieved.Facts {
-			combined = append(combined, chunk.Text)
-			if len(result.TopTitles) < 3 {
-				result.TopTitles = append(result.TopTitles, chunk.Title)
-			}
-		}
-		for _, item := range retrieved.Items {
-			combined = append(combined, item.Name)
-			combined = append(combined, item.Effects...)
-		}
-		for _, guide := range retrieved.Guidance {
-			result.GuidanceTitles = append(result.GuidanceTitles, guide.Title)
-		}
-		corpus := strings.ToLower(strings.Join(combined, "\n"))
-		for _, term := range question.ExpectTerms {
-			if strings.Contains(corpus, strings.ToLower(term)) {
-				result.TermsHit++
-			}
-		}
-
-		if ai != nil {
-			response, err := ai.Ask(ctx, agent.Request{
-				Prompt:     query,
-				Author:     "eval",
-				History:    evalHistory(question.Context),
-				Guidance:   retrieved.Guidance,
-				Facts:      retrieved.Facts,
-				Deprecated: retrieved.Deprecated,
-				Items:      retrieved.Items,
-				Weak:       retrieved.Weak,
-				FactType:   factType,
-				AllowPrice: factType == "prices",
-			})
-			if err != nil {
-				return summary, fmt.Errorf("cannot answer %q: %w", question.ID, err)
-			}
-			result.Answer = response.Text
-			result.InvalidLinks = response.InvalidLinks
-			summary.Answers++
-			summary.InvalidLinks += response.InvalidLinks
-			answerText := strings.ToLower(response.Text)
-			answerTerms := question.ExpectTerms
-			if len(question.AnswerTerms) > 0 {
-				answerTerms = question.AnswerTerms
-			}
-			result.AnswerHit = len(answerTerms) == 0
-			if len(answerTerms) > 0 {
-				hit := 0
-				for _, term := range answerTerms {
-					if strings.Contains(answerText, strings.ToLower(term)) {
-						hit++
-					}
-				}
-				result.AnswerHit = hit > 0
-			}
-			if result.AnswerHit {
-				summary.AnswerHits++
-			}
-			if question.MaxChars > 0 {
-				summary.LengthChecks++
-				if len([]rune(response.Text)) <= question.MaxChars {
-					summary.LengthHits++
-				} else {
-					result.AnswerTooLong = true
-				}
-			}
-			for _, term := range question.ForbidTerms {
-				if strings.Contains(answerText, strings.ToLower(term)) {
-					result.ForbiddenTerms = append(result.ForbiddenTerms, term)
-				}
-			}
-			if len(result.ForbiddenTerms) > 0 {
-				summary.ForbiddenHits++
-			}
-			if len(result.ForbiddenSources) > 0 {
-				summary.ForbiddenSources++
-			}
-			for _, name := range question.ExpectItems {
-				summary.ItemExpected++
-				if strings.Contains(answerText, strings.ToLower(name)) {
-					result.ItemHits++
-					summary.ItemHits++
-				}
-			}
-			if question.ExpectTool {
-				summary.ToolChecks++
-				if response.ToolCalls > 0 {
-					result.ToolHit = true
-					summary.ToolHits++
-				}
-			}
-		}
-
-		summary.Questions++
-		summary.TermsHit += result.TermsHit
-		summary.TermsTotal += result.TermsTotal
-		if result.SourceHit {
-			summary.SourceHits++
-		}
-		if result.GuidanceExpected {
-			summary.GuidanceQuestions++
-			if result.GuidanceHit {
-				summary.GuidanceHits++
-			}
-		}
-		summary.Results = append(summary.Results, result)
+	var summary Summary
+	for i, question := range questions {
+		aggregate(&summary, question, results[i], ai != nil)
 	}
 	return summary, nil
+}
+
+// evaluate retrieves and optionally answers one question. It owns no shared
+// state, so workers can run it concurrently.
+func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, question Question, ai *agent.Agent) (Result, error) {
+	query := question.Question
+	if profile != nil {
+		query = profile.ExpandAbbreviations(query)
+	}
+	factType := question.FactType
+	if factType == "" && profile != nil {
+		factType = profile.DetectFactType(query)
+	}
+
+	retrieved, err := retriever.Retrieve(ctx, retrieve.Options{
+		Query:    query,
+		FactType: factType,
+		Context:  question.Context,
+	})
+	if err != nil {
+		return Result{}, fmt.Errorf("cannot retrieve: %w", err)
+	}
+
+	result := Result{
+		ID:               question.ID,
+		Question:         question.Question,
+		SourceHit:        len(question.ExpectSources) == 0,
+		GuidanceExpected: len(question.ExpectGuidance) > 0,
+		TermsTotal:       len(question.ExpectTerms),
+		ItemTotal:        len(question.ExpectItems),
+		ToolExpected:     question.ExpectTool,
+	}
+	for _, want := range question.ExpectSources {
+		if kb.HasDocument(retrieved.Facts, want) {
+			result.SourceHit = true
+			break
+		}
+	}
+	for _, want := range question.ExpectGuidance {
+		if hasGuidance(retrieved.Guidance, want) {
+			result.GuidanceHit = true
+			break
+		}
+	}
+	for _, banned := range question.ForbidSources {
+		if kb.HasDocument(retrieved.Facts, banned) {
+			result.ForbiddenSources = append(result.ForbiddenSources, banned)
+		}
+	}
+
+	combined := make([]string, 0, len(retrieved.Facts)+len(retrieved.Items))
+	for _, chunk := range retrieved.Facts {
+		combined = append(combined, chunk.Text)
+		if len(result.TopTitles) < 3 {
+			result.TopTitles = append(result.TopTitles, chunk.Title)
+		}
+	}
+	for _, item := range retrieved.Items {
+		combined = append(combined, item.Name)
+		combined = append(combined, item.Effects...)
+	}
+	for _, guide := range retrieved.Guidance {
+		result.GuidanceTitles = append(result.GuidanceTitles, guide.Title)
+	}
+	corpus := strings.ToLower(strings.Join(combined, "\n"))
+	for _, term := range question.ExpectTerms {
+		if strings.Contains(corpus, strings.ToLower(term)) {
+			result.TermsHit++
+		}
+	}
+
+	if ai != nil {
+		response, err := ai.Ask(ctx, agent.Request{
+			Prompt:     query,
+			Author:     "eval",
+			History:    evalHistory(question.Context),
+			Guidance:   retrieved.Guidance,
+			Facts:      retrieved.Facts,
+			Deprecated: retrieved.Deprecated,
+			Items:      retrieved.Items,
+			Weak:       retrieved.Weak,
+			FactType:   factType,
+			AllowPrice: factType == "prices",
+		})
+		if err != nil {
+			return Result{}, fmt.Errorf("cannot answer: %w", err)
+		}
+		result.Answer = response.Text
+		result.InvalidLinks = response.InvalidLinks
+		answerText := strings.ToLower(response.Text)
+		answerTerms := question.ExpectTerms
+		if len(question.AnswerTerms) > 0 {
+			answerTerms = question.AnswerTerms
+		}
+		result.AnswerHit = len(answerTerms) == 0
+		if len(answerTerms) > 0 {
+			hit := 0
+			for _, term := range answerTerms {
+				if strings.Contains(answerText, strings.ToLower(term)) {
+					hit++
+				}
+			}
+			result.AnswerHit = hit > 0
+		}
+		if question.MaxChars > 0 {
+			if len([]rune(response.Text)) > question.MaxChars {
+				result.AnswerTooLong = true
+			}
+		}
+		for _, term := range question.ForbidTerms {
+			if strings.Contains(answerText, strings.ToLower(term)) {
+				result.ForbiddenTerms = append(result.ForbiddenTerms, term)
+			}
+		}
+		for _, name := range question.ExpectItems {
+			if strings.Contains(answerText, strings.ToLower(name)) {
+				result.ItemHits++
+			}
+		}
+		if question.ExpectTool && response.ToolCalls > 0 {
+			result.ToolHit = true
+		}
+	}
+
+	return result, nil
+}
+
+// aggregate folds one result into the run summary. It only runs after the
+// workers finish, so the summary needs no lock.
+func aggregate(s *Summary, question Question, result Result, answered bool) {
+	s.Questions++
+	s.TermsHit += result.TermsHit
+	s.TermsTotal += result.TermsTotal
+	if result.SourceHit {
+		s.SourceHits++
+	}
+	if result.GuidanceExpected {
+		s.GuidanceQuestions++
+		if result.GuidanceHit {
+			s.GuidanceHits++
+		}
+	}
+	s.Results = append(s.Results, result)
+	if !answered {
+		return
+	}
+	s.Answers++
+	s.InvalidLinks += result.InvalidLinks
+	if result.AnswerHit {
+		s.AnswerHits++
+	}
+	if question.MaxChars > 0 {
+		s.LengthChecks++
+		if !result.AnswerTooLong {
+			s.LengthHits++
+		}
+	}
+	if len(result.ForbiddenTerms) > 0 {
+		s.ForbiddenHits++
+	}
+	if len(result.ForbiddenSources) > 0 {
+		s.ForbiddenSources++
+	}
+	s.ItemExpected += result.ItemTotal
+	s.ItemHits += result.ItemHits
+	if question.ExpectTool {
+		s.ToolChecks++
+		if result.ToolHit {
+			s.ToolHits++
+		}
+	}
 }
 
 // evalHistory turns the case context into the user turns the agent would see
@@ -283,22 +368,27 @@ func evalHistory(context []string) []agent.Turn {
 
 // Print writes a readable report.
 func (s Summary) Print() {
+	answered := s.Answers > 0
 	for _, result := range s.Results {
 		status := "PASS"
-		if !result.SourceHit || (result.GuidanceExpected && !result.GuidanceHit) || result.AnswerTooLong ||
-			len(result.ForbiddenTerms) > 0 || len(result.ForbiddenSources) > 0 ||
-			(result.ItemTotal > 0 && result.ItemHits < result.ItemTotal) ||
-			(result.ToolExpected && !result.ToolHit) {
+		failed := !result.SourceHit || (result.GuidanceExpected && !result.GuidanceHit) ||
+			len(result.ForbiddenSources) > 0
+		if answered {
+			failed = failed || result.AnswerTooLong || len(result.ForbiddenTerms) > 0 ||
+				(result.ItemTotal > 0 && result.ItemHits < result.ItemTotal) ||
+				(result.ToolExpected && !result.ToolHit)
+		}
+		if failed {
 			status = "FAIL"
 		}
 		fmt.Printf("[%s] %s: source=%t terms=%d/%d", status, result.ID, result.SourceHit, result.TermsHit, result.TermsTotal)
 		if result.GuidanceExpected {
 			fmt.Printf(" guidance=%t", result.GuidanceHit)
 		}
-		if result.ItemTotal > 0 {
+		if answered && result.ItemTotal > 0 {
 			fmt.Printf(" items=%d/%d", result.ItemHits, result.ItemTotal)
 		}
-		if result.ToolExpected {
+		if answered && result.ToolExpected {
 			fmt.Printf(" tool=%t", result.ToolHit)
 		}
 		if result.AnswerTooLong {

@@ -11,11 +11,20 @@ Every change follows one loop. Do not commit or push before it is green locally.
 1. `gofmt -w` the files you touched.
 2. `go build ./...`, `go test ./...`, `go vet ./...`.
 3. `go run ./cmd/sherpa ingest`.
-4. `go run ./cmd/sherpa eval -answers -strict`.
-5. Review `eval/results.json`. Do not commit with source or guidance failures.
-6. Commit with a conventional commit.
+4. `go run ./cmd/sherpa eval -changed main -strict`.
+5. Commit with a conventional commit.
 
-Changes limited to the admin UI (`internal/admin`) skip steps 3 through 5. They do not touch retrieval, the corpus, or guidance, so ingest and evals add nothing; `gofmt`, build, test, and vet still apply.
+`-changed main` selects only the questions the diff can affect and prints why. A curated guide change runs the questions that expect that guide, a test, admin, dashboard, or Discord change runs none, and a core change (`internal/retrieve`, `internal/kb`, `internal/agent`, `internal/llm`, `internal/ingest`, `internal/sources`, the game profile) runs all. `-id`, `-fact-type`, and `-guidance` select by hand. A filtered run does not write `eval/results.json` unless you pass `-output`.
+
+Before a release, and after any change to the model, the prompt, or the tools, run the full set with answers and review the report:
+
+```sh
+go run ./cmd/sherpa eval -answers -strict -concurrency 8
+```
+
+Do not commit with source or guidance failures. `-answers` checks answer terms, length, forbidden terms, item hits, tool use, and links; `-strict` gates sources and guidance only, so read the report.
+
+Changes limited to the admin UI (`internal/admin`), the public dashboard (`internal/dashboard`), or the Discord surface (`internal/discord`) skip steps 3 and 4. They do not touch retrieval, the corpus, or guidance; `gofmt`, build, test, and vet still apply.
 
 Push to `main` is the deploy. Railway watches the repository and builds the pushed commit; there is no other deploy path. Never `railway up`, because it uploads the working tree and bypasses the commit.
 
