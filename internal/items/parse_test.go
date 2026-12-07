@@ -147,6 +147,42 @@ func TestParseModMaxRank(t *testing.T) {
 	}
 }
 
+func TestParseArcaneKeepsEffectText(t *testing.T) {
+	record, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Upgrades/CosmeticEnhancers/Utility/AbilityEfficiencyOnAbilityObjectCreation",
+		"name": "Arcane Sculptor",
+		"category": "Arcanes",
+		"type": "Warframe Arcane",
+		"rarity": "Rare",
+		"codexSecret": true,
+		"tradable": true,
+		"wikiaUrl": "https://wiki.warframe.com/w/Arcane_Sculptor",
+		"levelStats": [
+			{"stats":["On creating an object with abilities: casts have 125% Ability Efficiency for 12s."]},
+			{"stats":["On creating an object with abilities: casts have 135% Ability Efficiency for 12s."]},
+			{"stats":["On creating an object with abilities: casts have 145% Ability Efficiency for 12s."]},
+			{"stats":["On creating an object with abilities: casts have 155% Ability Efficiency for 12s. \n+1 Arcane Revive"]},
+			{"stats":["On creating an object with abilities: casts have 165% Ability Efficiency for 12s. \n+1 Arcane Revive"]},
+			{"stats":["On creating an object with abilities: casts have 175% Ability Efficiency for 12s. \n+1 Arcane Revive"]}
+		]
+	}`))
+	if !ok {
+		t.Fatal("expected the arcane to parse")
+	}
+	if record.Category != "Arcanes" || record.ItemType != "Warframe Arcane" {
+		t.Fatalf("unexpected identity: %+v", record)
+	}
+	if len(record.Effects) == 0 || !strings.Contains(record.Effects[0], "175% Ability Efficiency") {
+		t.Fatalf("unexpected max-rank effects: %#v", record.Effects)
+	}
+	if value, ok := statValue(record, "", "max_rank"); !ok || value != 5 {
+		t.Fatalf("unexpected max rank: %v %v", value, ok)
+	}
+	if _, ok := statValue(record, "", "mod_ability_efficiency"); ok {
+		t.Fatal("arcane effects must not be parsed as additive mod stats")
+	}
+}
+
 func TestWikiThumbnail(t *testing.T) {
 	cases := map[string]string{
 		"https://wiki.warframe.com/images/PrimedConvulsionMod.png?72f2e": "https://wiki.warframe.com/images/PrimedConvulsionMod.png",

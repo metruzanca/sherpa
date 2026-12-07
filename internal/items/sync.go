@@ -21,7 +21,7 @@ const (
 	DefaultBaseURL = "https://cdn.jsdelivr.net/npm/@wfcd/items"
 	// ItemDataVersion bumps when the parsed item shape changes and existing
 	// snapshots must be refreshed even when the WFCD package version is unchanged.
-	ItemDataVersion = 2
+	ItemDataVersion = 3
 )
 
 var dataFiles = []string{
@@ -30,6 +30,7 @@ var dataFiles = []string{
 	"Melee.json",
 	"Warframes.json",
 	"Mods.json",
+	"Arcanes.json",
 	"Arch-Gun.json",
 	"Arch-Melee.json",
 }

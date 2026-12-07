@@ -41,6 +41,8 @@ func parseItem(raw map[string]any) (kb.ItemRecord, bool) {
 	switch record.Category {
 	case "Mods":
 		parseMod(raw, &record)
+	case "Arcanes":
+		parseArcane(raw, &record)
 	case "Warframes":
 		parseWarframe(raw, &record)
 	default:
@@ -160,6 +162,25 @@ func parseMod(raw map[string]any, record *kb.ItemRecord) {
 			add("", "mod_"+key, value, effect, "")
 		}
 	}
+}
+
+// parseArcane keeps the max-rank effect text but does not turn it into mod
+// stats. An arcane can set a stat to a value instead of adding to it, so
+// treating its percentage as a mod bonus would give the wrong total.
+func parseArcane(raw map[string]any, record *kb.ItemRecord) {
+	levels := mapList(raw, "levelStats")
+	if len(levels) == 0 {
+		return
+	}
+	for _, effect := range stringList(levels[len(levels)-1], "stats") {
+		effect = strings.TrimSpace(effect)
+		if effect == "" {
+			continue
+		}
+		record.Effects = append(record.Effects, effect)
+	}
+	add := statAdder(record)
+	add("", "max_rank", float64(len(levels)-1), formatNumber(float64(len(levels)-1)), "")
 }
 
 func parseModEffect(text string) (string, float64, bool) {
