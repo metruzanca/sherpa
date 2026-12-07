@@ -166,6 +166,14 @@ questions:
     expect_terms: [base damage, elemental]
     max_chars: 900
 
+  - id: modding-warframe-max-rank
+    question: How do I build my Warframe?
+    fact_type: builds
+    expect_guidance: [Modding Warframes]
+    expect_sources: [Warframes]
+    answer_terms: [rank 30]
+    max_chars: 900
+
   - id: modding-forma-order
     question: Should I add Forma before fixing my mods?
     fact_type: builds
