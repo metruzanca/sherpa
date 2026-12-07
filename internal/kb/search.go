@@ -29,10 +29,14 @@ const contextTitleBoost = 0.010
 
 // SearchOptions controls hybrid retrieval.
 type SearchOptions struct {
-	Query            string
-	Vector           []float32
-	FactType         string
-	Role             string
+	Query    string
+	Vector   []float32
+	FactType string
+	Role     string
+	// RequireFactType, when set, limits both lanes to one fact type. A meta
+	// question uses it so the bot's own guide cannot be crowded out by game
+	// guides, which carry a higher priority.
+	RequireFactType  string
 	Limit            int
 	Candidates       int
 	PerDocument      int
@@ -66,9 +70,10 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 			JOIN documents d ON d.id = c.document_id
 			WHERE chunks_fts MATCH ?
 				AND d.status = 'active' AND (? = '' OR d.role = ?)
+				AND (? = '' OR d.fact_type = ?)
 			ORDER BY bm25(chunks_fts)
 			LIMIT ?
-		`, query, opts.Role, opts.Role, opts.Candidates)
+		`, query, opts.Role, opts.Role, opts.RequireFactType, opts.RequireFactType, opts.Candidates)
 		if err != nil {
 			return nil, fmt.Errorf("fts search failed: %w", err)
 		}
@@ -97,10 +102,11 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 					SELECT c.id FROM chunks c
 					JOIN documents d ON d.id = c.document_id
 					WHERE d.status = 'active' AND (? = '' OR d.role = ?)
+						AND (? = '' OR d.fact_type = ?)
 				)
 			ORDER BY distance
 			LIMIT ?
-		`, vectorJSON(opts.Vector), opts.Role, opts.Role, opts.Candidates)
+		`, vectorJSON(opts.Vector), opts.Role, opts.Role, opts.RequireFactType, opts.RequireFactType, opts.Candidates)
 		if err != nil {
 			return nil, fmt.Errorf("vector search failed: %w", err)
 		}
@@ -143,7 +149,8 @@ func (s *Store) Search(ctx context.Context, opts SearchOptions) ([]Chunk, error)
 		FROM chunks c
 		JOIN documents d ON d.id = c.document_id
 		WHERE c.id IN (`+placeholders+`) AND d.status = 'active' AND (? = '' OR d.role = ?)
-	`, append(args, opts.Role, opts.Role)...)
+			AND (? = '' OR d.fact_type = ?)
+	`, append(args, opts.Role, opts.Role, opts.RequireFactType, opts.RequireFactType)...)
 	if err != nil {
 		return nil, fmt.Errorf("cannot load chunks: %w", err)
 	}

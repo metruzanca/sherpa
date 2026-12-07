@@ -159,14 +159,22 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		if guidanceLimit < 4 {
 			guidanceLimit = 4
 		}
+		// A meta question is about the bot itself, so it must reach the meta
+		// guide. Game guides carry a higher priority and would otherwise fill
+		// every guidance slot.
+		requireFactType := ""
+		if opts.FactType == "meta" {
+			requireFactType = "meta"
+		}
 		guidanceHits, err := e.Store.Search(ctx, kb.SearchOptions{
-			Query:       searchQuery,
-			Vector:      queryVector,
-			FactType:    opts.FactType,
-			Role:        "guidance",
-			Limit:       guidanceLimit,
-			Candidates:  e.Config.Candidates,
-			PerDocument: 1,
+			Query:           searchQuery,
+			Vector:          queryVector,
+			FactType:        opts.FactType,
+			Role:            "guidance",
+			RequireFactType: requireFactType,
+			Limit:           guidanceLimit,
+			Candidates:      e.Config.Candidates,
+			PerDocument:     1,
 		})
 		if err != nil {
 			return result, err
@@ -196,6 +204,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 			}
 			result.Guidance = guidance
 		}
+	}
+
+	if opts.FactType == "meta" {
+		// A meta question is about the bot, not the game. The matched guide is
+		// the whole answer; unrelated wiki facts would only give the model
+		// something to cite by mistake.
+		return result, nil
 	}
 
 	var anchors []string
@@ -773,10 +788,11 @@ func latestWords(query string) []string {
 }
 
 // isAdviceQuery reports whether a question wants guidance and a recommendation
-// rather than a pointed fact. Build questions and explicit advice markers use
-// the guidance lane; simple factual questions skip it.
+// rather than a pointed fact. Build questions, meta questions about the bot,
+// and explicit advice markers use the guidance lane; simple factual questions
+// skip it.
 func isAdviceQuery(query, factType string) bool {
-	if factType == "builds" {
+	if factType == "builds" || factType == "meta" {
 		return true
 	}
 	lower := strings.ToLower(query)

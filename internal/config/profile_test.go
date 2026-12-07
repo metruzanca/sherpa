@@ -157,6 +157,9 @@ func TestDetectFactType(t *testing.T) {
 		"What is popular on the market right now?": "prices",
 		"What items are selling a lot?":            "prices",
 		"What are some popular trades?":            "prices",
+		"How can I help improve Sherpa?":           "meta",
+		"Do you learn from our conversations?":     "meta",
+		"How does this bot work?":                  "meta",
 	}
 	for question, want := range cases {
 		if got := profile.DetectFactType(question); got != want {

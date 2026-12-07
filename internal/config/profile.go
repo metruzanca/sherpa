@@ -271,6 +271,24 @@ func (p *Profile) CitationEnabled(sourceID, factType string) bool {
 // cheap; the profile can replace it with a model later.
 func (p *Profile) DetectFactType(text string) string {
 	lower := strings.ToLower(text)
+	// Questions about the bot itself are meta, not game questions. The markers
+	// are phrases so an ordinary game question cannot trip them, and sherpa is
+	// unambiguous in a server that runs one bot.
+	metaWords := []string{
+		"sherpa",
+		"this bot", "the bot",
+		"your answers", "your answer", "your sources", "your knowledge",
+		"do you learn", "learn from", "your training",
+		"your ratings", "vote on",
+		"how are you built", "how do you work",
+		"help improve", "make you better", "write a guide",
+		"curated guide",
+	}
+	for _, word := range metaWords {
+		if hasTerm(lower, word) {
+			return "meta"
+		}
+	}
 	if strings.Contains(lower, "worth") && !strings.Contains(lower, "worth it") {
 		return "prices"
 	}

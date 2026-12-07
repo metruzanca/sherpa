@@ -178,6 +178,45 @@ func TestRetrieveGuidanceDrivesFacts(t *testing.T) {
 	}
 }
 
+func TestRetrieveMetaKeepsGuidanceOnly(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "clan", Name: "Clan", Kind: "curated_markdown", Role: "guidance"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "sherpa", URL: "https://wiki.warframe.com/w/Sherpa",
+		Title: "Sherpa", ContentHash: "wiki-1", FactType: "mechanics", Role: "facts",
+	}, []kb.ChunkInput{
+		{Heading: "Sherpa > Overview", Text: "Sherpa is a Warframe character and this page is unrelated to the bot."},
+	})
+	insertDoc(t, store, kb.Document{
+		SourceID: "clan", ExternalID: "how-sherpa-works", Title: "How Sherpa Works and Improves",
+		URL:         "https://github.com/metruzanca/sherpa/tree/main/curated/warframe",
+		ContentHash: "guide-meta", FactType: "meta", Role: "guidance", Priority: 2,
+	}, []kb.ChunkInput{
+		{Heading: "How Sherpa Works and Improves > Rate an answer", Text: "Answers carry a thumbs up and a thumbs down reaction, and the vote is reviewed by a person."},
+	})
+
+	engine := New(store, fakeEmbedder{}, Config{GuidanceLimit: 2, FactLimit: 4, GuidanceMaxChars: 5000})
+	result, err := engine.Retrieve(ctx, Options{Query: "How can I help improve Sherpa?", FactType: "meta"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Guidance) != 1 || result.Guidance[0].Title != "How Sherpa Works and Improves" {
+		t.Fatalf("expected the meta guide, got %#v", result.Guidance)
+	}
+	if len(result.Facts) != 0 {
+		t.Fatalf("meta questions must not carry facts, got %#v", result.Facts)
+	}
+	if result.Weak {
+		t.Fatal("expected a confident result")
+	}
+}
+
 func TestRetrieveFollowUpKeepsAdviceGuidance(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
