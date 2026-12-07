@@ -188,6 +188,22 @@ func TestPromptExpandsBroadOptionsQuestions(t *testing.T) {
 	}
 }
 
+func TestPromptDisclosesMissingClanBuilds(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"clan's custom builds are not in Sherpa yet",
+		"starting point, not a tested loadout",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 func TestPromptTreatsEndGameAsSteelPath(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,
