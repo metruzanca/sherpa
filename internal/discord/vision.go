@@ -10,6 +10,17 @@ import (
 	"github.com/metruzanca/sherpa/internal/llm"
 )
 
+// replyContext splits the replied-to message into the part that may feed the
+// answer and the part that may feed vision. A mention answers from the current
+// message alone, so its replied text, links, and history are dropped, but an
+// image on that message still reaches the model.
+func replyContext(mentioned bool, referenced *discordgo.Message) (textSource, imageSource *discordgo.Message) {
+	if mentioned {
+		return nil, referenced
+	}
+	return referenced, referenced
+}
+
 // visionImages collects image attachments from the current message and the
 // message it replies to, so the model can look at a screenshot of a build.
 func (b *Bot) visionImages(current *discordgo.MessageCreate, referenced *discordgo.Message) []llm.Image {

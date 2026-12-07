@@ -92,6 +92,40 @@ func TestVisionImagesRespectsMaxImages(t *testing.T) {
 	}
 }
 
+func TestReplyContextKeepsReplyImagesOnMention(t *testing.T) {
+	referenced := &discordgo.Message{
+		ID: "ref",
+		Attachments: []*discordgo.MessageAttachment{
+			{
+				Filename:    "build.png",
+				ContentType: "image/png",
+				Size:        1000,
+				URL:         "https://cdn.discordapp.com/attachments/1/2/build.png",
+			},
+		},
+	}
+
+	text, imageSource := replyContext(true, referenced)
+	if text != nil {
+		t.Fatalf("mention should drop the replied text, got %#v", text)
+	}
+
+	bot := visionBot(4, 8)
+	images := bot.visionImages(visionMessage("1", "<@bot>"), imageSource)
+	if len(images) != 1 || images[0].URL != "https://cdn.discordapp.com/attachments/1/2/build.png" {
+		t.Fatalf("expected the replied image, got %#v", images)
+	}
+}
+
+func TestReplyContextKeepsReplyToBot(t *testing.T) {
+	referenced := &discordgo.Message{ID: "ref"}
+
+	text, imageSource := replyContext(false, referenced)
+	if text != referenced || imageSource != referenced {
+		t.Fatalf("reply to the bot should keep the reference: text=%#v images=%#v", text, imageSource)
+	}
+}
+
 func TestVisionImagesDisabled(t *testing.T) {
 	bot := &Bot{Config: Config{VisionEnabled: false}}
 	current := visionMessage("1", "look")

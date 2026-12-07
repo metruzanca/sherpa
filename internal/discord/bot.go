@@ -595,11 +595,10 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	if !mentioned && !replyToBot {
 		return
 	}
-	if mentioned {
-		// A mention answers from that message alone. Drop the reply target so
-		// no other message, image, or link leaks into the answer.
-		referenced = nil
-	}
+	// A mention answers from that message alone, but an image on the message it
+	// replies to still belongs to the question.
+	textSource, imageSource := replyContext(mentioned, referenced)
+	referenced = textSource
 
 	kind := "mention"
 	if !mentioned {
@@ -632,7 +631,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 
-	images := b.visionImages(m, referenced)
+	images := b.visionImages(m, imageSource)
 	prompt := normalizeChatLinks(cleanPrompt(m.Content, botID))
 	if strings.TrimSpace(prompt) == "" && len(images) == 0 {
 		log.Debug("empty prompt", "guild", m.GuildID, "channel", m.ChannelID, "user", m.Author.ID, "message", m.ID, "link", link)
