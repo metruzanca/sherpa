@@ -302,27 +302,30 @@ func TestDetectQueryIntent(t *testing.T) {
 		query       string
 		definition  bool
 		acquisition bool
+		trigger     bool
 		subject     string
 	}{
-		{"What are mods?", true, false, "mods"},
-		{"What is a Warframe?", true, false, "warframe"},
-		{"What is Incarnon?", true, false, "incarnon"},
-		{"What is The Steel Path?", true, false, "steel path"},
-		{"What is a Kuva Lich?", true, false, "kuva lich"},
-		{"What is Platinum used for?", true, false, "platinum"},
-		{"What does Serration do?", true, false, "serration"},
-		{"How does trading work?", true, false, "trading"},
-		{"Where do you get Mirage Prime?", false, true, ""},
-		{"How do I farm Forma?", false, true, ""},
-		{"How do you get Primed Continuity?", false, true, ""},
-		{"How to obtain a Kuva Lich?", false, true, ""},
-		{"How should I mod a rifle?", false, false, ""},
+		{"What are mods?", true, false, false, "mods"},
+		{"What is a Warframe?", true, false, false, "warframe"},
+		{"What is Incarnon?", true, false, false, "incarnon"},
+		{"What is The Steel Path?", true, false, false, "steel path"},
+		{"What is a Kuva Lich?", true, false, false, "kuva lich"},
+		{"What is Platinum used for?", true, false, false, "platinum"},
+		{"What does Serration do?", true, false, false, "serration"},
+		{"How does trading work?", true, false, false, "trading"},
+		{"Where do you get Mirage Prime?", false, true, false, ""},
+		{"How do I farm Forma?", false, true, false, ""},
+		{"How do you get Primed Continuity?", false, true, false, ""},
+		{"How to obtain a Kuva Lich?", false, true, false, ""},
+		{"How should I mod a rifle?", false, false, false, ""},
+		{"How do you proc Arcane Sculptor on Gauss?", false, false, true, ""},
+		{"What triggers Arcane Energize?", false, false, true, ""},
 	}
 	for _, tc := range cases {
 		got := detectQueryIntent(tc.query)
-		if got.definition != tc.definition || got.acquisition != tc.acquisition || got.subject != tc.subject {
-			t.Errorf("detectQueryIntent(%q) = %+v, want definition=%t acquisition=%t subject=%q",
-				tc.query, got, tc.definition, tc.acquisition, tc.subject)
+		if got.definition != tc.definition || got.acquisition != tc.acquisition || got.trigger != tc.trigger || got.subject != tc.subject {
+			t.Errorf("detectQueryIntent(%q) = %+v, want definition=%t acquisition=%t trigger=%t subject=%q",
+				tc.query, got, tc.definition, tc.acquisition, tc.trigger, tc.subject)
 		}
 	}
 }
@@ -638,6 +641,41 @@ func TestRetrieveCoversEveryNamedSubject(t *testing.T) {
 		if !strings.Contains(corpus, title+" has a max duration") {
 			t.Fatalf("missing the %s overview, got %#v", title, result.Facts)
 		}
+	}
+}
+
+func TestRetrieveAddsValidObjectsForTriggerQuestion(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
+		t.Fatal(err)
+	}
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "arcane-sculptor", URL: "https://wiki.warframe.com/w/Arcane_Sculptor",
+		Title: "Arcane Sculptor", ContentHash: "sculptor", FactType: "mechanics", Role: "facts",
+	}, []kb.ChunkInput{
+		{Heading: "Arcane Sculptor > Overview", Text: "Arcane Sculptor locks Ability Efficiency when creating an object."},
+		{Heading: "Arcane Sculptor > Notes > Valid Objects", Text: "Atlas Tectonics, Frost Snow Globe, Volt Electric Shield."},
+	})
+	insertDoc(t, store, kb.Document{
+		SourceID: "wiki", ExternalID: "gauss", URL: "https://wiki.warframe.com/w/Gauss",
+		Title: "Gauss", ContentHash: "gauss", FactType: "mechanics", Role: "facts",
+	}, []kb.ChunkInput{{Heading: "Gauss > Overview", Text: "Gauss is a speed Warframe."}})
+
+	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4, PointedFactLimit: 2})
+	result, err := engine.Retrieve(ctx, Options{
+		Query:    "How do you proc Arcane Sculptor on Gauss?",
+		FactType: "mechanics",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	corpus := ""
+	for _, fact := range result.Facts {
+		corpus += fact.Text
+	}
+	if !strings.Contains(corpus, "Atlas Tectonics") {
+		t.Fatalf("missing the valid objects chunk, got %#v", result.Facts)
 	}
 }
 

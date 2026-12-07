@@ -251,8 +251,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	facts, warnings := e.coverSubjects(ctx, intentSections(intent.acquisition), append(append([]string{}, mentioned...), contextTitles...), facts)
+	subjectTitles := append(append([]string{}, mentioned...), contextTitles...)
+	facts, warnings := e.coverSubjects(ctx, intentSections(intent.acquisition), subjectTitles, facts)
 	result.Warnings = append(result.Warnings, warnings...)
+	if intent.trigger {
+		facts, warnings = e.coverTriggerSections(ctx, subjectTitles, facts)
+		result.Warnings = append(result.Warnings, warnings...)
+	}
 	result.Facts = dropInactiveFacts(facts)
 
 	items, err := e.Store.FindItemMentions(ctx, opts.Query, 3)
@@ -438,6 +443,45 @@ func (e *Engine) coverSubjects(ctx context.Context, sections, titles []string, f
 		}
 		facts = append(facts, chunk)
 		added++
+	}
+	return facts, warnings
+}
+
+// coverTriggerSections adds a valid-objects table for named subjects. A
+// question about how something procs needs the list of valid objects, not just
+// the overview that says the effect exists. The pass only adds the table when
+// the page has one, so it never duplicates the overview chunk.
+func (e *Engine) coverTriggerSections(ctx context.Context, titles []string, facts []kb.Chunk) ([]kb.Chunk, []string) {
+	var warnings []string
+	seen := make(map[int64]bool, len(facts))
+	for _, fact := range facts {
+		seen[fact.ID] = true
+	}
+	added := 0
+	for _, title := range titles {
+		if added >= maxCoveredSubjects {
+			break
+		}
+		chunks, err := e.Store.DocumentChunksByTitle(ctx, title, "facts")
+		if err != nil {
+			warnings = append(warnings, "trigger coverage failed for "+title+": "+err.Error())
+			continue
+		}
+		for _, chunk := range chunks {
+			heading := strings.ToLower(chunk.Heading)
+			if !strings.Contains(heading, "valid object") || strings.Contains(heading, "invalid") {
+				continue
+			}
+			if seen[chunk.ID] {
+				break
+			}
+			// Put the table first. A long broad fact list can bury the one
+			// section that answers a proc question.
+			facts = append([]kb.Chunk{chunk}, facts...)
+			seen[chunk.ID] = true
+			added++
+			break
+		}
 	}
 	return facts, warnings
 }
@@ -646,6 +690,7 @@ func truncateRunes(text string, max int) string {
 type queryIntent struct {
 	definition  bool
 	acquisition bool
+	trigger     bool
 	subject     string
 }
 
@@ -696,6 +741,15 @@ func detectQueryIntent(query string) queryIntent {
 			strings.Contains(query, "farm") ||
 			strings.Contains(query, "obtain") ||
 			strings.Contains(query, "acquire"),
+		trigger: strings.Contains(query, "proc") ||
+			strings.Contains(query, "trigger") ||
+			strings.Contains(query, "activate") ||
+			strings.Contains(query, "apply") ||
+			strings.Contains(query, "work on") ||
+			strings.Contains(query, "work with") ||
+			strings.Contains(query, "count as") ||
+			strings.Contains(query, "counts as") ||
+			strings.Contains(query, "valid object"),
 	}
 	if intent.definition {
 		subject := query

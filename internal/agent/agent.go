@@ -680,7 +680,7 @@ func itemTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "query_item_stats",
-			Description: "Query structured Warframe item stats. Use this for questions that filter, rank, or compare stats, and to look up the stats or effect of a named item, mod, weapon, or warframe. Stats come from the WFCD item data, not model memory.",
+			Description: "Query structured Warframe item stats. Use this for questions that filter, rank, or compare stats, and to look up the stats or effect of a named item, mod, arcane, weapon, or warframe. Stats and effect text come from the WFCD item data, not model memory.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -690,11 +690,11 @@ func itemTool() llm.Tool {
 					},
 					"category": {
 						"type": "string",
-						"description": "Optional category: Primary, Secondary, Melee, Warframes, Mods, Arch-Gun, or Arch-Melee."
+						"description": "Optional category: Primary, Secondary, Melee, Warframes, Mods, Arcanes, Arch-Gun, or Arch-Melee."
 					},
 					"type": {
 						"type": "string",
-						"description": "Optional item type, for example Rifle, Shotgun, Pistol, or Melee."
+						"description": "Optional item type, for example Rifle, Shotgun, Pistol, Melee, Warframe Mod, or Warframe Arcane."
 					},
 					"form": {
 						"type": "string",
@@ -708,7 +708,7 @@ func itemTool() llm.Tool {
 							"properties": {
 								"stat": {
 									"type": "string",
-									"description": "Stat key: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed, max_rank, base_drain, or a mod_ key such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, or mod_damage."
+									"description": "Stat key: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed, max_rank, base_drain, or a mod_ key such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, mod_damage, mod_health, mod_shield, mod_armor, mod_energy, mod_sprint_speed, mod_ability_strength, mod_ability_duration, mod_ability_efficiency, or mod_ability_range."
 								},
 								"op": {
 									"type": "string",
@@ -1138,9 +1138,11 @@ Price rules:
 	if a.Items != nil {
 		itemRules = `
 Item stats rules:
-- Use query_item_stats for questions that filter, rank, or compare item stats, for example "which primaries have 3x crit damage" or "highest status chance shotguns".
-- When the facts do not fully answer a question about a named item, mod, weapon, or warframe, call query_item_stats with that name before refusing. Do not wait for the user to ask for the lookup. Strip brackets and punctuation from the name.
-- Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed. For mods, use mod_ keys such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, and mod_damage.
+- Use query_item_stats for questions that filter, rank, or compare item stats, for example "which primaries have 3x crit damage", "highest status chance shotguns", or "highest ability duration from Warframe mods".
+- When the facts do not fully answer a question about a named item, mod, arcane, weapon, or warframe, call query_item_stats with that name before refusing. Do not wait for the user to ask for the lookup. Strip brackets and punctuation from the name.
+- Arcanes are items too. Look up a named arcane with query_item_stats before saying you have no sourced entry. Its effect text comes back at max rank.
+- Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed. For mods, use mod_ keys such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, mod_damage, mod_health, mod_shield, mod_armor, mod_energy, mod_sprint_speed, mod_ability_strength, mod_ability_duration, mod_ability_efficiency, and mod_ability_range.
+- For a maximum, best, or total-stat question, call query_item_stats with the stat, category, and type, sort descending, and sum the compatible results. Exclude duplicate and mutually exclusive variants, such as base, Primed, and Archon versions of the same mod, and lower-rank copies. Honor explicit exclusions such as no arcanes or no Archon Shards. Do not refuse because no single fact holds the total.
 - Do not guess stats. If the tool returns no items, say so.
 - If an item has "unreleased": true, it is not obtainable in game. Say that plainly in the first sentence, give its effect only if asked, and never recommend it or quote a price for it.
 - If the user asks how to get an item and the facts do not name a source, call query_item_stats for it before answering. Never infer a source from the item's name, rarity, or type.
@@ -1210,7 +1212,7 @@ Answer style:
 - For a definition question, start by naming the subject.
 - A "what is X" or "what are X" question is not an options question. Name the thing, give the key numbers, and stop.
 - For a simple "what does X do" or "what is X" question, say what it does and give the max-rank total. Never say "per rank" and never list rank numbers.
-- If the user asks for a maximum or a cap, give the base value and the computed maximum from FACTS, and name what the maximum assumes.
+- If the user asks for a maximum or a cap, give the base value and the computed maximum from FACTS or live tool results, and name what the maximum assumes.
 - For a broad topic that is not an options question, give the one-sentence core, not a feature list. Do not explain how to get or create it unless asked.
 - If FACTS include a directly relevant variant, mention it in one short sentence with its key tradeoff number when the FACTS have it.
 - For a mod question, give its effect and its downside, including the max-rank numbers from FACTS. Do not discuss which weapons use it.
@@ -1233,6 +1235,8 @@ Grounding rules:
 - If the facts mention the subject only in passing, call query_item_stats with the subject name before refusing. Do not pivot to a related weapon, mod, or build. If the tool has no match, say you do not have a sourced answer.
 - If a deprecated block is present, the question names a retired page. Say in one short sentence that it is retired, name the replacement when the block gives one, then answer from the current page. Never use an archived page's numbers, including numbers from earlier turns.
 - If a FACTS source is a per-weapon table row, match the exact weapon or attack named in the question. Do not apply a row for another weapon. When the source says unlisted attacks use the default behavior, say that explicitly.
+- When a source is a closed list such as valid objects or valid targets, and the named subject is absent, say the source does not list it. Do not claim the list proves it impossible, and do not say you have no sourced answer when the list itself answers the question.
+- If the user asks how to proc an arcane on a named frame and the frame is not in the valid objects list, say that frame has no listed way to proc it. For example, if the valid objects table has no Gauss entry, say Gauss is not on the list.
 - Sources titled Devshort or Devstream are dated announcements, not current game state. Treat anything described as upcoming, planned, leaked, or coming as not yet in the game.
 - When a fact comes from a Devshort or Devstream, name the stream. Never give a future or leaked item a drop source, price, or recommendation, and say plainly when the source calls it a leak or unconfirmed.
 - Farming Locations sections are community advice, often marked as opinion on the page. Present them as player advice for finding an enemy, not as confirmed spawn or drop data.

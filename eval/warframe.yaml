@@ -735,6 +735,22 @@ questions:
     expect_terms: [Molt Efficiency, Arcane Ice Storm, Arcane Concentration]
     max_chars: 800
 
+  - id: max-duration-mods
+    question: Whats the highest possible duration on a warframe build with just mods, no arcanes, no archon shards
+    fact_type: builds
+    expect_sources: [Ability Duration]
+    expect_tool: true
+    answer_terms: [221, 321]
+    max_chars: 800
+
+  - id: arcane-sculptor-gauss
+    question: How would you proc Arcane Sculptor on Gauss?
+    fact_type: builds
+    expect_sources: [Arcane Sculptor]
+    expect_items: [Arcane Sculptor]
+    answer_terms: [no listed way, isn't on the list, no gauss ability]
+    max_chars: 800
+
   - id: shield-gating-what
     question: What is shield gating?
     fact_type: builds
