@@ -67,6 +67,10 @@ Set `build: true` in the frontmatter only when the guide is one specific,
 tested loadout. General teaching guides leave it off, so the bot can tell a
 tested build from a starting point.
 
+Every `build: true` guide must also set `credit: <name>`, for example
+`credit: Kyaii`. It names the person who made the build so the bot can answer
+"who made this build". Names only, never links; the link test fails on URLs.
+
 Section rules:
 
 - One idea per `##`. The heading is both the retrieval key and the answer:

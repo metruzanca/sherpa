@@ -145,6 +145,7 @@ Things `create-guide` still has to do:
 - verify every number against the wiki and follow the wiki when it disagrees
 - write the sections in your own words, never the transcript's
 - set `build: true` only for a specific tested loadout
+- set `credit` to the creator named by the video or workshop, names only
 - run the budget, link, and full test guards
 
 Done when: `create-guide`'s checklist passes.

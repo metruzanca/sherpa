@@ -225,7 +225,7 @@ func TestDocumentChunks(t *testing.T) {
 	doc := Document{
 		SourceID: "clan", ExternalID: "guide", Title: "Guide",
 		ContentHash: "guide", FactType: "builds", Role: "guidance", Audience: "new", Priority: 7,
-		Build: true,
+		Build: true, Credit: "Kyaii",
 	}
 	if _, err := store.UpsertDocument(ctx, doc, []ChunkInput{
 		{Heading: "Guide > One", Text: "First section."},
@@ -248,6 +248,9 @@ func TestDocumentChunks(t *testing.T) {
 	}
 	if !chunks[0].Build {
 		t.Fatal("missing build marker")
+	}
+	if chunks[0].Credit != "Kyaii" {
+		t.Fatalf("missing credit: %#v", chunks[0])
 	}
 }
 

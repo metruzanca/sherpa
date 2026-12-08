@@ -5,6 +5,7 @@ patch: current
 reviewed_at: 2026-12-08
 fact_type: builds
 build: true
+credit: -DL-Cinnibuns
 priority: 8
 related_pages:
   - Fulmin_Prime

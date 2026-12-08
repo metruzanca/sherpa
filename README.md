@@ -89,6 +89,7 @@ In plain terms:
 | `fact_type` | The broad area, such as `builds` or `farming`. Used to group guides. |
 | `priority` | Tie-breaker when two guides both match. Higher wins. |
 | `build` | Set `true` only for one specific, tested loadout. General teaching guides leave it off. |
+| `credit` | The person who made a specific build, such as `Kyaii`. Required when `build` is true. Names only, never links. |
 | `related_pages` | Wiki pages this guide depends on. Optional, and fine to leave out. |
 
 ### Links in a guide

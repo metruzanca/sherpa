@@ -5,6 +5,7 @@ patch: current
 reviewed_at: 2026-12-07
 fact_type: builds
 build: true
+credit: Kyaii
 priority: 7
 related_pages:
   - Grendel

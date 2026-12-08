@@ -188,6 +188,7 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 			Audience:         doc.Audience,
 			Priority:         doc.Priority,
 			Build:            doc.Build,
+			Credit:           doc.Credit,
 			RelatedPages:     doc.RelatedPages,
 			Patch:            doc.Patch,
 			PublishedAt:      doc.PublishedAt,

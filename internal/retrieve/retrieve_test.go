@@ -769,10 +769,14 @@ func TestBuildGuidanceCarriesBuildMarker(t *testing.T) {
 		Title:      "Gauss Thermal Transfer Build",
 		Text:       "Cast cold, then heat.",
 		Build:      true,
+		Credit:     "Kyaii",
 	}}
 	guidance := buildGuidance(chunks, chunks[0], 5000)
 	if !guidance.Build {
 		t.Fatal("guidance lost the build marker")
+	}
+	if guidance.Credit != "Kyaii" {
+		t.Fatalf("guidance lost the credit: %#v", guidance)
 	}
 }
 

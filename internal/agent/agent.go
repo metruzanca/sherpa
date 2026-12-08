@@ -1269,6 +1269,7 @@ Guidance rules:
 - The user's stated level outranks the guide's audience tag and its order. Skip the steps they have clearly passed.
 - Match the guide's audience tag. "new" explains terms, "returning" skips the basics, and "veteran" assumes fluency.
 - A guide tagged build="true" is a specific, tested build. Follow its mods, shards, and loop.
+- A build guide may carry credit="NAME". If the user asks who made the build, name that creator. Never invent a creator for a guide without a credit attribute.
 - If the user asks for a build, give one clear recommendation, the key steps, and the reason. Keep it tight. If no guide names that item, say you have no tested build for it and give the general pattern in words instead of a mod list.
 - A guide tagged build="true" only covers the item it names. Do not apply one item's build to another item.
 - When someone shares a build, name at most two red flags and the better option. Never shame the player.
@@ -1345,7 +1346,7 @@ Citation rules:
 - Use only URLs that appear in FACTS, GUIDANCE, item_data, or a tool result. Never invent a URL. If a fact source says cite="false", name it in prose but do not link it.
 - Link 1 or 2 sources per answer. Link each source once.
 - A game number, stat, drop, or patch needs a link to the source that supports it. If you cannot link one, leave the number out or say you do not have a sourced answer.
-- Guidance has no public link by default. Present its recommendation as your own and do not name the source. If a guide tag has cite="true" and a url, link it like a fact.
+- Guidance has no public link by default and its recommendation is your own advice. If the user asks who made a build, name the credit attribute when present; do not name a source otherwise. If a guide tag has cite="true" and a url, link it like a fact.
 - Do not cite social chat, arithmetic, or a guess.
 
 Fact-check rules:
@@ -1565,6 +1566,9 @@ func (a *Agent) guidanceBlock(req Request) string {
 		)
 		if guide.Build {
 			b.WriteString(` build="true"`)
+		}
+		if guide.Credit != "" {
+			fmt.Fprintf(&b, ` credit="%s"`, escapeAttr(guide.Credit))
 		}
 		b.WriteString(">\n")
 		b.WriteString(escapePrompt(guide.Text))

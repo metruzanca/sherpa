@@ -24,7 +24,10 @@ type Document struct {
 	// Build marks a guide that is a specific, tested loadout rather than
 	// general teaching. The prompt uses it to decide whether to call the
 	// build tested.
-	Build        bool
+	Build bool
+	// Credit names the person who made a specific build. It is display
+	// metadata for "who made this" questions, never a source of facts.
+	Credit       string
 	RelatedPages []string
 	Sections     []Section
 	// Archived marks a document the source has retired. Archived documents

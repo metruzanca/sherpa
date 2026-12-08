@@ -58,17 +58,24 @@ func TestGuidanceBlockNamesSource(t *testing.T) {
 	if strings.Contains(block, `build="true"`) {
 		t.Fatalf("general guidance should not be marked as a build: %q", block)
 	}
+	if strings.Contains(block, `credit=`) {
+		t.Fatalf("general guidance should not carry a credit: %q", block)
+	}
 }
 
 func TestGuidanceBlockMarksBuildPage(t *testing.T) {
 	a := &Agent{MaxChars: 2000}
 	block := a.guidanceBlock(Request{Guidance: []kb.Guidance{{
-		Title: "Gauss Thermal Transfer Build",
-		Build: true,
-		Text:  "Cast cold, then heat.",
+		Title:  "Gauss Thermal Transfer Build",
+		Build:  true,
+		Credit: "Kyaii",
+		Text:   "Cast cold, then heat.",
 	}}})
 	if !strings.Contains(block, `build="true"`) {
 		t.Fatalf("build page was not marked: %q", block)
+	}
+	if !strings.Contains(block, `credit="Kyaii"`) {
+		t.Fatalf("build page lost its credit: %q", block)
 	}
 }
 
@@ -256,7 +263,7 @@ func TestPromptDistinguishesTestedBuilds(t *testing.T) {
 	prompt := a.systemPrompt(Request{
 		Prompt:   "test",
 		Now:      time.Now(),
-		Guidance: []kb.Guidance{{Title: "Gauss Thermal Transfer Build", Build: true}},
+		Guidance: []kb.Guidance{{Title: "Gauss Thermal Transfer Build", Build: true, Credit: "Kyaii"}},
 	})
 	for _, want := range []string{
 		`build="true"`,
@@ -264,6 +271,7 @@ func TestPromptDistinguishesTestedBuilds(t *testing.T) {
 		"A general guide gives the pattern",
 		"Never assemble a mod list for an item no guide names",
 		"only covers the item it names",
+		"name that creator",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)

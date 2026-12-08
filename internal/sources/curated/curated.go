@@ -124,6 +124,7 @@ func (c *Client) Fetch(_ context.Context, ref string) (source.Document, error) {
 		Audience:     strings.TrimSpace(meta.Audience),
 		Priority:     meta.Priority,
 		Build:        meta.Build,
+		Credit:       strings.TrimSpace(meta.Credit),
 		RelatedPages: meta.RelatedPages,
 		Sections:     markdownSections(body),
 	}, nil
@@ -138,6 +139,7 @@ type frontmatterMeta struct {
 	FactType     string    `yaml:"fact_type"`
 	Priority     int       `yaml:"priority"`
 	Build        bool      `yaml:"build"`
+	Credit       string    `yaml:"credit"`
 	URL          string    `yaml:"url"`
 	RelatedPages []string  `yaml:"related_pages"`
 }

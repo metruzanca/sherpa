@@ -636,6 +636,7 @@ func buildGuidance(chunks []kb.Chunk, matched kb.Chunk, maxChars int) kb.Guidanc
 		Audience:   first.Audience,
 		Priority:   first.Priority,
 		Build:      first.Build,
+		Credit:     first.Credit,
 		ReviewedAt: first.PublishedAt,
 	}
 
