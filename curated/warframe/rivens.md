@@ -2,12 +2,13 @@
 title: Rivens
 audience: returning
 patch: current
-reviewed_at: 2026-12-07
+reviewed_at: 2026-12-08
 fact_type: builds
 priority: 8
 related_pages:
   - Riven_Mods
-  - Riven_Disposition
+  - Riven_Splicer
+  - The_Icebind
   - Kuva_(Resource)
   - Palladino
   - Sortie
@@ -17,33 +18,33 @@ related_pages:
 
 ## A riven rolls two or three positives and up to one negative
 
-Every riven has two or three positive stats and zero or one negative. A riven with three positives and one negative is written 3p1n, a two-positive riven 2p0n.
+Every riven has two or three positive stats and zero or one negative. A riven with three positives and one negative is written 3p1n, a two-positive riven 2p0n. That count is the riven's shape, and the shape decides how strong each stat rolls.
 
 It fits one weapon and its variants, so a Sobek riven also fits Kuva Sobek. It cannot go on any other weapon.
 
-## A negative increases the positives
+## A negative makes every positive stronger
 
-The negative is not just a cost. A riven with a negative rolls stronger positives than the same riven without one, which is why 3p1n is the shape people chase.
+The game scales every stat by a shape factor. Two positives with a negative get 1.2375, two positives alone get 0.99, three with a negative get 0.9375, and three alone get 0.75. The negative itself uses 0.495 on a 2p1n and 0.75 on a 3p1n.
 
-The trick is a harmless negative. Reduced zoom, reduced ammo maximum, or reduced magazine on a weapon that never reloads in a fight all raise the positives without hurting the build.
+So the negative is not just a cost. It is why a 2p1n hits harder than a clean riven, and locking lets you choose it rather than accept it.
 
-## Disposition scales every stat on the riven
+## Disposition is gone, so every riven rolls at 1.2x
 
-Each weapon has a disposition from one to five dots. A high disposition multiplies the riven's stats, and a low one shrinks them. The same stat roll is worth much more on a ignored weapon than on a meta weapon.
+Riven Disposition used to shrink the stats of popular weapons and grow them on ignored ones. Hotfix 44.1.3 retired it on 22 October 2026, and every weapon now sits at the same four-dot, 1.20x multiplier. The five-dot rating in older guides no longer exists.
 
-Disposition changes with patches, so a god roll on a popular weapon can lose value without the riven changing. Check the current dots before you buy or keep one.
+A riven for a meta weapon is no longer weaker than one on a forgotten weapon. Ignore old advice about unpopular weapons first.
 
-## Rivens drop from a few places
+## Rivens drop from weeklies and the Icebind
 
-Sorties and the Steel Path Circuit can award a riven, and Palladino in Iron Wake trades Riven Slivers for them. Acrithis, Teshin, Cephalon Simaris and the Arbitration Honors vendor also carry specific types.
+Sorties, the Steel Path Circuit, Archon Hunts, and Acrithis supply rivens. Palladino in Iron Wake trades 10 Riven Slivers for one twice a week. Teshin, Simaris, and Arbitration Honors sell specific types.
 
-Most rivens arrive veiled. The veil is a challenge, and the weapon is only revealed when you complete it. A veiled riven is tradeable as is, which is the no-gamble way to sell one.
+The Icebind on Yuvan Peak pays a riven from both reward chests. Most rivens arrive veiled, and the veil is a challenge. A veiled riven is tradeable as is, which is the safe way to sell one.
 
-## Cycling rerolls the stats for Kuva
+## Cycling starts at 900 Kuva and caps at 3500
 
-Take a riven to the mod bench and cycle it to reroll every stat. It costs Kuva, and it keeps the same weapon.
+Cycle a riven at the mod bench to reroll its shape and every stat. It keeps its weapon, polarity, and Mastery Rank. The cost starts at 900 Kuva and rises to a 3500 cap, and the game shows the old roll beside the new so you can keep either.
 
-You can lock a stat you want to keep, which stops it from being rerolled and raises the cost. Lock only when you already have the shape you want, because locking a mediocre stat traps you with it.
+Locking a trait doubles that cycle's cost. A lock lasts only while the screen is open, so you re-lock on every visit. Do not lock a mediocre stat.
 
 ## A riven is Mastery Rank 8 to 16
 
@@ -51,11 +52,11 @@ Rivens carry their own Mastery Rank requirement between 8 and 16, separate from 
 
 Check the rank before you buy. It is the most common reason a cheap riven turns out to be useless to the buyer.
 
-## Two rivens with the same stats roll different numbers
+## The same stats roll different numbers on every riven
 
-The same three stats can roll anywhere in a range, so a crit damage roll can be near the bottom or near the top. Two rivens that look identical on the card can differ by a large margin.
+A stat is the base value, times 1.2, times the shape factor, times a random 90% to 110%. Two rivens with identical stat names can differ by about 20% in power.
 
-Compare the actual numbers, not the stat names. A high roll of a good stat beats a low roll of a better stat more often than people expect.
+Compare the numbers on the card, not the stat names. A high roll of a good stat beats a low roll of a better stat more often than people expect. Whether the extra 10% is worth rerolling is a separate question, and usually it is not.
 
 ## A riven has to beat the mod it replaces
 
@@ -63,8 +64,8 @@ A riven takes a slot, so it competes with the mod you would put there. On a crit
 
 If it does not clearly beat that mod, it is a trophy. That is why a riven for a weapon you do not play is worth platinum, not a slot.
 
-## Price the riven, do not price the dream
+## Price the riven from the market, not from the card
 
-A riven's price comes from the weapon's popularity, the stats, the roll quality and the harmless negative. Check warframe.market for that exact weapon and stat combination.
+A riven's price comes from the weapon, the shape, the stats, the roll, and the negative. Popularity still sets demand, but it no longer changes the numbers on the card. Check warframe.market for that weapon and stat combination, and compare the numbers.
 
-Do not average across weapons or across stat shapes, and do not quote a price from a video. The market guide covers how to read a listing.
+Do not average across weapons or shapes, and do not quote a price from a video. The market guide covers how to read a listing.

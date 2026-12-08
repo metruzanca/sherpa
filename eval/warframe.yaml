@@ -1128,6 +1128,27 @@ questions:
     answer_terms: [positive]
     max_chars: 800
 
+  - id: riven-lock-shape
+    question: Does locking a stat on a riven lock its shape?
+    fact_type: builds
+    expect_guidance: [Riven Rolling]
+    answer_terms: [shape, freezes]
+    max_chars: 600
+
+  - id: riven-splice-locks
+    question: How many traits can I lock on a spliced riven?
+    fact_type: builds
+    expect_guidance: [Riven Splicing]
+    answer_terms: [two]
+    max_chars: 600
+
+  - id: riven-ammo-crux
+    question: Does an ammo efficiency roll on a riven matter with Primary Crux?
+    fact_type: builds
+    expect_guidance: [Riven Breakpoints]
+    answer_terms: [cap]
+    max_chars: 600
+
   - id: helminth-what-is
     question: How does the Helminth work?
     fact_type: builds
