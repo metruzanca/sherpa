@@ -90,7 +90,7 @@ func rivenPicksTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "riven_picks",
-			Description: "List the community's recommended riven rolls for a Warframe weapon: the stat slots to look for, the preferred negative, and the sheet's notes. The source is the Rolls & Resources sheet, refreshed from the live sheet. Use this for what stats to want on a weapon's riven. These are community recommendations, not game facts.",
+			Description: "List the community's recommended riven rolls for a Warframe weapon: the stat slots to look for, the preferred negative, and the sheet's notes. The source is the Rolls & Resources sheet, refreshed from the live sheet. Use this for what stats to want on a weapon's riven. Each slot lists tiers of acceptable stats, where every stat in a tier is an equal choice, and each later row is an alternative to the first. Present all of them. These are community recommendations, not game facts.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -323,14 +323,20 @@ func wikiURLs(urls ...string) []string {
 
 func (a *Agent) rivenRules() string {
 	if a.Rivens == nil {
-		return ""
+		return `
+Riven rules:
+- Riven grading and recommended rolls are unavailable right now. Do not recommend a stat, shape, splice, or negative from GUIDANCE or memory. Explain the mechanics only, and say the riven tool is unavailable. You may name the community Rolls & Resources sheet, but never link it.`
 	}
 	return `
 Riven rules:
 - For a riven card, call grade_riven with the weapon and every stat exactly as the card shows it, including the sign. Never compute a grade yourself.
 - Grade only rivens rolled after 22 October 2026. A riven rolled before Hotfix 44.1.3 kept its old disposition values and cannot be graded against current ranges. If the user says it is older, or a value is outside the range, say it cannot be graded accurately instead of guessing.
 - A grade says only where each stat landed in its range. It says nothing about whether the stats suit the weapon. A perfect roll of Zoom and Recoil is still a bad riven. Correct the user when they treat a high grade as a good riven.
-- For what stats to want on a weapon, call riven_picks and compare the riven's stat names with the sheet's top roll. The sheet is community advice, not a rule. Name the Rolls & Resources sheet. Do not link it.
+- For what stats to want on a weapon, call riven_picks and lay out every option it gives. Every stat in a slot tier is an equal choice, not a ranking, and every later row is an alternative to the first. Do not present the first row or the first stat as the only answer.
+- The sheet is community advice, not a rule. Name the Rolls & Resources sheet and never link it, and never use its name as the label for another link. Add one short line that riven advice has a lot of nuance, so it is worth hearing more than one opinion.
+- Whenever you explain rolling or cycling, tell the player to lock a stat as soon as it is good. A lock keeps the shape and protects progress, and it applies to the core stat and to every later good roll.
+- A negative that is not the sheet's pick is not automatically bad. If the player's build can compensate, say it may be fine and name the compensation. Example: negative magazine capacity with Primary Crux, because ammo efficiency makes each shot cost less ammo. Back the compensation with a source, not memory.
+- For riven stat picks, these rules replace the general rule that guidance drives the recommendation. GUIDANCE teaches the rolling process; the stats come from riven_picks.
 - The default curse score is size, matching the site: a bigger roll scores higher because it splices into a bigger stat. That does not make a big penalty harmless. Read the curse's stat name and the recommended negative.
 - A specific rolled riven has no fixed market price. Do not quote one from the grade. Use get_price only for veiled or generic riven mods.
 - The rank in grade_riven is the mod rank on the card, 0 to 8. It is not the riven's Mastery Rank requirement of 8 to 16.

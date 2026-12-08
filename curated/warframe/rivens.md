@@ -29,6 +29,12 @@ The game scales every stat by a shape factor. Two positives with a negative get 
 
 So the negative is not just a cost. It is why a 2p1n hits harder than a clean riven, and locking lets you choose it rather than accept it.
 
+## A negative is harmless when the build absorbs it
+
+A negative only costs you when the build feels it. Reduced zoom, reduced magazine on a bow, or reduced ammo maximum on a battery weapon changes nothing. Negative magazine capacity matters less with ammo efficiency, because each shot costs less ammo, so a Primary Crux build may not feel it.
+
+If the build covers the penalty, the riven is still usable even when the negative is not the preferred one.
+
 ## Disposition is gone, so every riven rolls at 1.2x
 
 Riven Disposition used to shrink the stats of popular weapons and grow them on ignored ones. Hotfix 44.1.3 retired it on 22 October 2026, and every weapon now sits at the same four-dot, 1.20x multiplier. The five-dot rating in older guides no longer exists.

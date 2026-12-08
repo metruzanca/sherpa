@@ -50,8 +50,8 @@ Magazine Capacity plus Reload Speed, or Weapon Recoil plus Ammo Maximum, makes A
 
 Heavy Attack Efficiency plus Combo Duration makes Heavy Attack Windup Speed. Heavy Attack Efficiency plus Additional Combo Count makes Heavy Attack Damage. Melee Damage plus Attack Speed makes Slam Damage, Attack Speed plus Range makes Parry Angle, and Melee Damage plus Status Chance makes Status Damage.
 
-## Choose the splice before you roll the riven
+## Roll the shape before the splice pair
 
-The splice stat defines the hunt. If you want Viral on the riven, you need Toxin and Cold as base stats, and that changes which trait you lock and which side you roll.
+Shape comes first. Settle the splice you want so you know the pair, then roll the shape and keep it. Splicing freezes the layout, and only removing the splice undoes that, so the shape has to be settled before you splice.
 
-Decide the splice first, then roll the pair, then splice. Buying an already spliced riven skips the farm, and only the splicer itself is untradeable.
+With the shape kept, roll the pair, splice, then finish. Lock every good stat as it lands. A spliced riven trades; only the splicer does not.

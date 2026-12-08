@@ -178,18 +178,31 @@ func TestRivenRulesPresent(t *testing.T) {
 		Rivens:   &fakeRivens{},
 	}
 	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
-	for _, want := range []string{"Riven rules:", "grade_riven", "22 October 2026", "not a rule"} {
+	for _, want := range []string{
+		"Riven rules:",
+		"grade_riven",
+		"22 October 2026",
+		"every option",
+		"lock a stat as soon as it is good",
+		"more than one opinion",
+		"compensate",
+	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q", want)
 		}
 	}
 }
 
-func TestRivenRulesAbsentWithoutService(t *testing.T) {
+func TestRivenRulesWithoutService(t *testing.T) {
 	a := &Agent{MaxChars: 2000, Profile: &config.Profile{Game: config.GameConfig{Name: "warframe"}}}
 	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
-	if strings.Contains(prompt, "Riven rules:") {
-		t.Fatal("ordinary prompt should not carry riven rules without the service")
+	if !strings.Contains(prompt, "unavailable") {
+		t.Fatal("prompt should say riven tools are unavailable without the service")
+	}
+	for _, forbidden := range []string{"call riven_picks", "call grade_riven"} {
+		if strings.Contains(prompt, forbidden) {
+			t.Fatalf("prompt should not tell the model to call unavailable tools: %q", forbidden)
+		}
 	}
 }
 

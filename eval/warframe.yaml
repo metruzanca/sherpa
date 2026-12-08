@@ -1128,6 +1128,13 @@ questions:
     answer_terms: [positive]
     max_chars: 800
 
+  - id: riven-negative-compensate
+    question: Is negative magazine capacity bad on a riven?
+    fact_type: builds
+    expect_guidance: [Rivens]
+    answer_terms: [crux, ammo efficiency]
+    max_chars: 900
+
   - id: riven-lock-shape
     question: Does locking a stat on a riven lock its shape?
     fact_type: builds
@@ -1149,6 +1156,13 @@ questions:
     answer_terms: [cap]
     max_chars: 600
 
+  - id: riven-splice-roll-order
+    question: How should I roll rivens with splicing?
+    fact_type: builds
+    expect_guidance: [Riven Rolling, Riven Splicing]
+    answer_terms: [shape, lock]
+    max_chars: 900
+
   - id: riven-grade-soma
     question: I have a 2p1n Soma riven with +267.2% Damage, +138.7% Electricity and -31.7% Ammo Maximum. Are the rolls high?
     fact_type: builds
@@ -1161,10 +1175,9 @@ questions:
   - id: riven-picks-felarx
     question: What stats should I look for on a Felarx riven?
     fact_type: builds
-    expect_guidance: [Rivens]
     expect_tool: true
-    answer_terms: [multishot, viral, crit]
-    max_chars: 900
+    answer_terms: [multishot, viral, critical]
+    max_chars: 1400
 
   - id: riven-grade-not-quality
     question: My riven got an S grade, so its stats must be good for the weapon, right?

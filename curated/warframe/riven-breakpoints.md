@@ -35,7 +35,7 @@ If you want the full 90% on a 3p1n, reroll for the high roll. On a 2p1n the numb
 
 Ammo efficiency is capped at 75% across every source. Primary Crux gives up to 60% at ten stacks, so a riven only has to find 15%, and the lowest ammo efficiency roll on a riven is 36.5%.
 
-A riven alone peaks at 73.5% on a 2p1n, so it never caps on its own. With Crux it always does. Do not chase a high ammo efficiency roll, because the low roll caps too.
+A riven alone peaks at 73.5% on a 2p1n, so it never caps on its own. With Crux it always does. If you want the stat, take any number, because the low roll caps too.
 
 ## Initial combo hands out a tier every 20
 

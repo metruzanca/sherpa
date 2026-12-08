@@ -209,7 +209,7 @@ const gradeAssumption = "Ranges assume a riven rolled after Hotfix 44.1.3 (22 Oc
 
 const gradeNote = "A grade measures only where each roll landed in its range. It does not say the stats suit the weapon. Compare the stat names with the recommended roll."
 
-const picksNote = "The sheet's rows are ordered by usability. Its first row is the top roll; later rows are alternatives. Recommendations are community advice, not a rule."
+const picksNote = "The sheet's rows are ordered by usability. Its first row is the top roll; later rows are alternatives. Every stat in a slot tier is an acceptable choice, not a fallback order. Recommendations are community advice, not a rule."
 
 // Grade grades one riven card.
 func (s *Service) Grade(req GradeRequest) (GradeReport, error) {
