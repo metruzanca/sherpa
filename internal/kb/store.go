@@ -221,6 +221,7 @@ func (s *Store) migrate() error {
 		{sql: schemaDailyUsesSQL},
 		{sql: schemaDocumentBuildSQL},
 		{sql: schemaDocumentCreditSQL},
+		{sql: schemaDebugTracesSQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -550,6 +551,22 @@ ALTER TABLE documents ADD COLUMN build INTEGER NOT NULL DEFAULT 0;
 
 const schemaDocumentCreditSQL = `
 ALTER TABLE documents ADD COLUMN credit TEXT NOT NULL DEFAULT '';
+`
+
+// schemaDebugTracesSQL stores one debugging record per answer message so a
+// player can react for an explanation. Rows are pruned on write.
+const schemaDebugTracesSQL = `
+CREATE TABLE debug_traces (
+	message_id TEXT PRIMARY KEY,
+	guild_id TEXT NOT NULL DEFAULT '',
+	channel_id TEXT NOT NULL DEFAULT '',
+	question TEXT NOT NULL DEFAULT '',
+	answer TEXT NOT NULL DEFAULT '',
+	stage TEXT NOT NULL DEFAULT '',
+	payload TEXT NOT NULL,
+	captured_at TEXT NOT NULL
+);
+CREATE INDEX debug_traces_captured_at ON debug_traces(captured_at);
 `
 
 // Ping checks the database connection.

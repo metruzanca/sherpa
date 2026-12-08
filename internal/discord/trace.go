@@ -2,6 +2,8 @@ package discord
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -17,7 +19,59 @@ import (
 const (
 	traceColor = 0x8b5cf6
 	traceTitle = "Why this answer"
+	// traceExcerptChars keeps the source snippet readable next to the answer.
+	traceExcerptChars = 240
 )
+
+// traceRecord is everything one answer's trace embed needs. It is stored as
+// JSON so the explanation survives a corpus change.
+type traceRecord struct {
+	Question   string             `json:"question"`
+	Query      string             `json:"query"`
+	FactType   string             `json:"fact_type"`
+	CapturedAt time.Time          `json:"captured_at"`
+	Verdict    diagnose.Verdict   `json:"verdict"`
+	Subjects   []diagnose.Subject `json:"subjects"`
+	Trace      *retrieve.Trace    `json:"trace"`
+	Facts      []traceFact        `json:"facts"`
+	Items      []traceItem        `json:"items"`
+	Deprecated []tracePage        `json:"deprecated,omitempty"`
+	Weak       bool               `json:"weak"`
+	Myth       bool               `json:"myth"`
+	Warnings   []string           `json:"warnings,omitempty"`
+	Response   traceResponse      `json:"response"`
+}
+
+type traceFact struct {
+	Title     string  `json:"title"`
+	Heading   string  `json:"heading"`
+	URL       string  `json:"url"`
+	Score     float64 `json:"score"`
+	Relevance float64 `json:"relevance"`
+}
+
+type traceItem struct {
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	URL      string `json:"url"`
+}
+
+type tracePage struct {
+	Title        string `json:"title"`
+	SupersededBy string `json:"superseded_by,omitempty"`
+}
+
+type traceResponse struct {
+	Links            int    `json:"links"`
+	InvalidLinks     int    `json:"invalid_links"`
+	ToolCalls        int    `json:"tool_calls"`
+	MemoryWrites     int    `json:"memory_writes"`
+	Refused          bool   `json:"refused"`
+	RefusalReason    string `json:"refusal_reason,omitempty"`
+	PromptTokens     int    `json:"prompt_tokens"`
+	CompletionTokens int    `json:"completion_tokens"`
+	TotalTokens      int    `json:"total_tokens"`
+}
 
 // isTraceReaction matches the unicode question mark. A custom emoji with the
 // same name carries an ID and must not trigger a trace.
@@ -37,9 +91,8 @@ func (b *Bot) onTraceReaction(s *discordgo.Session, r *discordgo.MessageReaction
 	go b.serveTrace(s, r)
 }
 
-// serveTrace rebuilds the retrieval behind an answer and replies with the
-// stage that explains it. It never calls the model, so a trace costs only one
-// embedding request on the guild key.
+// serveTrace replies with the stored trace for an answer. Only when no record
+// exists does it rebuild the retrieval, and it says so in the footer.
 func (b *Bot) serveTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd) {
 	if s == nil || s.State == nil || s.State.User == nil {
 		return
@@ -83,6 +136,19 @@ func (b *Bot) serveTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd) 
 		return
 	}
 
+	if stored, ok, err := b.storedTrace(ctx, r.MessageID); err == nil && ok {
+		b.sendTraceEmbed(s, r, traceEmbed(stored, true))
+		log.Info("answer traced",
+			"guild", r.GuildID,
+			"channel", r.ChannelID,
+			"message", r.MessageID,
+			"user", r.UserID,
+			"stage", string(stored.Verdict.Stage),
+			"source", "stored",
+		)
+		return
+	}
+
 	question, _ := b.questionBehind(ctx, s, r.ChannelID, message)
 	if strings.TrimSpace(question) == "" {
 		b.sendTraceText(s, r, "I can't reconstruct the question behind that answer.")
@@ -111,34 +177,20 @@ func (b *Bot) serveTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd) 
 		return
 	}
 
-	subjects := b.traceSubjects(ctx, trace, result)
-	sourceURLs := make([]string, 0, len(result.Facts))
-	for _, fact := range result.Facts {
-		if fact.URL != "" {
-			sourceURLs = append(sourceURLs, fact.URL)
-		}
-	}
-	verdict := diagnose.Classify(diagnose.Input{
-		Answer:     normalizeChatLinks(message.Content),
-		Refused:    agent.IsRefusal(message.Content),
-		Facts:      len(result.Facts),
-		Guidance:   len(result.Guidance),
-		Items:      len(result.Items),
-		SourceURLs: sourceURLs,
-		Subjects:   subjects,
-	})
-
-	b.sendTraceEmbed(s, r, traceEmbed(verdict))
+	subjects := b.replaySubjects(ctx, trace, result)
+	answer := normalizeChatLinks(message.Content)
+	verdict := classifyResult(answer, agent.IsRefusal(message.Content), result, subjects)
+	record := buildTraceRecord(prompt, query, factType, result, trace, nil, subjects, verdict)
+	b.sendTraceEmbed(s, r, traceEmbed(record, false))
 	log.Info("answer traced",
 		"guild", r.GuildID,
 		"channel", r.ChannelID,
 		"message", r.MessageID,
 		"user", r.UserID,
 		"stage", string(verdict.Stage),
-		"subjects", len(subjects),
+		"source", "replay",
 		"facts", len(result.Facts),
 		"guidance", len(result.Guidance),
-		"strong", !result.Weak,
 	)
 }
 
@@ -164,10 +216,175 @@ func (b *Bot) questionBehind(ctx context.Context, s *discordgo.Session, channelI
 	return "", ""
 }
 
-// traceSubjects turns the retrieval trace into the classifier's input. A wiki
-// title must be covered by the corpus to count. An item is covered by WFCD, and
-// a matched guide is a source in reach even though it has no public link.
-func (b *Bot) traceSubjects(ctx context.Context, trace *retrieve.Trace, result retrieve.Result) []diagnose.Subject {
+// saveTrace stores the trace for an answer message. It runs after the reply and
+// never blocks it.
+func (b *Bot) saveTrace(guildID, channelID, question, query, factType string, result retrieve.Result, trace *retrieve.Trace, response *agent.Response, message *discordgo.Message) {
+	if b.Store == nil || message == nil || message.ID == "" || trace == nil {
+		return
+	}
+	answer := strings.TrimSpace(response.Text)
+	subjects := subjectsFromRetrieval(trace, result)
+	verdict := classifyResult(answer, response.Refused, result, subjects)
+	record := buildTraceRecord(question, query, factType, result, trace, response, subjects, verdict)
+	payload, err := json.Marshal(record)
+	if err != nil {
+		log.Warn("cannot encode debug trace", "err", err, "guild", guildID, "message", message.ID)
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		err := b.Store.SaveDebugTrace(ctx, kb.DebugTrace{
+			MessageID:  message.ID,
+			GuildID:    guildID,
+			ChannelID:  channelID,
+			Question:   question,
+			Answer:     answer,
+			Stage:      string(verdict.Stage),
+			Payload:    string(payload),
+			CapturedAt: record.CapturedAt,
+		})
+		if err != nil {
+			log.Warn("cannot save debug trace", "err", err, "guild", guildID, "message", message.ID)
+		}
+	}()
+}
+
+func (b *Bot) storedTrace(ctx context.Context, messageID string) (traceRecord, bool, error) {
+	if b.Store == nil {
+		return traceRecord{}, false, nil
+	}
+	stored, ok, err := b.Store.DebugTraceFor(ctx, messageID)
+	if err != nil || !ok || strings.TrimSpace(stored.Payload) == "" {
+		return traceRecord{}, false, err
+	}
+	var record traceRecord
+	if err := json.Unmarshal([]byte(stored.Payload), &record); err != nil {
+		return traceRecord{}, false, err
+	}
+	return record, true, nil
+}
+
+func buildTraceRecord(question, query, factType string, result retrieve.Result, trace *retrieve.Trace, response *agent.Response, subjects []diagnose.Subject, verdict diagnose.Verdict) traceRecord {
+	record := traceRecord{
+		Question:   question,
+		Query:      query,
+		FactType:   factType,
+		CapturedAt: time.Now().UTC(),
+		Verdict:    verdict,
+		Subjects:   subjects,
+		Trace:      trace,
+		Weak:       result.Weak,
+		Myth:       result.Myth,
+		Warnings:   append([]string(nil), result.Warnings...),
+	}
+	for _, fact := range result.Facts {
+		record.Facts = append(record.Facts, traceFact{
+			Title:     fact.Title,
+			Heading:   fact.Heading,
+			URL:       fact.URL,
+			Score:     fact.Score,
+			Relevance: fact.Relevance,
+		})
+	}
+	for _, item := range result.Items {
+		record.Items = append(record.Items, traceItem{Name: item.Name, Category: item.Category, URL: item.WikiURL})
+	}
+	for _, page := range result.Deprecated {
+		record.Deprecated = append(record.Deprecated, tracePage{Title: page.Title, SupersededBy: page.SupersededBy})
+	}
+	if response != nil {
+		record.Response = traceResponse{
+			Links:            response.Links,
+			InvalidLinks:     response.InvalidLinks,
+			ToolCalls:        response.ToolCalls,
+			MemoryWrites:     response.MemoryWrites,
+			Refused:          response.Refused,
+			RefusalReason:    response.RefusalReason,
+			PromptTokens:     response.Usage.PromptTokens,
+			CompletionTokens: response.Usage.CompletionTokens,
+			TotalTokens:      response.Usage.TotalTokens,
+		}
+	}
+	return record
+}
+
+func classifyResult(answer string, refused bool, result retrieve.Result, subjects []diagnose.Subject) diagnose.Verdict {
+	sourceURLs := make([]string, 0, len(result.Facts))
+	for _, fact := range result.Facts {
+		if fact.URL != "" {
+			sourceURLs = append(sourceURLs, fact.URL)
+		}
+	}
+	return diagnose.Classify(diagnose.Input{
+		Answer:     answer,
+		Refused:    refused,
+		Facts:      len(result.Facts),
+		Guidance:   len(result.Guidance),
+		Items:      len(result.Items),
+		SourceURLs: sourceURLs,
+		Subjects:   subjects,
+	})
+}
+
+// subjectsFromRetrieval builds the classifier input at answer time. It does no
+// database probes: a title from the retriever is already corpus-backed, and an
+// item is backed by WFCD.
+func subjectsFromRetrieval(trace *retrieve.Trace, result retrieve.Result) []diagnose.Subject {
+	if trace == nil {
+		return nil
+	}
+	seen := make(map[string]bool)
+	subjects := make([]diagnose.Subject, 0, len(trace.Mentioned)+len(trace.Items)+len(result.Guidance))
+	add := func(subject diagnose.Subject) {
+		key := strings.ToLower(strings.TrimSpace(subject.Name))
+		if key == "" || seen[key] {
+			return
+		}
+		seen[key] = true
+		subjects = append(subjects, subject)
+	}
+
+	titles := append(append([]string{}, trace.Mentioned...), trace.ContextTitles...)
+	for _, title := range titles {
+		heading, url, excerpt, inFacts := factDetails(result.Facts, title)
+		retrieved := inFacts || hasGuideTitle(result.Guidance, title)
+		add(diagnose.Subject{
+			Name:      title,
+			InCorpus:  true,
+			Retrieved: retrieved,
+			URL:       url,
+			Heading:   heading,
+			Excerpt:   excerpt,
+		})
+	}
+	for _, name := range trace.Items {
+		url, retrieved := itemURL(result.Items, name)
+		add(diagnose.Subject{
+			Name:      name,
+			InCorpus:  true,
+			Retrieved: retrieved,
+			URL:       url,
+		})
+	}
+	for _, guide := range result.Guidance {
+		_, url, excerpt, _ := guideDetails(result.Guidance, guide.Title)
+		add(diagnose.Subject{
+			Name:      guide.Title,
+			InCorpus:  true,
+			Retrieved: true,
+			Guide:     true,
+			URL:       url,
+			Excerpt:   excerpt,
+		})
+	}
+	return subjects
+}
+
+// replaySubjects builds the classifier input from a fresh retrieval. Unlike
+// the answer-time path it probes coverage, because the recorded subjects are
+// not available.
+func (b *Bot) replaySubjects(ctx context.Context, trace *retrieve.Trace, result retrieve.Result) []diagnose.Subject {
 	if b.Store == nil || trace == nil {
 		return nil
 	}
@@ -188,36 +405,59 @@ func (b *Bot) traceSubjects(ctx context.Context, trace *retrieve.Trace, result r
 		if err != nil {
 			continue
 		}
-		url, retrieved := factTitleURL(result.Facts, title)
+		heading, url, excerpt, inFacts := factDetails(result.Facts, title)
 		add(diagnose.Subject{
 			Name:      title,
 			InCorpus:  covered,
-			Retrieved: retrieved || hasGuideTitle(result.Guidance, title),
+			Retrieved: inFacts || hasGuideTitle(result.Guidance, title),
 			URL:       url,
+			Heading:   heading,
+			Excerpt:   excerpt,
 		})
 	}
 	for _, name := range trace.Items {
 		url, retrieved := itemURL(result.Items, name)
-		add(diagnose.Subject{
-			Name:      name,
-			InCorpus:  true,
-			Retrieved: retrieved,
-			URL:       url,
-		})
+		add(diagnose.Subject{Name: name, InCorpus: true, Retrieved: retrieved, URL: url})
 	}
 	for _, guide := range result.Guidance {
-		add(diagnose.Subject{Name: guide.Title, InCorpus: true, Retrieved: true, Guide: true})
+		_, url, excerpt, _ := guideDetails(result.Guidance, guide.Title)
+		add(diagnose.Subject{
+			Name:      guide.Title,
+			InCorpus:  true,
+			Retrieved: true,
+			Guide:     true,
+			URL:       url,
+			Excerpt:   excerpt,
+		})
 	}
 	return subjects
 }
 
-func factTitleURL(facts []kb.Chunk, title string) (string, bool) {
+func factDetails(facts []kb.Chunk, title string) (heading, url, excerpt string, found bool) {
 	for _, fact := range facts {
 		if strings.EqualFold(fact.Title, title) {
-			return fact.URL, true
+			return fact.Heading, fact.URL, excerptText(fact.Text), true
 		}
 	}
-	return "", false
+	return "", "", "", false
+}
+
+func guideDetails(guidance []kb.Guidance, title string) (heading, url, excerpt string, found bool) {
+	for _, guide := range guidance {
+		if strings.EqualFold(guide.Title, title) {
+			return "", guide.URL, excerptText(guide.Text), true
+		}
+	}
+	return "", "", "", false
+}
+
+func excerptText(text string) string {
+	text = strings.Join(strings.Fields(text), " ")
+	runes := []rune(text)
+	if len(runes) <= traceExcerptChars {
+		return text
+	}
+	return string(runes[:traceExcerptChars]) + "..."
 }
 
 func hasGuideTitle(guidance []kb.Guidance, title string) bool {
@@ -250,28 +490,25 @@ func isTraceMessage(message *discordgo.Message) bool {
 	return false
 }
 
-// traceEmbed renders the verdict. It carries titles and stages only, never
-// chunk text, scores, or raw retrieval warnings.
-func traceEmbed(verdict diagnose.Verdict) *discordgo.MessageEmbed {
+// traceEmbed renders one trace. It shows titles, scores, and a source excerpt,
+// never full chunk text. Low-priority fields are dropped if the embed would
+// exceed Discord's total size.
+func traceEmbed(record traceRecord, captured bool) *discordgo.MessageEmbed {
+	verdict := record.Verdict
 	embed := &discordgo.MessageEmbed{
 		Title:       traceTitle,
 		Description: verdict.Sentence,
 		Color:       traceColor,
-		Footer: &discordgo.MessageEmbedFooter{
-			Text: "Replay against the current corpus, not the prompt used at answer time.",
-		},
 	}
-	if len(verdict.Looked) > 0 {
-		embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
-			Name:  "Looked at",
-			Value: embedList(verdict.Looked),
-		})
+	if field := traceQueryField(record); field != nil {
+		embed.Fields = append(embed.Fields, field)
 	}
-	if len(verdict.Missing) > 0 {
-		embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
-			Name:  "Not found",
-			Value: embedList(verdict.Missing),
-		})
+	embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
+		Name:  "Run",
+		Value: embedList([]string{traceRunLine(record)}),
+	})
+	if field := traceSourceField(verdict.Source); field != nil {
+		embed.Fields = append(embed.Fields, field)
 	}
 	if strings.TrimSpace(verdict.Next) != "" {
 		embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
@@ -279,7 +516,254 @@ func traceEmbed(verdict diagnose.Verdict) *discordgo.MessageEmbed {
 			Value: embedList([]string{verdict.Next}),
 		})
 	}
+	if field := traceFactField(record); field != nil {
+		embed.Fields = append(embed.Fields, field)
+	}
+	if field := traceGuideField(record); field != nil {
+		embed.Fields = append(embed.Fields, field)
+	}
+	if field := traceSubjectField(record); field != nil {
+		embed.Fields = append(embed.Fields, field)
+	}
+	if field := traceLinkField(record); field != nil {
+		embed.Fields = append(embed.Fields, field)
+	}
+	if field := traceWarningField(record); field != nil {
+		embed.Fields = append(embed.Fields, field)
+	}
+	if field := traceItemField(record); field != nil {
+		embed.Fields = append(embed.Fields, field)
+	}
+
+	footer := "Debugging aid for beta testing. Replay against the current corpus."
+	if captured {
+		footer = "Debugging aid for beta testing. Captured at answer time."
+	}
+	embed.Footer = &discordgo.MessageEmbedFooter{Text: footer}
+	return fitEmbed(embed)
+}
+
+func traceQueryField(record traceRecord) *discordgo.MessageEmbedField {
+	question := strings.TrimSpace(record.Question)
+	query := strings.TrimSpace(record.Query)
+	var b strings.Builder
+	b.WriteString("Question: ")
+	b.WriteString(truncateText(question, 300))
+	if query != "" && !strings.EqualFold(query, question) {
+		b.WriteString("\nExpanded: ")
+		b.WriteString(truncateText(query, 400))
+	}
+	return &discordgo.MessageEmbedField{Name: "Query", Value: embedList([]string{b.String()})}
+}
+
+func traceRunLine(record traceRecord) string {
+	parts := []string{"fact_type=" + record.FactType}
+	parts = append(parts, "guidance="+onOff(record.Trace != nil && record.Trace.UseGuidance))
+	parts = append(parts, "vector="+onOff(record.Trace != nil && record.Trace.Embedded))
+	parts = append(parts, "weak="+onOff(record.Weak))
+	parts = append(parts, "refused="+onOff(record.Response.Refused))
+	if record.Response.RefusalReason != "" {
+		parts = append(parts, "reason="+record.Response.RefusalReason)
+	}
+	if record.Response.ToolCalls > 0 {
+		parts = append(parts, fmt.Sprintf("tools=%d", record.Response.ToolCalls))
+	}
+	if record.Response.TotalTokens > 0 {
+		parts = append(parts, fmt.Sprintf("tokens=%d", record.Response.TotalTokens))
+	}
+	return strings.Join(parts, "  ")
+}
+
+func traceGuideField(record traceRecord) *discordgo.MessageEmbedField {
+	if record.Trace == nil {
+		return nil
+	}
+	rows := make([]string, 0, len(record.Trace.Guidance)+len(record.Trace.Rejected))
+	for _, hit := range record.Trace.Guidance {
+		rows = append(rows, fmt.Sprintf("%.3f accepted  %s", hit.Relevance, hitLabel(hit)))
+	}
+	for _, hit := range record.Trace.Rejected {
+		rows = append(rows, fmt.Sprintf("%.3f rejected  %s", hit.Relevance, hitLabel(hit)))
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	return &discordgo.MessageEmbedField{Name: "Guides", Value: codeBlock(rows)}
+}
+
+func traceFactField(record traceRecord) *discordgo.MessageEmbedField {
+	rows := make([]string, 0, len(record.Facts))
+	if record.Trace != nil {
+		for _, hit := range record.Trace.Facts {
+			rows = append(rows, fmt.Sprintf("%.3f  %s", hit.Score, hitLabel(hit)))
+		}
+	} else {
+		for _, fact := range record.Facts {
+			rows = append(rows, fmt.Sprintf("%.3f  %s", fact.Score, factLabel(fact.Title, fact.Heading)))
+		}
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	if len(rows) > 8 {
+		rows = rows[:8]
+	}
+	return &discordgo.MessageEmbedField{Name: "Facts", Value: codeBlock(rows)}
+}
+
+func traceSubjectField(record traceRecord) *discordgo.MessageEmbedField {
+	if len(record.Subjects) == 0 {
+		return nil
+	}
+	rows := make([]string, 0, len(record.Subjects))
+	for _, subject := range record.Subjects {
+		rows = append(rows, fmt.Sprintf("%s  corpus:%s  retrieved:%s",
+			truncateText(subject.Name, 40),
+			yesNo(subject.InCorpus),
+			yesNo(subject.Retrieved),
+		))
+	}
+	if len(rows) > 10 {
+		rows = rows[:10]
+	}
+	return &discordgo.MessageEmbedField{Name: "Subjects", Value: codeBlock(rows)}
+}
+
+func traceSourceField(source *diagnose.Source) *discordgo.MessageEmbedField {
+	if source == nil {
+		return nil
+	}
+	var b strings.Builder
+	switch {
+	case source.URL != "":
+		fmt.Fprintf(&b, "[%s](%s)", source.Title, source.URL)
+	case source.Guide:
+		fmt.Fprintf(&b, "guide: %s", source.Title)
+	default:
+		b.WriteString(source.Title)
+	}
+	if source.Heading != "" {
+		b.WriteString(" > ")
+		b.WriteString(source.Heading)
+	}
+	if source.Excerpt != "" {
+		b.WriteString("\n")
+		b.WriteString(source.Excerpt)
+	}
+	if !source.Used {
+		b.WriteString("\n(the answer did not use this)")
+	}
+	return &discordgo.MessageEmbedField{Name: "Source", Value: embedList([]string{b.String()})}
+}
+
+func traceItemField(record traceRecord) *discordgo.MessageEmbedField {
+	if len(record.Items) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(record.Items))
+	for _, item := range record.Items {
+		names = append(names, item.Name)
+	}
+	return &discordgo.MessageEmbedField{Name: "Items", Value: embedList([]string{strings.Join(names, ", ")})}
+}
+
+func traceWarningField(record traceRecord) *discordgo.MessageEmbedField {
+	if len(record.Warnings) == 0 {
+		return nil
+	}
+	warnings := record.Warnings
+	if len(warnings) > 3 {
+		warnings = warnings[:3]
+	}
+	return &discordgo.MessageEmbedField{Name: "Warnings", Value: embedList([]string{strings.Join(warnings, "\n")})}
+}
+
+func traceLinkField(record traceRecord) *discordgo.MessageEmbedField {
+	response := record.Response
+	if response.Links == 0 && response.InvalidLinks == 0 && response.ToolCalls == 0 {
+		return nil
+	}
+	value := fmt.Sprintf("links=%d  invalid=%d  tools=%d", response.Links, response.InvalidLinks, response.ToolCalls)
+	return &discordgo.MessageEmbedField{Name: "Answer", Value: embedList([]string{value})}
+}
+
+func hitLabel(hit retrieve.TraceHit) string {
+	return factLabel(hit.Title, hit.Heading)
+}
+
+func factLabel(title, heading string) string {
+	label := strings.TrimSpace(title)
+	heading = strings.TrimSpace(heading)
+	if heading != "" && !strings.EqualFold(heading, title) {
+		label += " > " + heading
+	}
+	return truncateText(label, 70)
+}
+
+func codeBlock(rows []string) string {
+	return "```\n" + strings.Join(rows, "\n") + "\n```"
+}
+
+func truncateText(text string, max int) string {
+	runes := []rune(strings.TrimSpace(text))
+	if len(runes) <= max {
+		return string(runes)
+	}
+	return string(runes[:max]) + "..."
+}
+
+func onOff(value bool) string {
+	if value {
+		return "on"
+	}
+	return "no"
+}
+
+func yesNo(value bool) string {
+	if value {
+		return "yes"
+	}
+	return "no"
+}
+
+// fitEmbed drops the least important fields until the embed is under Discord's
+// total character budget. Query, Run, Source, and Next are kept.
+func fitEmbed(embed *discordgo.MessageEmbed) *discordgo.MessageEmbed {
+	for _, name := range []string{"Items", "Warnings", "Answer", "Subjects", "Guides", "Facts"} {
+		if embedSize(embed) <= 5900 {
+			return embed
+		}
+		embed.Fields = removeField(embed, name)
+	}
+	for i := range embed.Fields {
+		if embedSize(embed) <= 5900 {
+			break
+		}
+		embed.Fields[i].Value = truncateText(embed.Fields[i].Value, 500)
+	}
 	return embed
+}
+
+func removeField(embed *discordgo.MessageEmbed, name string) []*discordgo.MessageEmbedField {
+	out := embed.Fields[:0]
+	for _, field := range embed.Fields {
+		if field.Name == name {
+			continue
+		}
+		out = append(out, field)
+	}
+	return out
+}
+
+func embedSize(embed *discordgo.MessageEmbed) int {
+	size := len([]rune(embed.Title)) + len([]rune(embed.Description))
+	if embed.Footer != nil {
+		size += len([]rune(embed.Footer.Text))
+	}
+	for _, field := range embed.Fields {
+		size += len([]rune(field.Name)) + len([]rune(field.Value))
+	}
+	return size
 }
 
 // embedList keeps a field inside Discord's 1024 character limit.

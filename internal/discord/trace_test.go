@@ -29,20 +29,48 @@ func TestIsTraceReaction(t *testing.T) {
 
 func TestTraceEmbedKeepsWithinLimits(t *testing.T) {
 	looked := make([]string, 0, 200)
+	subjects := make([]diagnose.Subject, 0, 200)
 	for i := 0; i < 200; i++ {
 		looked = append(looked, strings.Repeat("x", 40))
+		subjects = append(subjects, diagnose.Subject{Name: strings.Repeat("s", 40)})
 	}
-	embed := traceEmbed(diagnose.Verdict{
-		Sentence: "The corpus covers Serration.",
-		Looked:   looked,
-		Missing:  []string{"Vinquibus"},
-		Next:     "Check the prompt.",
-	})
+	record := traceRecord{
+		Question: strings.Repeat("q", 600),
+		Query:    strings.Repeat("e", 600),
+		FactType: "items",
+		Subjects: subjects,
+		Trace: &retrieve.Trace{
+			Guidance: []retrieve.TraceHit{
+				{Title: strings.Repeat("g", 80), Heading: strings.Repeat("h", 80), Relevance: 0.02},
+			},
+			Facts: []retrieve.TraceHit{
+				{Title: strings.Repeat("f", 80), Heading: strings.Repeat("h", 80), Score: 0.03},
+			},
+		},
+		Warnings: []string{strings.Repeat("w", 400)},
+		Verdict: diagnose.Verdict{
+			Sentence: "The corpus covers Serration.",
+			Looked:   looked,
+			Missing:  []string{"Vinquibus"},
+			Next:     "Compare the answer with the source below.",
+			Source: &diagnose.Source{
+				Title:   "Serration",
+				Heading: "Stats",
+				URL:     "https://wiki.warframe.com/w/Serration",
+				Excerpt: strings.Repeat("e", 400),
+				Used:    true,
+			},
+		},
+	}
+	embed := traceEmbed(record, true)
 	if embed.Title != traceTitle {
 		t.Fatalf("title = %q", embed.Title)
 	}
-	if embed.Footer == nil || embed.Footer.Text == "" {
-		t.Fatal("expected a footer")
+	if embed.Footer == nil || !strings.Contains(embed.Footer.Text, "Debugging aid") {
+		t.Fatalf("footer = %#v", embed.Footer)
+	}
+	if embedSize(embed) > 5900 {
+		t.Fatalf("embed is too large: %d", embedSize(embed))
 	}
 	for _, field := range embed.Fields {
 		if len([]rune(field.Value)) > 1024 {
@@ -51,7 +79,40 @@ func TestTraceEmbedKeepsWithinLimits(t *testing.T) {
 	}
 }
 
-func TestTraceSubjects(t *testing.T) {
+func TestTraceEmbedShowsSource(t *testing.T) {
+	record := traceRecord{
+		Verdict: diagnose.Verdict{
+			Stage:    diagnose.Cited,
+			Sentence: "The answer used Serration.",
+			Next:     "Compare the answer with the source below.",
+			Source: &diagnose.Source{
+				Title:   "Serration",
+				Heading: "Serration > Stats",
+				URL:     "https://wiki.warframe.com/w/Serration",
+				Excerpt: "Serration adds base damage to rifles.",
+				Used:    true,
+			},
+		},
+	}
+	embed := traceEmbed(record, false)
+	var source *discordgo.MessageEmbedField
+	for _, field := range embed.Fields {
+		if field.Name == "Source" {
+			source = field
+		}
+	}
+	if source == nil {
+		t.Fatal("expected a Source field")
+	}
+	if !strings.Contains(source.Value, "wiki.warframe.com") || !strings.Contains(source.Value, "base damage") {
+		t.Fatalf("source field = %q", source.Value)
+	}
+	if !strings.Contains(embed.Footer.Text, "Replay") {
+		t.Fatalf("footer = %q", embed.Footer.Text)
+	}
+}
+
+func TestReplaySubjects(t *testing.T) {
 	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -77,15 +138,17 @@ func TestTraceSubjects(t *testing.T) {
 	}
 	result := retrieve.Result{
 		Facts: []kb.Chunk{{
-			Title: "Serration",
-			URL:   "https://wiki.warframe.com/w/Serration",
+			Title:   "Serration",
+			Heading: "Serration > Stats",
+			Text:    "Serration adds base damage.",
+			URL:     "https://wiki.warframe.com/w/Serration",
 		}},
 		Items: []kb.Item{{
 			Name:    "Soma Prime",
 			WikiURL: "https://wiki.warframe.com/w/Soma_Prime",
 		}},
 	}
-	subjects := bot.traceSubjects(ctx, trace, result)
+	subjects := bot.replaySubjects(ctx, trace, result)
 	if len(subjects) != 3 {
 		t.Fatalf("subjects = %#v", subjects)
 	}
@@ -96,10 +159,29 @@ func TestTraceSubjects(t *testing.T) {
 	if !byName["Serration"].InCorpus || !byName["Serration"].Retrieved {
 		t.Fatalf("Serration = %#v", byName["Serration"])
 	}
+	if byName["Serration"].Excerpt == "" {
+		t.Fatalf("expected a source excerpt, got %#v", byName["Serration"])
+	}
 	if byName["Vinquibus"].InCorpus {
 		t.Fatalf("Vinquibus = %#v", byName["Vinquibus"])
 	}
 	if !byName["Soma Prime"].InCorpus || !byName["Soma Prime"].Retrieved {
 		t.Fatalf("Soma Prime = %#v", byName["Soma Prime"])
+	}
+}
+
+func TestSubjectsFromRetrievalNeedsNoStore(t *testing.T) {
+	trace := &retrieve.Trace{Mentioned: []string{"Serration"}}
+	result := retrieve.Result{
+		Facts: []kb.Chunk{{
+			Title:   "Serration",
+			Heading: "Serration > Stats",
+			Text:    "Serration adds base damage.",
+			URL:     "https://wiki.warframe.com/w/Serration",
+		}},
+	}
+	subjects := subjectsFromRetrieval(trace, result)
+	if len(subjects) != 1 || !subjects[0].InCorpus || !subjects[0].Retrieved {
+		t.Fatalf("subjects = %#v", subjects)
 	}
 }

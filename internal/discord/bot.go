@@ -592,6 +592,17 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	}
 
 	referenced := fetchReferenced(s, m)
+	if referenced != nil && referenced.Author != nil && referenced.Author.ID == botID && isTraceMessage(referenced) {
+		// A reply to a debug embed is not a question. Answering it would bury
+		// the trace under another answer.
+		log.Debug("ignored reply to trace",
+			"guild", m.GuildID,
+			"channel", m.ChannelID,
+			"message", m.ID,
+			"user", m.Author.ID,
+		)
+		return
+	}
 	mentioned := mentionsBot(m.Content, botID)
 	replyToBot := referenced != nil && referenced.Author != nil && referenced.Author.ID == botID
 	if !mentioned && !replyToBot {
@@ -736,7 +747,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		retrievalContext = conversationContext(memoryStored.Turns)
 	}
 
-	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType, Context: retrievalContext})
+	trace := &retrieve.Trace{}
+	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType, Context: retrievalContext, Trace: trace})
 	if err != nil {
 		b.errors.Add(1)
 		b.recordGuildError(m.GuildID, err)
@@ -831,6 +843,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	}
 	last := b.reply(s, m, response.Text)
 	b.registerAnswer(s, m.GuildID, m.ChannelID, prompt, last)
+	b.saveTrace(m.GuildID, m.ChannelID, prompt, query, factType, result, trace, &response, last)
 	b.answered.Add(1)
 	b.clearGuildError(m.GuildID)
 	b.saveTurns(m, resolvedPrompt, response.Text)

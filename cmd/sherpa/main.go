@@ -63,6 +63,8 @@ func main() {
 		runSyncItems(os.Args[2:])
 	case "guild":
 		runGuild(os.Args[2:])
+	case "trace":
+		runTrace(os.Args[2:])
 	case "backup":
 		runBackup(os.Args[2:])
 	case "help", "-h", "--help":
@@ -818,6 +820,72 @@ func runAsk(args []string) {
 	fmt.Println(answer.Text)
 }
 
+func runTrace(args []string) {
+	fs := flag.NewFlagSet("trace", flag.ExitOnError)
+	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	id := fs.String("id", "", "answer message id to print")
+	clear := fs.Bool("clear", false, "delete every stored trace")
+	recent := fs.Int("recent", 0, "list recent traces (default 10 when no id is given)")
+	_ = fs.Parse(args)
+
+	profile := mustProfile(*profilePath)
+	store := openStore(profile, *dbPath)
+	defer store.Close()
+	ctx := context.Background()
+
+	if *clear {
+		removed, err := store.ClearDebugTraces(ctx)
+		if err != nil {
+			log.Fatal("cannot clear traces", "err", err)
+		}
+		fmt.Printf("cleared %d traces\n", removed)
+		return
+	}
+	if strings.TrimSpace(*id) != "" {
+		trace, ok, err := store.DebugTraceFor(ctx, *id)
+		if err != nil {
+			log.Fatal("cannot read trace", "err", err)
+		}
+		if !ok {
+			fmt.Println("no trace stored for that message")
+			return
+		}
+		fmt.Printf("message: %s\nstage: %s\ncaptured: %s\n\n%s\n",
+			trace.MessageID,
+			trace.Stage,
+			trace.CapturedAt.UTC().Format(time.RFC3339),
+			trace.Payload,
+		)
+		return
+	}
+
+	traces, err := store.RecentDebugTraces(ctx, *recent)
+	if err != nil {
+		log.Fatal("cannot list traces", "err", err)
+	}
+	if len(traces) == 0 {
+		fmt.Println("no stored traces")
+		return
+	}
+	for _, trace := range traces {
+		fmt.Printf("%s  %-12s  %s  %s\n",
+			trace.MessageID,
+			trace.Stage,
+			trace.CapturedAt.UTC().Format("2006-01-02 15:04"),
+			tracePreview(trace.Question),
+		)
+	}
+}
+
+func tracePreview(text string) string {
+	runes := []rune(strings.TrimSpace(text))
+	if len(runes) <= 60 {
+		return string(runes)
+	}
+	return string(runes[:60]) + "..."
+}
+
 func runBackup(args []string) {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
 	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
@@ -1125,6 +1193,7 @@ Usage:
   sherpa eval [flags]        run the golden question set
   sherpa ask [flags]         ask one question from the CLI
   sherpa guild <cmd> [flags] authorize guilds and manage their OpenRouter keys
+  sherpa trace [flags]       inspect or clear stored answer traces
   sherpa backup [flags]      copy the SQLite database
 
 Common flags:
@@ -1159,6 +1228,11 @@ Guild flags:
   -name name             guild name (optional)
   -roles ids             comma or space separated Discord role ids
   -key key               OpenRouter key (prefer SHERPA_GUILD_KEY)
+
+Trace flags:
+  -id message_id         print the stored trace payload for one answer
+  -recent n              list the newest traces (default 10)
+  -clear                 delete every stored trace
 
 Backup flags:
   -dir path              backup directory`)

@@ -1,6 +1,9 @@
 package diagnose
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestClassifyMissing(t *testing.T) {
 	verdict := Classify(Input{
@@ -106,6 +109,37 @@ func TestClassifyBlindCitation(t *testing.T) {
 	})
 	if verdict.Stage != Cited {
 		t.Fatalf("stage = %q, want %q", verdict.Stage, Cited)
+	}
+}
+
+func TestClassifyCitedSource(t *testing.T) {
+	verdict := Classify(Input{
+		Answer: "Serration adds [base damage](https://wiki.warframe.com/w/Serration) to rifles.",
+		Subjects: []Subject{{
+			Name:     "Serration",
+			InCorpus: true, Retrieved: true,
+			URL:     "https://wiki.warframe.com/w/Serration",
+			Heading: "Serration > Stats",
+			Excerpt: "Serration adds base damage to rifles.",
+		}},
+	})
+	if verdict.Stage != Cited {
+		t.Fatalf("stage = %q, want %q", verdict.Stage, Cited)
+	}
+	if verdict.Source == nil {
+		t.Fatal("expected a source")
+	}
+	if !verdict.Source.Used {
+		t.Fatal("expected the source to be marked used")
+	}
+	if verdict.Source.Excerpt == "" {
+		t.Fatal("expected the source excerpt")
+	}
+	if strings.Contains(strings.ToLower(verdict.Next), "prompt") {
+		t.Fatalf("next still mentions the prompt: %q", verdict.Next)
+	}
+	if strings.Contains(strings.ToLower(verdict.Next), "guide or") {
+		t.Fatalf("next still points at a vague cause: %q", verdict.Next)
 	}
 }
 

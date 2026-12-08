@@ -86,6 +86,7 @@ type Trace struct {
 type TraceHit struct {
 	Title     string
 	Heading   string
+	URL       string
 	Role      string
 	Relevance float64
 	Score     float64
@@ -263,6 +264,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 				trace.Rejected = append(trace.Rejected, TraceHit{
 					Title:     hit.Title,
 					Heading:   hit.Heading,
+					URL:       hit.URL,
 					Role:      hit.Role,
 					Relevance: hit.Relevance,
 					Score:     hit.Score,
@@ -274,6 +276,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 				trace.Guidance = append(trace.Guidance, TraceHit{
 					Title:     hit.Title,
 					Heading:   hit.Heading,
+					URL:       hit.URL,
 					Role:      hit.Role,
 					Relevance: hit.Relevance,
 					Score:     hit.Score,
@@ -378,6 +381,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 			trace.Facts = append(trace.Facts, TraceHit{
 				Title:     fact.Title,
 				Heading:   fact.Heading,
+				URL:       fact.URL,
 				Role:      fact.Role,
 				Relevance: fact.Relevance,
 				Score:     fact.Score,

@@ -12,10 +12,10 @@ const (
 	Missing Stage = "missing"
 	// NotRetrieved means the corpus covers it, but retrieval did not return it.
 	NotRetrieved Stage = "not-retrieved"
-	// NotUsed means it was retrieved, but the answer did not cite it.
+	// NotUsed means it was retrieved, but the answer did not use it.
 	NotUsed Stage = "not-used"
-	// Cited means it was retrieved and the answer used it, so the number or
-	// wording is the likely cause.
+	// Cited means it was retrieved and the answer used it, so the answer text
+	// is the likely cause.
 	Cited Stage = "cited"
 	// Refused means no answer was given even though a source was in reach.
 	Refused Stage = "refused"
@@ -30,8 +30,21 @@ type Subject struct {
 	Retrieved bool
 	// Guide marks a matched curated guide. A guide is a source in reach even
 	// though it has no public URL to cite.
-	Guide bool
-	URL   string
+	Guide   bool
+	URL     string
+	Heading string
+	Excerpt string
+}
+
+// Source is the one chunk worth showing next to the answer. Used says whether
+// the answer linked it.
+type Source struct {
+	Title   string
+	Heading string
+	URL     string
+	Excerpt string
+	Guide   bool
+	Used    bool
 }
 
 // Input is everything the classifier needs. It is deliberately data only, so
@@ -52,6 +65,7 @@ type Verdict struct {
 	Sentence string
 	Looked   []string
 	Missing  []string
+	Source   *Source
 	Next     string
 }
 
@@ -84,24 +98,28 @@ func Classify(in Input) Verdict {
 	case len(covered) == 0:
 		verdict.Stage = Missing
 		verdict.Sentence = "No active page or guide covers " + joinNames(verdict.Missing) + "."
-		verdict.Next = "Coverage gap: ingest the source or write a guide."
+		verdict.Next = "Coverage gap: add the source or write a guide."
 	case len(retrieved) == 0:
 		verdict.Stage = NotRetrieved
 		verdict.Sentence = "The corpus covers " + joinNames(names(covered)) +
-			", but it did not rank into the answer's sources."
-		verdict.Next = "Retrieval problem: tune title matching, anchors, or section coverage."
+			", but this question did not bring it back."
+		verdict.Next = "Retrieval gap: check the query and title match."
 	case in.Refused:
 		verdict.Stage = Refused
-		verdict.Sentence = "It refused, but " + joinNames(names(retrieved)) + " was in reach."
+		verdict.Sentence = "It refused, but " + joinNames(names(retrieved)) + " was available."
 		verdict.Next = "Check why the refusal gate fired."
+		verdict.Source = pickSource(in.Answer, retrieved)
 	case hasGuide(retrieved) || cited(in.Answer, retrieved) || cited(in.Answer, urls(in.SourceURLs)):
 		verdict.Stage = Cited
-		verdict.Sentence = "A source for " + joinNames(names(retrieved)) + " was in reach and the answer used it."
-		verdict.Next = "Check the number or claim against that source: the guide or prompt is the likely cause."
+		verdict.Sentence = "The answer used " + joinNames(names(retrieved)) +
+			". The data was there, so the mistake is in the answer, not in the sources."
+		verdict.Next = "Compare the answer with the source below."
+		verdict.Source = pickSource(in.Answer, retrieved)
 	default:
 		verdict.Stage = NotUsed
-		verdict.Sentence = joinNames(names(retrieved)) + " was retrieved, but the answer did not cite it."
-		verdict.Next = "Check the prompt emphasis or the guide wording."
+		verdict.Sentence = joinNames(names(retrieved)) + " was retrieved, but the answer did not use it."
+		verdict.Next = "Check why the answer skipped the source."
+		verdict.Source = pickSource(in.Answer, retrieved)
 	}
 	return verdict
 }
@@ -114,8 +132,8 @@ func classifyBlind(in Input) Verdict {
 	switch {
 	case in.Refused && !hasSources && in.Items == 0:
 		verdict.Stage = Missing
-		verdict.Sentence = "Nothing in the active corpus matched this question."
-		verdict.Next = "Coverage gap: the question may name something the wiki and guides do not cover."
+		verdict.Sentence = "Nothing in the wiki or guides matched this question."
+		verdict.Next = "Coverage gap: add the source or write a guide."
 	case in.Refused:
 		verdict.Stage = Refused
 		verdict.Sentence = "It refused, but a source was in reach."
@@ -128,13 +146,75 @@ func classifyBlind(in Input) Verdict {
 	case cited(in.Answer, urls(in.SourceURLs)):
 		verdict.Stage = Cited
 		verdict.Sentence = "The answer cited a retrieved source, so the source was in reach."
-		verdict.Next = "Check the number or claim against that source: the guide or prompt is the likely cause."
+		verdict.Next = "Compare the answer with the source."
+		verdict.Source = &Source{URL: firstURL(in.Answer, in.SourceURLs), Used: true}
 	default:
 		verdict.Stage = NotUsed
 		verdict.Sentence = "Sources were retrieved, but the answer did not cite them."
-		verdict.Next = "Check the prompt emphasis or the guide wording."
+		verdict.Next = "Check why the answer skipped the source."
 	}
 	return verdict
+}
+
+// pickSource returns the chunk worth showing next to the answer. A cited
+// source with an excerpt wins, then any cited source, then the first retrieved
+// subject that has text to show.
+func pickSource(answer string, subjects []Subject) *Source {
+	var first, firstExcerpt, used, usedExcerpt *Subject
+	for i := range subjects {
+		subject := &subjects[i]
+		if !subject.Retrieved {
+			continue
+		}
+		if first == nil {
+			first = subject
+		}
+		if firstExcerpt == nil && subject.Excerpt != "" {
+			firstExcerpt = subject
+		}
+		isUsed := subject.Guide || (subject.URL != "" && strings.Contains(answer, subject.URL))
+		if !isUsed {
+			continue
+		}
+		if used == nil {
+			used = subject
+		}
+		if usedExcerpt == nil && subject.Excerpt != "" {
+			usedExcerpt = subject
+		}
+	}
+	switch {
+	case usedExcerpt != nil:
+		return sourceOf(*usedExcerpt, true)
+	case used != nil:
+		return sourceOf(*used, true)
+	case firstExcerpt != nil:
+		return sourceOf(*firstExcerpt, false)
+	case first != nil:
+		return sourceOf(*first, false)
+	default:
+		return nil
+	}
+}
+
+func sourceOf(subject Subject, used bool) *Source {
+	return &Source{
+		Title:   subject.Name,
+		Heading: subject.Heading,
+		URL:     subject.URL,
+		Excerpt: subject.Excerpt,
+		Guide:   subject.Guide,
+		Used:    used,
+	}
+}
+
+func firstURL(answer string, sources []string) string {
+	for _, source := range sources {
+		if source != "" && strings.Contains(answer, source) {
+			return source
+		}
+	}
+	return ""
 }
 
 func hasGuide(subjects []Subject) bool {
