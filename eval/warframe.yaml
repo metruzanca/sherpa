@@ -198,6 +198,14 @@ questions:
     answer_terms: [heavy attack]
     max_chars: 1200
 
+  - id: gauss-thermal-transfer-build
+    question: How do I build Gauss for Thermal Transfer?
+    fact_type: builds
+    expect_guidance: [Gauss Thermal Transfer Build]
+    answer_terms: [Xata's Whisper, Phantasma]
+    forbid_terms: [clan, starting point, not a tested loadout, untested]
+    max_chars: 1800
+
   - id: forma-use
     question: What is Forma used for?
     fact_type: items
@@ -805,6 +813,8 @@ questions:
     expect_guidance: [How Sherpa Works and Improves]
     answer_terms: [github.com/metruzanca/sherpa]
     max_chars: 700
+
+
 
   - id: damage-viral-status
     question: What does a Viral proc do?

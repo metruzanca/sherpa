@@ -1,6 +1,6 @@
 # Sherpa agent guide
 
-Sherpa is a Discord bot that answers game questions from a curated knowledge base. Warframe is the first game; the core is game-agnostic. Facts are current details from the wiki and live tools. Guidance is how the clan teaches. Facts win on numbers, drops, and patches.
+Sherpa is a Discord bot that answers game questions from a curated knowledge base. Warframe is the first game; the core is game-agnostic. Facts are current details from the wiki and live tools. Guidance is how the project teaches. Facts win on numbers, drops, and patches.
 
 This is a one-person project. Keep the bot small, prefer removing features, and spend effort on guidance before code.
 
@@ -60,9 +60,10 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 
 - Never import `discordgo` from `agent`, `kb`, `ingest`, or `source`.
 - Keep Warframe specifics in the profile, an adapter, or `internal/sources/warframe`, never in the core.
+- A curated guide for one specific, tested loadout sets `build: true` in frontmatter. General teaching guides leave it off, so the prompt can tell a tested build from a starting point.
 - A matched guide drives structure, emphasis, and recommendation. Facts fill in current numbers, drops, and patches. Guidance never overrides facts.
 - Game facts come only from retrieved chunks or a live tool. If the corpus does not cover a fact, refuse. Model knowledge is not a source.
-- The clan's running jokes are in-world lore, listed in `myth_items` in the game profile. A myth question is answered only from its `fact_type: myth` guide, never from WFCD or the wiki, and the item tool is withheld so a lookup miss cannot become a refusal. Keep the list short and explicit. This is the only exception to the refusal rule.
+- The in-world running jokes are lore, listed in `myth_items` in the game profile. A myth question is answered only from its `fact_type: myth` guide, never from WFCD or the wiki, and the item tool is withheld so a lookup miss cannot become a refusal. Keep the list short and explicit. This is the only exception to the refusal rule.
 - Live prices come only from `get_price`, `get_price_history`, and `get_market_activity`. Sell orders (the Sellers tab) are the only price source; the tools do not return a buy side, so never quote buy orders, flips, or price margins. Prices must respect rank, subtype, Ayatan star count, charges, and bulk per-trade pricing. Never guess, cache in the prompt, or use model memory.
 - Per-user memory is personal context only: platform, main, goals, playstyle. It never counts as a game fact and never overrides FACTS or GUIDANCE. Durable facts are saved with the `remember` tool, recent turns are stored automatically, and both are capped. `/memory` shows and clears them. Deleting a user purges their memory.
 - Item stats come only from WFCD `warframe-items` via `query_item_stats`, and every named item gets its deterministic WFCD lookup before the model answers.

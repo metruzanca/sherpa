@@ -187,6 +187,7 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 			Role:             i.Source.Role,
 			Audience:         doc.Audience,
 			Priority:         doc.Priority,
+			Build:            doc.Build,
 			RelatedPages:     doc.RelatedPages,
 			Patch:            doc.Patch,
 			PublishedAt:      doc.PublishedAt,
@@ -310,6 +311,11 @@ func documentHash(doc source.Document) string {
 		doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ExtractorVersion, doc.FactType,
 		doc.Patch, doc.PublishedAt, doc.Audience, fmt.Sprintf("%d", doc.Priority),
 		fmt.Sprintf("%t", doc.Archived), doc.SupersededBy,
+	}
+	// Add the build marker only when set, so introducing the flag does not
+	// re-embed every document that is not a build page.
+	if doc.Build {
+		parts = append(parts, "build")
 	}
 	parts = append(parts, doc.RelatedPages...)
 	for _, section := range doc.Sections {

@@ -225,6 +225,7 @@ func TestDocumentChunks(t *testing.T) {
 	doc := Document{
 		SourceID: "clan", ExternalID: "guide", Title: "Guide",
 		ContentHash: "guide", FactType: "builds", Role: "guidance", Audience: "new", Priority: 7,
+		Build: true,
 	}
 	if _, err := store.UpsertDocument(ctx, doc, []ChunkInput{
 		{Heading: "Guide > One", Text: "First section."},
@@ -244,6 +245,9 @@ func TestDocumentChunks(t *testing.T) {
 	}
 	if chunks[0].Audience != "new" || chunks[0].Priority != 7 {
 		t.Fatalf("missing document metadata: %#v", chunks[0])
+	}
+	if !chunks[0].Build {
+		t.Fatal("missing build marker")
 	}
 }
 

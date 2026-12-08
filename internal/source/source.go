@@ -21,8 +21,12 @@ type Document struct {
 	PublishedAt      string
 	Audience         string
 	Priority         int
-	RelatedPages     []string
-	Sections         []Section
+	// Build marks a guide that is a specific, tested loadout rather than
+	// general teaching. The prompt uses it to decide whether to call the
+	// build tested.
+	Build        bool
+	RelatedPages []string
+	Sections     []Section
 	// Archived marks a document the source has retired. Archived documents
 	// are never indexed: ingest stores a tombstone with no chunks, so their
 	// text cannot reach an answer.

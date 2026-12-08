@@ -49,6 +49,7 @@ type Document struct {
 	Role             string
 	Audience         string
 	Priority         int
+	Build            bool
 	RelatedPages     []string
 	Patch            string
 	PublishedAt      string
@@ -94,6 +95,7 @@ type Chunk struct {
 	Audience    string
 	Status      string
 	Priority    int
+	Build       bool
 	Relevance   float64
 	Score       float64
 }
@@ -107,6 +109,7 @@ type Guidance struct {
 	Patch      string
 	Audience   string
 	Priority   int
+	Build      bool
 	ReviewedAt string
 	Text       string
 	Truncated  bool
@@ -151,7 +154,7 @@ func Open(path string, dims int, profile *config.Profile) (*Store, error) {
 	return store, nil
 }
 
-// IsMyth reports whether text names one of the clan's in-world joke subjects.
+// IsMyth reports whether text names one of the in-world joke subjects.
 // The profile owns the list, so an empty store or profile is never a myth.
 func (s *Store) IsMyth(text string) bool {
 	if s == nil || s.profile == nil {
@@ -213,6 +216,7 @@ func (s *Store) migrate() error {
 		{sql: schemaSupersededBySQL},
 		{sql: schemaResponseRatingResolvedSQL},
 		{sql: schemaDailyUsesSQL},
+		{sql: schemaDocumentBuildSQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -536,6 +540,10 @@ CREATE TABLE daily_uses (
 );
 `
 
+const schemaDocumentBuildSQL = `
+ALTER TABLE documents ADD COLUMN build INTEGER NOT NULL DEFAULT 0;
+`
+
 // Ping checks the database connection.
 func (s *Store) Ping(ctx context.Context) error {
 	return s.db.PingContext(ctx)
@@ -653,6 +661,10 @@ func (s *Store) UpsertDocument(ctx context.Context, doc Document, chunks []Chunk
 		doc.FactType = "mechanics"
 	}
 	doc.Role = defaultRole(doc.Role)
+	build := 0
+	if doc.Build {
+		build = 1
+	}
 	relatedPages := []byte("[]")
 	if len(doc.RelatedPages) > 0 {
 		data, err := json.Marshal(doc.RelatedPages)
@@ -706,10 +718,10 @@ func (s *Store) UpsertDocument(ctx context.Context, doc Document, chunks []Chunk
 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO documents(id, source_id, external_id, url, title, revision, extractor_version, content_hash,
-			fact_type, role, audience, priority, related_pages, patch, published_at, fetched_at, status)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			fact_type, role, audience, priority, build, related_pages, patch, published_at, fetched_at, status)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, doc.ID, doc.SourceID, doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ExtractorVersion, doc.ContentHash,
-		doc.FactType, doc.Role, doc.Audience, doc.Priority, string(relatedPages),
+		doc.FactType, doc.Role, doc.Audience, doc.Priority, build, string(relatedPages),
 		doc.Patch, doc.PublishedAt, doc.FetchedAt, doc.Status); err != nil {
 		return false, fmt.Errorf("cannot insert document: %w", err)
 	}
@@ -762,6 +774,10 @@ func (s *Store) tombstoneDocument(ctx context.Context, doc Document) (bool, erro
 		doc.FactType = "mechanics"
 	}
 	doc.Role = defaultRole(doc.Role)
+	build := 0
+	if doc.Build {
+		build = 1
+	}
 	relatedPages := []byte("[]")
 	if len(doc.RelatedPages) > 0 {
 		data, err := json.Marshal(doc.RelatedPages)
@@ -796,21 +812,21 @@ func (s *Store) tombstoneDocument(ctx context.Context, doc Document) (bool, erro
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE documents
 			SET title = ?, url = ?, revision = ?, extractor_version = ?, content_hash = ?,
-				fact_type = ?, role = ?, audience = ?, priority = ?, related_pages = ?,
+				fact_type = ?, role = ?, audience = ?, priority = ?, build = ?, related_pages = ?,
 				patch = ?, published_at = ?, fetched_at = ?, status = 'deprecated', superseded_by = ?
 			WHERE id = ?
 		`, doc.Title, doc.URL, doc.Revision, doc.ExtractorVersion, doc.ContentHash,
-			doc.FactType, doc.Role, doc.Audience, doc.Priority, string(relatedPages),
+			doc.FactType, doc.Role, doc.Audience, doc.Priority, build, string(relatedPages),
 			doc.Patch, doc.PublishedAt, doc.FetchedAt, doc.SupersededBy, existingID); err != nil {
 			return false, fmt.Errorf("cannot update tombstoned document: %w", err)
 		}
 	case err == sql.ErrNoRows:
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO documents(id, source_id, external_id, url, title, revision, extractor_version, content_hash,
-				fact_type, role, audience, priority, related_pages, patch, published_at, fetched_at, status, superseded_by)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'deprecated', ?)
+				fact_type, role, audience, priority, build, related_pages, patch, published_at, fetched_at, status, superseded_by)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'deprecated', ?)
 		`, doc.ID, doc.SourceID, doc.ExternalID, doc.URL, doc.Title, doc.Revision, doc.ExtractorVersion, doc.ContentHash,
-			doc.FactType, doc.Role, doc.Audience, doc.Priority, string(relatedPages),
+			doc.FactType, doc.Role, doc.Audience, doc.Priority, build, string(relatedPages),
 			doc.Patch, doc.PublishedAt, doc.FetchedAt, doc.SupersededBy); err != nil {
 			return false, fmt.Errorf("cannot insert tombstoned document: %w", err)
 		}
@@ -896,7 +912,7 @@ func (s *Store) DocumentChunks(ctx context.Context, documentID string) ([]Chunk,
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT c.id, c.document_id, c.ordinal, c.heading, c.text,
 			d.title, d.url, d.source_id, d.fact_type, d.patch, d.revision, d.published_at,
-			d.role, d.audience, d.priority
+			d.role, d.audience, d.build, d.priority
 		FROM chunks c
 		JOIN documents d ON d.id = c.document_id
 		WHERE c.document_id = ? AND d.status = 'active'
@@ -910,11 +926,13 @@ func (s *Store) DocumentChunks(ctx context.Context, documentID string) ([]Chunk,
 	var chunks []Chunk
 	for rows.Next() {
 		var chunk Chunk
+		var build int
 		if err := rows.Scan(&chunk.ID, &chunk.DocumentID, &chunk.Ordinal, &chunk.Heading, &chunk.Text,
 			&chunk.Title, &chunk.URL, &chunk.SourceID, &chunk.FactType, &chunk.Patch, &chunk.Revision,
-			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &chunk.Priority); err != nil {
+			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &build, &chunk.Priority); err != nil {
 			return nil, fmt.Errorf("cannot scan document chunk: %w", err)
 		}
+		chunk.Build = build != 0
 		chunks = append(chunks, chunk)
 	}
 	if err := rows.Err(); err != nil {
@@ -930,7 +948,7 @@ func (s *Store) DocumentChunksByTitle(ctx context.Context, title, role string) (
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT c.id, c.document_id, c.ordinal, c.heading, c.text,
 			d.title, d.url, d.source_id, d.fact_type, d.patch, d.revision, d.published_at,
-			d.role, d.audience, d.priority
+			d.role, d.audience, d.build, d.priority
 		FROM chunks c
 		JOIN documents d ON d.id = c.document_id
 		WHERE d.status = 'active' AND lower(d.title) = lower(?)
@@ -946,11 +964,13 @@ func (s *Store) DocumentChunksByTitle(ctx context.Context, title, role string) (
 	var chunks []Chunk
 	for rows.Next() {
 		var chunk Chunk
+		var build int
 		if err := rows.Scan(&chunk.ID, &chunk.DocumentID, &chunk.Ordinal, &chunk.Heading, &chunk.Text,
 			&chunk.Title, &chunk.URL, &chunk.SourceID, &chunk.FactType, &chunk.Patch, &chunk.Revision,
-			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &chunk.Priority); err != nil {
+			&chunk.PublishedAt, &chunk.Role, &chunk.Audience, &build, &chunk.Priority); err != nil {
 			return nil, fmt.Errorf("cannot scan document chunk by title: %w", err)
 		}
+		chunk.Build = build != 0
 		chunks = append(chunks, chunk)
 	}
 	if err := rows.Err(); err != nil {

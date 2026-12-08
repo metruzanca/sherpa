@@ -16,7 +16,7 @@ type Profile struct {
 	Game                       GameConfig        `yaml:"game"`
 	Abbreviations              map[string]string `yaml:"abbreviations"`
 	CaseSensitiveAbbreviations []string          `yaml:"case_sensitive_abbreviations"`
-	// MythItems are the clan's running jokes. They are in-world lore, not game
+	// MythItems are the in-world running jokes. They are in-world lore, not game
 	// facts, so a question that names one is answered from its curated guide.
 	MythItems         []string       `yaml:"myth_items"`
 	Sources           []SourceConfig `yaml:"sources"`
@@ -172,7 +172,7 @@ func (p *Profile) Validate() error {
 	return nil
 }
 
-// IsMyth reports whether text names one of the clan's in-world joke subjects.
+// IsMyth reports whether text names one of the in-world joke subjects.
 // Matching is whole-word and case-insensitive, so "Keles" matches "what is the
 // keles build" but not "kelestar".
 func (p *Profile) IsMyth(text string) bool {

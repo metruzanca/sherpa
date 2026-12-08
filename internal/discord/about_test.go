@@ -42,7 +42,7 @@ func TestAboutEmbed(t *testing.T) {
 			t.Errorf("missing %q field", name)
 		}
 	}
-	if value, _ := embedField(embed, "Opinions"); !strings.Contains(value, "Curated clan guides") {
+	if value, _ := embedField(embed, "Opinions"); !strings.Contains(value, "gives a recommendation") {
 		t.Fatalf("opinions field should name curated guides: %q", value)
 	}
 	if value, _ := embedField(embed, "Contributing"); !strings.Contains(value, sourceURL) || !strings.Contains(value, "curated/warframe") {

@@ -1,6 +1,6 @@
 ---
 name: Create Guide
-description: Write or update a curated Sherpa guide in curated/warframe/ from a topic, notes, or a voice transcript. Use when asked to add clan guidance, turn notes into a guide, or document how a mechanic is taught.
+description: Write or update a curated Sherpa guide in curated/warframe/ from a topic, notes, or a voice transcript. Use when asked to add curated guidance, turn notes into a guide, or document how a mechanic is taught.
 ---
 
 # Write a guide that retrieves well
@@ -37,7 +37,7 @@ curl -s -A 'SherpaBot/0.1' \
 ```
 
 Read the max-rank row, not rank 0. If the wiki contradicts the notes, follow the wiki
-and say so in the report. If a claim cannot be verified, present it as the clan's call,
+and say so in the report. If a claim cannot be verified, present it as a judgement call,
 not as a fact.
 
 Done when: every number in the draft traces to a page you fetched this session.
@@ -62,6 +62,10 @@ related_pages:
 
 ## Start with one base damage mod
 ```
+
+Set `build: true` in the frontmatter only when the guide is one specific,
+tested loadout. General teaching guides leave it off, so the bot can tell a
+tested build from a starting point.
 
 Section rules:
 

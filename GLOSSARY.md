@@ -25,7 +25,7 @@ A Source's rank inside one Fact Type.
 _Avoid_: trust level, priority
 
 **Source Role**:
-Whether a Source supplies facts or guidance. Facts are current details. Guidance is how the clan teaches a topic.
+Whether a Source supplies facts or guidance. Facts are current details. Guidance is how the project teaches a topic.
 _Avoid_: source type, tier
 
 **Source Tier**:

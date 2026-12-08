@@ -67,7 +67,7 @@ type Result struct {
 	// page is retired without quoting it.
 	Deprecated []kb.DeprecatedPage
 	Weak       bool
-	// Myth marks a question about one of the clan's in-world jokes. The answer
+	// Myth marks a question about one of the in-world jokes. The answer
 	// comes from its fact_type: myth guide only, never from facts or item data.
 	Myth     bool
 	Warnings []string
@@ -635,6 +635,7 @@ func buildGuidance(chunks []kb.Chunk, matched kb.Chunk, maxChars int) kb.Guidanc
 		Patch:      first.Patch,
 		Audience:   first.Audience,
 		Priority:   first.Priority,
+		Build:      first.Build,
 		ReviewedAt: first.PublishedAt,
 	}
 

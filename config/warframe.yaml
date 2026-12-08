@@ -4,7 +4,7 @@ game:
   default_platform: pc
   crossplay: true
 
-# The clan's running jokes. These are in-world lore, not game facts: a question
+# The in-world running jokes. These are in-world lore, not game facts: a question
 # that names one is answered only from its curated guide, and the item tool is
 # withheld so a WFCD miss cannot turn into a refusal. Keep the list short and
 # explicit, and give each entry a guide with fact_type: myth.
@@ -281,7 +281,7 @@ sources:
         cite: true
 
   - id: clan-curated
-    name: Clan Curated Guidance
+    name: Curated Guidance
     kind: curated_markdown
     role: guidance
     path: ./curated/warframe

@@ -60,7 +60,7 @@ Start with a header like this:
 ---
 title: Modding Weapons
 patch: current
-author: clan
+author: metruzanca
 audience: new
 reviewed_at: 2026-11-30
 fact_type: builds
@@ -83,11 +83,12 @@ In plain terms:
 | --- | --- |
 | `title` | The guide's name. Humans read this; so does the bot. |
 | `patch` | The patch era the advice is for. `current` is fine for live advice. |
-| `author` | Who wrote it. `clan` is the usual answer. |
+| `author` | Who wrote it. Optional. |
 | `audience` | Who it is for, such as `new` or `returning`. |
 | `reviewed_at` | The last date someone checked it against the live game. Keep it honest. |
 | `fact_type` | The broad area, such as `builds` or `farming`. Used to group guides. |
 | `priority` | Tie-breaker when two guides both match. Higher wins. |
+| `build` | Set `true` only for one specific, tested loadout. General teaching guides leave it off. |
 | `related_pages` | Wiki pages this guide depends on. Optional, and fine to leave out. |
 
 ### Links in a guide

@@ -763,6 +763,19 @@ func TestRetrieveMythUsesOnlyItsGuide(t *testing.T) {
 	}
 }
 
+func TestBuildGuidanceCarriesBuildMarker(t *testing.T) {
+	chunks := []kb.Chunk{{
+		DocumentID: "clan-guided:gauss",
+		Title:      "Gauss Thermal Transfer Build",
+		Text:       "Cast cold, then heat.",
+		Build:      true,
+	}}
+	guidance := buildGuidance(chunks, chunks[0], 5000)
+	if !guidance.Build {
+		t.Fatal("guidance lost the build marker")
+	}
+}
+
 func TestDropInactiveFactsRemovesDeprecated(t *testing.T) {
 	facts := []kb.Chunk{
 		{Title: "Damage 2.0", Status: "deprecated"},

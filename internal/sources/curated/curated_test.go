@@ -57,8 +57,9 @@ func TestFetchMarkdown(t *testing.T) {
 	content := `---
 title: Build Principles
 patch: "1999"
-author: clan
+author: metruzanca
 audience: new
+build: true
 priority: 7
 related_pages:
   - Serration
@@ -101,6 +102,9 @@ Why: Serration and Heavy Caliber are additive with each other, so the second one
 	}
 	if doc.Audience != "new" || doc.Priority != 7 {
 		t.Fatalf("unexpected metadata: audience=%q priority=%d", doc.Audience, doc.Priority)
+	}
+	if !doc.Build {
+		t.Fatal("expected build marker")
 	}
 	if len(doc.RelatedPages) != 2 || doc.RelatedPages[0] != "Serration" {
 		t.Fatalf("unexpected related pages: %#v", doc.RelatedPages)

@@ -10,11 +10,11 @@ url: https://github.com/metruzanca/sherpa/tree/main/curated/warframe
 
 # How Sherpa Works and Improves
 
-## Sherpa answers from the wiki and the clan's guides
+## Sherpa answers from the wiki and curated guides
 
-Two sources. The wiki supplies current numbers, drop locations, and patch changes. The clan's guides supply the order, the emphasis, and the recommendation. Live lookups cover the rest: warframe.market sell orders for prices, the game's own item data for stats, and vendor or world-state timers.
+Two sources. The wiki supplies current numbers, drop locations, and patch changes. The curated guides supply the order, the emphasis, and the recommendation. Live lookups cover the rest: warframe.market sell orders for prices, the game's own item data for stats, and vendor or world-state timers.
 
-The wiki says what is true. A guide says how the clan wants it taught.
+The wiki says what is true. A guide says how best to teach it.
 
 ## Facts win when the wiki and a guide disagree
 

@@ -1,7 +1,7 @@
 ---
 title: Warframe Build Principles
 patch: current
-author: clan
+author: metruzanca
 audience: new
 reviewed_at: 2026-11-30
 fact_type: builds

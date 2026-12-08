@@ -64,7 +64,7 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 		},
 		{
 			Name:  "Opinions",
-			Value: "Curated clan guides are where opinions come from. Where a guide covers a piece of gear, the bot gives a recommendation instead of a generic summary, and that list grows as guides are added.",
+			Value: "Where Sherpa has a guide for the gear, it gives a recommendation instead of a generic summary, and that list grows as guides are added.",
 		},
 		{
 			Name:  "Memory",

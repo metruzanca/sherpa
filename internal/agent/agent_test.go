@@ -39,7 +39,7 @@ func TestGuidanceBlockNamesSource(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,
 		Profile: &config.Profile{Sources: []config.SourceConfig{
-			{ID: "clan-curated", Name: "Clan Curated Guidance"},
+			{ID: "clan-curated", Name: "Curated Guidance"},
 		}},
 	}
 	block := a.guidanceBlock(Request{Guidance: []kb.Guidance{{
@@ -52,8 +52,23 @@ func TestGuidanceBlockNamesSource(t *testing.T) {
 	if !strings.Contains(block, `<guide title="Modding Weapons"`) {
 		t.Fatalf("missing guide title: %q", block)
 	}
-	if !strings.Contains(block, `source="Clan Curated Guidance"`) {
+	if !strings.Contains(block, `source="Curated Guidance"`) {
 		t.Fatalf("missing source name: %q", block)
+	}
+	if strings.Contains(block, `build="true"`) {
+		t.Fatalf("general guidance should not be marked as a build: %q", block)
+	}
+}
+
+func TestGuidanceBlockMarksBuildPage(t *testing.T) {
+	a := &Agent{MaxChars: 2000}
+	block := a.guidanceBlock(Request{Guidance: []kb.Guidance{{
+		Title: "Gauss Thermal Transfer Build",
+		Build: true,
+		Text:  "Cast cold, then heat.",
+	}}})
+	if !strings.Contains(block, `build="true"`) {
+		t.Fatalf("build page was not marked: %q", block)
 	}
 }
 
@@ -206,19 +221,27 @@ func TestPromptAllowsFashionJokes(t *testing.T) {
 	}
 }
 
-func TestPromptDisclosesMissingClanBuilds(t *testing.T) {
+func TestPromptDistinguishesTestedBuilds(t *testing.T) {
 	a := &Agent{
 		MaxChars: 2000,
 		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
 	}
-	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	prompt := a.systemPrompt(Request{
+		Prompt:   "test",
+		Now:      time.Now(),
+		Guidance: []kb.Guidance{{Title: "Gauss Thermal Transfer Build", Build: true}},
+	})
 	for _, want := range []string{
-		"clan's custom builds are not in Sherpa yet",
+		`build="true"`,
+		"tested loadout",
 		"starting point, not a tested loadout",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)
 		}
+	}
+	if strings.Contains(strings.ToLower(prompt), "clan") {
+		t.Fatalf("prompt still attributes advice to a clan: %q", prompt)
 	}
 }
 
@@ -508,7 +531,7 @@ func TestMythRulesPresent(t *testing.T) {
 	prompt := a.systemPrompt(Request{Prompt: "test", Myth: true, Now: time.Now()})
 	for _, want := range []string{
 		"Myth rules:",
-		"part of the clan's in-world lore",
+		"part of the in-world lore",
 		"confirm it is real",
 	} {
 		if !strings.Contains(prompt, want) {

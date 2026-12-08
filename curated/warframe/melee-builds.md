@@ -44,7 +44,7 @@ Tennokai mods give melee hits a 15% chance to open a 2 second window. A heavy at
 
 ## Vitrica is a hybrid, not a status-only weapon
 
-Vitrica has 23% crit chance, 2.3x crit damage, and 33% status chance at MR13. That is enough crit for Blood Rush to matter, so build it hybrid with Condition Overload, Blood Rush, Weeping Wounds, and Melee Influence. Use Corrosive plus Heat so Electricity can trigger Influence. A status-only build leaves its crit multiplier unused. This is the shape of the build, not a tested loadout: the clan's per-weapon builds are not in Sherpa yet, so adjust the mods to what you own.
+Vitrica has 23% crit chance, 2.3x crit damage, and 33% status chance at MR13. That is enough crit for Blood Rush to matter, so build it hybrid with Condition Overload, Blood Rush, Weeping Wounds, and Melee Influence. Use Corrosive plus Heat so Electricity can trigger Influence. A status-only build leaves its crit multiplier unused. This is the shape of the build: adjust the mods to what you own.
 
 ## The stance is a build slot, not decoration
 
