@@ -1,9 +1,13 @@
 package llm
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMessageMarshalsTextOnly(t *testing.T) {
@@ -67,5 +71,43 @@ func TestMessageToolCallKeepsNullContent(t *testing.T) {
 	}
 	if !strings.Contains(string(data), `"content":null`) {
 		t.Fatalf("expected null content: %s", data)
+	}
+}
+
+func TestChatLimitRaisesBudgetOnTruncation(t *testing.T) {
+	var budgets []int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			MaxTokens int `json:"max_tokens"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode request: %v", err)
+		}
+		budgets = append(budgets, request.MaxTokens)
+		w.Header().Set("Content-Type", "application/json")
+		if len(budgets) == 1 {
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":""},"finish_reason":"length"}],"usage":{"completion_tokens":1000}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`))
+	}))
+	defer server.Close()
+
+	client := &ChatClient{
+		APIKey:     "test",
+		Model:      "test",
+		BaseURL:    server.URL,
+		MaxTokens:  4000,
+		RetryDelay: time.Millisecond,
+	}
+	message, _, err := client.Chat(context.Background(), "system", []Message{{Role: "user", Content: "hi"}}, nil)
+	if err != nil {
+		t.Fatalf("chat: %v", err)
+	}
+	if message.Content != "ok" {
+		t.Fatalf("unexpected content: %q", message.Content)
+	}
+	if len(budgets) != 2 || budgets[0] != 4000 || budgets[1] != 8000 {
+		t.Fatalf("unexpected budgets: %v", budgets)
 	}
 }

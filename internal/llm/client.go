@@ -17,6 +17,19 @@ import (
 
 const defaultBaseURL = "https://openrouter.ai/api/v1"
 
+// maxRetryTokens is the largest completion budget a truncation retry may use.
+const maxRetryTokens = 12000
+
+// truncationError reports a completion that stopped at the token limit and
+// returned no content, so a retry with the same budget cannot succeed.
+type truncationError struct {
+	FinishReason string
+}
+
+func (e *truncationError) Error() string {
+	return fmt.Sprintf("openrouter returned an empty response (finish_reason=%s)", e.FinishReason)
+}
+
 // Image references an image the model can see.
 type Image struct {
 	Label  string
@@ -215,6 +228,7 @@ func (c *ChatClient) ChatLimit(ctx context.Context, system string, messages []Me
 			if errors.As(lastErr, &apiErr) {
 				fields = append(fields, "status", apiErr.StatusCode)
 			}
+			fields = append(fields, "max_tokens", request.MaxTokens)
 			log.Warn("openrouter retry", fields...)
 			delay := c.RetryDelay
 			if delay <= 0 {
@@ -231,6 +245,23 @@ func (c *ChatClient) ChatLimit(ctx context.Context, system string, messages []Me
 			return message, usage, nil
 		}
 		lastErr = err
+
+		// A completion that stopped at the token limit with no content cannot
+		// improve while the budget stays the same. Give the retry more room.
+		var truncated *truncationError
+		if errors.As(err, &truncated) && request.MaxTokens > 0 {
+			next := request.MaxTokens * 2
+			if next > maxRetryTokens {
+				next = maxRetryTokens
+			}
+			if next > request.MaxTokens {
+				request.MaxTokens = next
+				if body, err = json.Marshal(request); err != nil {
+					return Message{}, Usage{}, fmt.Errorf("cannot encode request: %w", err)
+				}
+				continue
+			}
+		}
 		if !retry {
 			break
 		}
@@ -291,6 +322,9 @@ func (c *ChatClient) do(ctx context.Context, body []byte) (Message, Usage, bool,
 		ToolCalls: choice.Message.ToolCalls,
 	}
 	if message.Content == "" && len(message.ToolCalls) == 0 {
+		if choice.FinishReason == "length" {
+			return Message{}, parsed.Usage, true, &truncationError{FinishReason: choice.FinishReason}
+		}
 		return Message{}, parsed.Usage, true, fmt.Errorf(
 			"openrouter returned an empty response (finish_reason=%s)", choice.FinishReason,
 		)

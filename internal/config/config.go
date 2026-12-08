@@ -46,8 +46,8 @@ func setDefaults() {
 	viper.SetDefault("ADMIN_SESSION_HOURS", 12)
 
 	viper.SetDefault("CHAT_CONTEXT_MESSAGES", 6)
-	viper.SetDefault("CHAT_MAX_TOKENS", 600)
-	viper.SetDefault("CHAT_BUILD_MAX_TOKENS", 1200)
+	viper.SetDefault("CHAT_MAX_TOKENS", 4000)
+	viper.SetDefault("CHAT_BUILD_MAX_TOKENS", 8000)
 	viper.SetDefault("CHAT_MAX_CONTEXT_CHARS", 16000)
 	viper.SetDefault("CHAT_TIMEOUT_SECONDS", 75)
 	viper.SetDefault("CHAT_MAX_CONCURRENT", 4)
