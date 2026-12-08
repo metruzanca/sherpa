@@ -4,6 +4,7 @@ audience: returning
 patch: current
 reviewed_at: 2026-12-08
 fact_type: builds
+credit: TheKengineer, Rivens OVERHAULED
 priority: 7
 related_pages:
   - Riven_Mods
