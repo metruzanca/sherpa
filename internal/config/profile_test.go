@@ -204,6 +204,14 @@ func TestDetectFactType(t *testing.T) {
 		"How can I help improve Sherpa?":           "meta",
 		"Do you learn from our conversations?":     "meta",
 		"How does this bot work?":                  "meta",
+		"What warframes do you have builds for?":   "meta",
+		"Which Warframes do you have builds for?":  "meta",
+		"How many warframes do you have builds?":   "meta",
+		"What frames have builds?":                 "meta",
+		"How many builds do you have?":             "meta",
+		"Do you have a build for Mesa?":            "builds",
+		"Do you have builds for Mesa?":             "meta",
+		"Do you have any builds for Mesa?":         "meta",
 	}
 	for question, want := range cases {
 		if got := profile.DetectFactType(question); got != want {

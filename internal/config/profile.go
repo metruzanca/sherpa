@@ -308,6 +308,17 @@ func (p *Profile) DetectFactType(text string) string {
 		"how are you built", "how do you work",
 		"help improve", "make you better", "write a guide",
 		"curated guide",
+		// Coverage questions ask what the bot has, not for one specific
+		// build. A plural "builds" routes to meta, while "do you have a
+		// build for Mesa" stays in the builds lane, where the build itself
+		// is the answer.
+		"warframes do you have", "frames do you have",
+		"warframes have builds", "frames have builds",
+		"warframes with builds", "frames with builds",
+		"builds do you have", "builds have you",
+		"do you have builds", "do you have any builds",
+		"how many builds", "list your builds", "your builds",
+		"build coverage",
 	}
 	for _, word := range metaWords {
 		if hasTerm(lower, word) {

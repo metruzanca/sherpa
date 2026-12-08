@@ -816,14 +816,18 @@ questions:
 
   - id: build-coverage-count
     question: How many Warframes do you have builds for?
-    fact_type: meta
     expect_guidance: [Sherpa Build Coverage]
     answer_terms: [42]
     max_chars: 500
 
   - id: build-coverage-list
     question: Which Warframes do you have builds for?
-    fact_type: meta
+    expect_guidance: [Sherpa Build Coverage]
+    answer_terms: [Xaku, Saryn, Mesa]
+    max_chars: 1200
+
+  - id: build-coverage-discord
+    question: what warframes do you have builds for?
     expect_guidance: [Sherpa Build Coverage]
     answer_terms: [Xaku, Saryn, Mesa]
     max_chars: 1200
