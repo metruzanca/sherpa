@@ -108,7 +108,6 @@ sources:
       - Riven_Mods
       - Riven_Mods/Patch_History
       - Riven_Splicer
-      - Riven_Disposition
       - Riven_Transmuter
       - Riven_Sliver
       - Kuva_(Resource)
@@ -262,7 +261,6 @@ sources:
       Riven_Mods: items
       Riven_Mods/Patch_History: mechanics
       Riven_Splicer: items
-      Riven_Disposition: mechanics
       Riven_Transmuter: items
       Riven_Sliver: items
       Kuva_(Resource): items

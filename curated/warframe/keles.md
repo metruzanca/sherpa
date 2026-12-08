@@ -23,7 +23,7 @@ The blueprint drops from Plains Commanders at 4.72%. That is about 21 kills for 
 
 ## Kuva Keles is the Lich version with a six-round burst
 
-Kuva Keles is the Lich variant and fires six rounds at once. It needs MR 15 and rolls a progenitor bonus. Base stats are 91.98 total damage, 35% crit chance, 3.5x crit multiplier, 30% status chance, and 3.50 bursts per second. It holds 100 rounds and reloads in 1.40 seconds. It reaches rank 40 after five Forma and has a 0.70 riven disposition.
+Kuva Keles is the Lich variant and fires six rounds at once. It needs MR 15 and rolls a progenitor bonus. Base stats are 91.98 total damage, 35% crit chance, 3.5x crit multiplier, 30% status chance, and 3.50 bursts per second. It holds 100 rounds and reloads in 1.40 seconds. It reaches rank 40 after five Forma.
 
 ## Build Keles for status and multishot, not crit
 
