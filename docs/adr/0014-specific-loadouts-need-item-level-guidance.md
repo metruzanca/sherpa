@@ -1,0 +1,7 @@
+# Specific loadouts need item-level guidance
+
+A Burston Prime build answer showed the gap. Every number in it was in the wiki chunks, but the mod list was assembled from a general rifle guide plus model-chosen mods. The answer looked sourced because the stats were sourced, yet the loadout was not. A prompt rule alone did not stop it, because the model could follow the general pattern and fill in the names.
+
+A specific loadout now needs Item-Level Guidance: a guide that names the item and most of the mods in the answer, or a guide tagged `build: true` for that item. A general guide gives the pattern in words, not a weapon-specific mod list. Every named item and every stat number in an answer must appear in the retrieved Chunks, item_data, or a tool result. A Grounding Check enforces this after generation. It retries once with the offending names and loadout called out, then returns a No-Source Reply if the answer still does not match.
+
+The check is deterministic and lives in the agent, not in the prompt. It uses the item table as its vocabulary, ignores social chat, fashion, meta, myth, screenshots, and live prices, and does not run on a reply that already refuses. The cost is more refusals and a second model call when an answer drifts. The benefit is that an answer cannot present model-chosen mods as a build. Coverage comes from writing and testing item-level guides, which is the same loop the rest of the corpus already uses.

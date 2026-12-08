@@ -108,6 +108,18 @@ _Avoid_: extension, addon
 A build reviewed and approved by the community, as opposed to an arbitrary public build.
 _Avoid_: user build, Overframe build
 
+**Tested Build**:
+A Curated Build tagged `build: true`, with exact mods and a play loop, presented as a verified loadout.
+_Avoid_: meta build, best build
+
+**Item-Level Guidance**:
+Curated Guidance that names a specific item and the mods or steps for that item, as opposed to a general pattern.
+_Avoid_: weapon guide, specific guide
+
+**Grounding Check**:
+The deterministic pass that compares an answer's item names, loadout, and stat numbers against the retrieved sources, retries once, then returns a No-Source Reply if they still do not match.
+_Avoid_: citation check, hallucination filter
+
 **User Memory**:
 The durable personal context Sherpa keeps for one Discord user across servers.
 _Avoid_: profile, history, context
