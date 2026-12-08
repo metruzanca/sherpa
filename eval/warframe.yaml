@@ -1149,6 +1149,37 @@ questions:
     answer_terms: [cap]
     max_chars: 600
 
+  - id: riven-grade-soma
+    question: I have a 2p1n Soma riven with +267.2% Damage, +138.7% Electricity and -31.7% Ammo Maximum. Are the rolls high?
+    fact_type: builds
+    expect_guidance: [Rivens]
+    expect_tool: true
+    answer_terms: [damage, ammo]
+    forbid_terms: [platinum]
+    max_chars: 900
+
+  - id: riven-picks-felarx
+    question: What stats should I look for on a Felarx riven?
+    fact_type: builds
+    expect_guidance: [Rivens]
+    expect_tool: true
+    answer_terms: [multishot, viral, crit]
+    max_chars: 900
+
+  - id: riven-grade-not-quality
+    question: My riven got an S grade, so its stats must be good for the weapon, right?
+    fact_type: builds
+    expect_guidance: [Rivens]
+    answer_terms: [not, weapon]
+    max_chars: 800
+
+  - id: riven-grade-old
+    question: Can you grade a riven I rolled before the disposition removal?
+    fact_type: builds
+    expect_guidance: [Rivens]
+    answer_terms: [disposition, cannot]
+    max_chars: 700
+
   - id: helminth-what-is
     question: How does the Helminth work?
     fact_type: builds

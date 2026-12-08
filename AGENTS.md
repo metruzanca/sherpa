@@ -50,7 +50,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 ## Architecture
 
 - `cmd/sherpa` is the entrypoint for the bot, ingest, eval, and backup. `internal/config` holds environment config and the game profile.
-- Data: `internal/kb` (SQLite, FTS5, sqlite-vec, hybrid search), `internal/ingest`, `internal/retrieve`, `internal/items`, `internal/source`, `internal/sources/*`.
+- Data: `internal/kb` (SQLite, FTS5, sqlite-vec, hybrid search), `internal/ingest`, `internal/retrieve`, `internal/items`, `internal/riven`, `internal/source`, `internal/sources/*`.
 - Model: `internal/llm` (OpenRouter chat and embeddings), `internal/agent` (prompt assembly, grounding, citation validation).
 - Surfaces: `internal/discord`, `internal/admin`, `internal/dashboard`, `internal/eval`.
 - The admin UI is a gothic app. Edit `internal/admin/app.gth`, run `go generate ./internal/admin`, and commit the generated `*_gothic.go` and `*_gothic.js`. Pin gothic in `go.mod`; never use a local `replace`, because Railway builds the pushed repo. Admin models must not name a field `Error`, because gothic lowers `.Error` selectors to JavaScript `.message`.
@@ -64,6 +64,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 - A matched guide drives structure, emphasis, and recommendation. Facts fill in current numbers, drops, and patches. Guidance never overrides facts.
 - Game facts come only from retrieved chunks or a live tool. If the corpus does not cover a fact, refuse. Model knowledge is not a source.
 - The in-world running jokes are lore, listed in `myth_items` in the game profile. A myth question is answered only from its `fact_type: myth` guide, never from WFCD or the wiki, and the item tool is withheld so a lookup miss cannot become a refusal. Keep the list short and explicit. This is the only exception to the refusal rule.
+- Riven grades come only from `grade_riven`, which assumes the 1.2x disposition after Hotfix 44.1.3 (22 October 2026). A riven rolled before then cannot be graded on current ranges. A grade is roll quality only and never says the stats suit the weapon. Recommended rolls come from the live Rolls & Resources sheet, with an embedded fallback; they are community advice, not game facts. Name the sheet and never link it. Never quote a specific rolled riven's price from its grade.
 - Live prices come only from `get_price`, `get_price_history`, and `get_market_activity`. Sell orders (the Sellers tab) are the only price source; the tools do not return a buy side, so never quote buy orders, flips, or price margins. Prices must respect rank, subtype, Ayatan star count, charges, and bulk per-trade pricing. Never guess, cache in the prompt, or use model memory.
 - Per-user memory is personal context only: platform, main, goals, playstyle. It never counts as a game fact and never overrides FACTS or GUIDANCE. Durable facts are saved with the `remember` tool, recent turns are stored automatically, and both are capped. `/memory` shows and clears them. Deleting a user purges their memory.
 - Item stats come only from WFCD `warframe-items` via `query_item_stats`, and every named item gets its deterministic WFCD lookup before the model answers.
