@@ -38,12 +38,6 @@ The armor formula is armor divided by armor plus 300. 300 armor is 50% reduction
 
 Past roughly 700 to 900 armor, another armor mod is usually worse than a damage reduction layer or more health.
 
-## Arcane Persistence caps damage at 500 a second
-
-Arcane Persistence at rank 5 caps incoming damage at 500 per second while your armor is at least 700, and it removes your shields. The cap applies after all other damage reduction, so armor and Adaptation still count.
-
-That turns health tanking into a level cap option on a frame that can reach 700 armor. It is not a low level arcane, because giving up shields gives up the shield gate.
-
 ## Shields suit high shield and low armor frames
 
 Shields take 50% less damage and get nothing from armor. A frame with high base shields and low armor is better off modding shields than health, while a frame with heavy armor should build health.
@@ -79,3 +73,5 @@ It suits any frame that does not already have invulnerability, and it is the sta
 One layer alone is fragile. Health with armor and a heal, shields with a fast gate, Overguard with a health plan, or invisibility with Rolling Guard as the backup.
 
 Three layers that do different jobs beat three mods on one. If the frame already has crowd control that stops enemies attacking, that is a layer, and it may free the slots you were about to spend on health.
+
+A frame that already holds 700 Armor can turn the health layer into a level cap layer with Arcane Persistence. Level Cap Survival covers that trade and the frames that make it work.
