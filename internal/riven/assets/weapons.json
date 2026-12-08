@@ -1,0 +1,3788 @@
+[
+  {
+    "name": "Acceltra",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Acceltra Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Ack & Brunt",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Acrid",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Aegrit",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Aeolak",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Afentis",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Afentis Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Afuris",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Afuris Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Akarius",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Akarius Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Akaten",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Akbolto",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Akbolto Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Akbronco",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Akbronco Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Akjagara",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Akjagara Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Aklato",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Aklex",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Aklex Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Akmagnus",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Akmagnus Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Aksomati",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Aksomati Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Aksondol",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Akstiletto",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Akstiletto Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Akvasto",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Akvasto Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Akzani",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Alternox",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Alternox Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Amanata",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Ambassador",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Amphis",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Amprex",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Angstrum",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Anku",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Ankyros",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Ankyros Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Arbucep",
+    "class": "archgun",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Arca Plasmor",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nnnyyyyv"
+  },
+  {
+    "name": "Arca Scisco",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyyyyyyv"
+  },
+  {
+    "name": "Arca Titron",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Argo & Vel",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Argonak",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Artax",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnnvvvyn"
+  },
+  {
+    "name": "Arum Spinosa",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Astilla",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Astilla Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Athodai",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Athodai Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Atomos",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Atterax",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Attica",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "AX-52",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Azima",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Azothane",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Balla (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Ballistica",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Ballistica Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Basmu",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Batoten",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Battacor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Baza",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Baza Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Bo",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Bo Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Boar",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Boar Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Boltace",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Bolto",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Boltor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Boltor Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Brakk",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Braton",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Braton Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Braton Vandal",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Broken Scepter",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Broken War",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Bronco",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Bronco Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Bubonico",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Burst Laser",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynvvvyn"
+  },
+  {
+    "name": "Burst Laser Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynvvvyn"
+  },
+  {
+    "name": "Burston",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Burston Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Buzlok",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Cadus",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Cantare",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Carmine Penta",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Cassowar",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Castanas",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Catabolyst",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Catchmoon (Kitgun)",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Caustacyst",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Cedo",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Cedo Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Ceramic Dagger",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Cerata",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Cernos",
+    "class": "rifle",
+    "bow": true,
+    "ips": "yvvyyyyy"
+  },
+  {
+    "name": "Cernos Prime",
+    "class": "rifle",
+    "bow": true,
+    "ips": "yvvyyyyy"
+  },
+  {
+    "name": "Cestra",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Ceti Lacera",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Cinta",
+    "class": "rifle",
+    "bow": true,
+    "ips": "nyn"
+  },
+  {
+    "name": "Cobra & Crane",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Cobra & Crane Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Coda Bassocyst",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Coda Bubonico",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Coda Catabolyst",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Coda Caustacyst",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Coda Hema",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nvvyyyyy"
+  },
+  {
+    "name": "Coda Hirudo",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Coda Mire",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Coda Motovore",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Coda Pathocyst",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Coda Pox",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Coda Sporothrix",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Coda Synapse",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Coda Tysis",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Convectrix",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Corinth",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Corinth Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Cortege",
+    "class": "archgun",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Corufell",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Corufell Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Corvas",
+    "class": "archgun",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Corvas Prime",
+    "class": "archgun",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Cronus",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Cryotra",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynnvvvyy"
+  },
+  {
+    "name": "Cyanex",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Cyath (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Cycron",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Cyngas",
+    "class": "archgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Daikyu",
+    "class": "rifle",
+    "bow": true,
+    "ips": "yyy"
+  },
+  {
+    "name": "Daikyu Prime",
+    "class": "rifle",
+    "bow": true,
+    "ips": "yyy"
+  },
+  {
+    "name": "Dakra Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dark Dagger",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Dark Split-Sword",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Dark Sword",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Deconstructor",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Deconstructor Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Dehtat (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Dera",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Dera Vandal",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Despair",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Destreza",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Destreza Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Deth Machine Rifle",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnyvvvyn"
+  },
+  {
+    "name": "Deth Machine Rifle Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnyvvvyn"
+  },
+  {
+    "name": "Detron",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Dex Dakra",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dex Furis",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Dex Nikana",
+    "class": "melee",
+    "bow": false,
+    "ips": "??y"
+  },
+  {
+    "name": "Dex Sybaris",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Dokrahm (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Dorrclave",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dragon Nikana",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Drakgoon",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dread",
+    "class": "rifle",
+    "bow": true,
+    "ips": "vvyyyyyy"
+  },
+  {
+    "name": "Dual Cestra",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Dual Cleavers",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dual Coda Torxica",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Dual Decurion",
+    "class": "archgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Dual Ether",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dual Heat Swords",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dual Ichor",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Dual Kamas",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dual Kamas Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dual Keres",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Dual Keres Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Dual Raza",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dual Skana",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dual Toxocyst",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Dual Viciss",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Dual Zoren",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Dual Zoren Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Edun",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "EFV-5 Jupiter",
+    "class": "rifle",
+    "bow": false,
+    "ips": "?yy"
+  },
+  {
+    "name": "EFV-8 Mars",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yy?"
+  },
+  {
+    "name": "Ekhein",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Embolist",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Endura",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Enkaus",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Epitaph",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Epitaph Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Ether Daggers",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Ether Reaper",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Ether Sword",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Euphona Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Evensong",
+    "class": "rifle",
+    "bow": true,
+    "ips": "nny"
+  },
+  {
+    "name": "Exergis",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Falcor",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Fang",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Fang Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Felarx",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Ferrox",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Fluctus",
+    "class": "archgun",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Flux Rifle",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Fragor",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Fragor Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Fulmin",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Fulmin Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Furax",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Furax Wraith",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Furis",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Fusilai",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Galariak Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Galatine",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Galatine Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Galvacord",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Gammacor",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Gazal Machete",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Gaze (Kitgun)",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Ghoulsaw",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Glaive",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Glaive Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Glaxion",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Glaxion Vandal",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Gorgon",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Gorgon Wraith",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Gotva Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Grakata",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Gram",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Gram Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Grattler",
+    "class": "archgun",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Grimoire",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnnnynvy"
+  },
+  {
+    "name": "Grinlok",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Guandao",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Guandao Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Gunsen",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Gunsen Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Haalvu",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Halikar",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Halikar Wraith",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Harmony",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Harpak",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vynyyyyy"
+  },
+  {
+    "name": "Hate",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Heat Dagger",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Heat Sword",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Hek",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Heliocor",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Helstrum",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynnvvvyy"
+  },
+  {
+    "name": "Hema",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nvvyyyyy"
+  },
+  {
+    "name": "Hespar",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Higasa",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Hikou",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Hikou Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Hind",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Hirudo",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Hystrix",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Hystrix Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Ignis",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Ignis Wraith",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Imperator",
+    "class": "archgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Imperator Vandal",
+    "class": "archgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Innodem",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Jat Kittag",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Jat Kusar",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Javlok",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Jaw Sword",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Kama",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Karak",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Karak Wraith",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Karyst",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Karyst Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Keratinos",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Kesheg",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Kestrel",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Kestrel Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Knell",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Knell Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Kogake",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Kogake Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Kohm",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Kohmak",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Komorex",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Kompressa",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Kompressa Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Korrudo",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Korumm",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Kraken",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Kreska",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Krohkur",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Kronen",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Kronen Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Kronsh (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Kulstar",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Kunai",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Kuva Ayanga",
+    "class": "archgun",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Kuva Brakk",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Kuva Bramma",
+    "class": "rifle",
+    "bow": true,
+    "ips": "ynn"
+  },
+  {
+    "name": "Kuva Chakkhurr",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Kuva Drakgoon",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Kuva Ghoulsaw",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Kuva Grattler",
+    "class": "archgun",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Kuva Hek",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Kuva Hind",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Kuva Karak",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Kuva Kohm",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Kuva Kraken",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Kuva Nukor",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Kuva Ogris",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vnnyyyyy"
+  },
+  {
+    "name": "Kuva Quartakk",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Kuva Seer",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Kuva Shildeg",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Kuva Sobek",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Kuva Tonkor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vynyyyyy"
+  },
+  {
+    "name": "Kuva Twin Stubbas",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Kuva Zarr",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yvvyyyyy"
+  },
+  {
+    "name": "Lacera",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Lacerten",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Laetum",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Lanka",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vnnyyyyy"
+  },
+  {
+    "name": "Larkspur",
+    "class": "archgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Larkspur Prime",
+    "class": "archgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Laser Rifle",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvvvvyy"
+  },
+  {
+    "name": "Lato",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Lato Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Lato Vandal",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Latron",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Latron Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Latron Wraith",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Lecta",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Lenz",
+    "class": "rifle",
+    "bow": true,
+    "ips": "ynn"
+  },
+  {
+    "name": "Lesion",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Lex",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Lex Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Machete",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Machete Wraith",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Magistar",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Magnus",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Magnus Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Mandonel",
+    "class": "archgun",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Mara Detron",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Marelok",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Masseter",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Masseter Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Mausolon",
+    "class": "archgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Mewan (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Mios",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Mire",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Miter",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vnyyyyyy"
+  },
+  {
+    "name": "MK1-Bo",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "MK1-Braton",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "MK1-Furax",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "MK1-Furis",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "MK1-Kunai",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "MK1-Paris",
+    "class": "rifle",
+    "bow": true,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "MK1-Strun",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Morgha",
+    "class": "archgun",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Multron",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nynvvvyn"
+  },
+  {
+    "name": "Mutalist Cernos",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yvvyyyyy"
+  },
+  {
+    "name": "Mutalist Quanta",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Nagantaka",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Nagantaka Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Nami Skyla",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Nami Skyla Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Nami Solo",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Nataruk",
+    "class": "rifle",
+    "bow": true,
+    "ips": "nyn"
+  },
+  {
+    "name": "Nepheri",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Nikana",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Nikana Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Ninkondi",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Ninkondi Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Nukor",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Nunchasa",
+    "class": "rifle",
+    "bow": true,
+    "ips": "yyy"
+  },
+  {
+    "name": "Obex",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Ocucor",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Ogris",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vnnyyyyy"
+  },
+  {
+    "name": "Ohma",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Okina",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Okina Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Onos",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Ooltha (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Opticor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Opticor Vandal",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Orthos",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Orthos Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Orvius",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Pandero",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Pandero Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Pangolin Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Pangolin Sword",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Panthera",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vnyyyyyy"
+  },
+  {
+    "name": "Panthera Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vnyyyyyy"
+  },
+  {
+    "name": "Paracesis",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Paracyst",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vvvyyyyy"
+  },
+  {
+    "name": "Paris",
+    "class": "rifle",
+    "bow": true,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Paris Prime",
+    "class": "rifle",
+    "bow": true,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Pathocyst",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Pennant",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Penta",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Perigale",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyyyyyyv"
+  },
+  {
+    "name": "Perigale Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyyyyyyv"
+  },
+  {
+    "name": "Phaedra",
+    "class": "archgun",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Phage",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Phantasma",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Phantasma Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Phenmor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Plague Keewar (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Plague Kripath (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Plasma Sword",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Plinx",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Pox",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Praedos",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Pride",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Prime Laser Rifle",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvvvvyy"
+  },
+  {
+    "name": "Prisma Angstrum",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Prisma Burst Laser",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nynvvvyn"
+  },
+  {
+    "name": "Prisma Dual Cleavers",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Prisma Dual Decurions",
+    "class": "archgun",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Prisma Gorgon",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Prisma Grakata",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Prisma Grinlok",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Prisma Lenz",
+    "class": "rifle",
+    "bow": true,
+    "ips": "ynn"
+  },
+  {
+    "name": "Prisma Machete",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Prisma Obex",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Prisma Ohma",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Prisma Skana",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Prisma Tetra",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Prisma Twin Gremlins",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Proboscis Cernos",
+    "class": "rifle",
+    "bow": true,
+    "ips": "yny"
+  },
+  {
+    "name": "Prova",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Prova Vandal",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Pulmonars",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Pupacyst",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Purgator 1",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Pyrana",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Pyrana Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Quanta",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Quanta Vandal",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Quartakk",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Quassus",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Quassus Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Quatz",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Quellor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Rabvee (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Rakta Ballistica",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Rakta Cernos",
+    "class": "rifle",
+    "bow": true,
+    "ips": "yvvyyyyy"
+  },
+  {
+    "name": "Rakta Dark Dagger",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Rattleguts (Kitgun)",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Rauta",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Reaper Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Reconifex",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Redeemer",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Redeemer Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Riot-848",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Ripkas",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Rubico",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Rubico Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Rumblejack",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Ruvox",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Sagek Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Sampotes",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Sancti Castanas",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Sancti Magistar",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Sancti Tigris",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Sarofang",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Sarofang Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Sarpa",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Scindo",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Scindo Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Scoliac",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Scourge",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Scourge Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Scyotid",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Secura Dual Cestra",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Secura Lecta",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Secura Penta",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Seer",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Sepfahn (Zaw)",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Sepulcrum",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Serro",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Shaku",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Shedu",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Sheev",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Sibear",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Sicarus",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Sicarus Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Sigma & Octantis",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Silva & Aegis",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Silva & Aegis Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Simulor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yvvyyyyy"
+  },
+  {
+    "name": "Skana",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Skana Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Skiajati",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Slaytra",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Snipetron",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Snipetron Vandal",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Sobek",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Soma",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Soma Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Sonicor",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Spectra",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Spectra Vandal",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Spinnerex",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Spira",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Spira Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Sporelacer (Kitgun)",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Sporothrix",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Stahlta",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Staticor",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Steflos",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Steflos Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Stinger",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vvvvvvyy"
+  },
+  {
+    "name": "Stradavar",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Stradavar Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Stropha",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Strun",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Strun Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Strun Wraith",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Stubba",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Stug",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Sun & Moon",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Supra",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Supra Vandal",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Sweeper",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynnvvyyn"
+  },
+  {
+    "name": "Sweeper Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "ynnvvyyn"
+  },
+  {
+    "name": "Syam",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Sybaris",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Sybaris Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Sydon",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Synapse",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Synoid Gammacor",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Synoid Heliocor",
+    "class": "melee",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Synoid Simulor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yvvyyyyy"
+  },
+  {
+    "name": "Tak & Lug",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Talons",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Tatsu",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tatsu Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tazicor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnnvvvyy"
+  },
+  {
+    "name": "Tekko",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Tekko Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Telos Akbolto",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Telos Boltace",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Telos Boltor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Tenet Agendus",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tenet Arca Plasmor",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nnnyyyyv"
+  },
+  {
+    "name": "Tenet Cycron",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tenet Detron",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Tenet Diplos",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Tenet Envoy",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Tenet Exec",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Tenet Ferrox",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Tenet Flux Rifle",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Tenet Glaxion",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Tenet Grigori",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Tenet Livia",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Tenet Plinx",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Tenet Quanta",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Tenet Spirex",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tenet Tetra",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Tenora",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tenora Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tetra",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vyvyyyyy"
+  },
+  {
+    "name": "Thalys",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Thornbak",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tiberon",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Tiberon Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Tigris",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Tigris Prime",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Tipedo",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Tipedo Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Tombfinger (Kitgun)",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Tonbo",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Tonkkatt",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Tonkor",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vynyyyyy"
+  },
+  {
+    "name": "Torid",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Trumna",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Trumna Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Twin Basolk",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Twin Grakatas",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyyyyyyv"
+  },
+  {
+    "name": "Twin Gremlins",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Twin Kohmak",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Twin Krohkur",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Twin Rogga",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Twin Vipers",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Twin Vipers Wraith",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Tysis",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Vadarya Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnnyyyyv"
+  },
+  {
+    "name": "Vastilok",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Vasto",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Vasto Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nnyyyyyv"
+  },
+  {
+    "name": "Vaykor Hek",
+    "class": "shotgun",
+    "bow": false,
+    "ips": "nynyyyyv"
+  },
+  {
+    "name": "Vaykor Marelok",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Vaykor Sydon",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Vectis",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Vectis Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Veldt",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Velocitus",
+    "class": "archgun",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Velox",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyyyyyyv"
+  },
+  {
+    "name": "Velox Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "nyyyyyyv"
+  },
+  {
+    "name": "Venato",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Venato Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Venka",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Venka Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Verdilac",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Verglas",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnnvvvyn"
+  },
+  {
+    "name": "Verglas Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnnvvvyn"
+  },
+  {
+    "name": "Vericres",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Vermisplicer (Kitgun)",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Vesper 77",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Vinquibus",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Vinquibus (melee)",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Viper",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Viper Wraith",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynnyyyyv"
+  },
+  {
+    "name": "Vitrica",
+    "class": "melee",
+    "bow": false,
+    "ips": "yyy"
+  },
+  {
+    "name": "Volnus",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Volnus Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Vulcax",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nnnvvvyn"
+  },
+  {
+    "name": "Vulkar",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Vulkar Wraith",
+    "class": "rifle",
+    "bow": false,
+    "ips": "ynn"
+  },
+  {
+    "name": "Vulklok",
+    "class": "rifle",
+    "bow": false,
+    "ips": "vnnvvvyy"
+  },
+  {
+    "name": "War",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "War Prime",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Wolf Sledge",
+    "class": "melee",
+    "bow": false,
+    "ips": "yny"
+  },
+  {
+    "name": "Wrath",
+    "class": "melee",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Xoris",
+    "class": "melee",
+    "bow": false,
+    "ips": "nyy"
+  },
+  {
+    "name": "Zakti",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Zakti Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yyn"
+  },
+  {
+    "name": "Zarr",
+    "class": "rifle",
+    "bow": false,
+    "ips": "yvvyyyyy"
+  },
+  {
+    "name": "Zenistar",
+    "class": "melee",
+    "bow": false,
+    "ips": "nnn"
+  },
+  {
+    "name": "Zenith",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nny"
+  },
+  {
+    "name": "Zhuge",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Zhuge Prime",
+    "class": "rifle",
+    "bow": false,
+    "ips": "nyn"
+  },
+  {
+    "name": "Zylok",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Zylok Prime",
+    "class": "pistol",
+    "bow": false,
+    "ips": "ynyyyyyv"
+  },
+  {
+    "name": "Zymos",
+    "class": "pistol",
+    "bow": false,
+    "ips": "yynyyyyv"
+  }
+]
