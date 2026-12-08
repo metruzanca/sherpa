@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -326,6 +327,41 @@ func TestMessageLink(t *testing.T) {
 	}
 	if messageLink("", "2", "3") != "" {
 		t.Fatal("expected empty link without a guild")
+	}
+}
+
+func TestKeepTypingRefreshes(t *testing.T) {
+	var calls atomic.Int64
+	stop := keepTyping(func() error {
+		calls.Add(1)
+		return nil
+	}, 10*time.Millisecond)
+	defer stop()
+
+	eventually := func(want int64) bool {
+		deadline := time.Now().Add(time.Second)
+		for time.Now().Before(deadline) {
+			if calls.Load() >= want {
+				return true
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		return false
+	}
+
+	if !eventually(1) {
+		t.Fatal("expected an immediate typing indicator")
+	}
+	if !eventually(2) {
+		t.Fatal("expected the typing indicator to refresh")
+	}
+
+	stop()
+	stop() // stopping twice must be safe.
+	after := calls.Load()
+	time.Sleep(40 * time.Millisecond)
+	if got := calls.Load(); got != after {
+		t.Fatalf("typing kept refreshing after stop: %d more calls", got-after)
 	}
 }
 

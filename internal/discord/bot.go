@@ -562,6 +562,33 @@ func (b *Bot) sendBetaNoticeEphemeral(s *discordgo.Session, i *discordgo.Interac
 	}
 }
 
+// typingRefresh is how often keepTyping repeats the indicator. Discord drops
+// the indicator a few seconds after the last typing event, so this has to be
+// shorter than the agent takes to answer.
+const typingRefresh = 3 * time.Second
+
+// keepTyping shows the typing indicator now and refreshes it until stop,
+// because Discord drops the indicator after a few seconds.
+func keepTyping(send func() error, interval time.Duration) (stop func()) {
+	done := make(chan struct{})
+	var once sync.Once
+	stop = func() { once.Do(func() { close(done) }) }
+	go func() {
+		_ = send()
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				_ = send()
+			}
+		}
+	}()
+	return stop
+}
+
 // messageLink is a Discord jump link, so a log line opens the source message.
 func messageLink(guildID, channelID, messageID string) string {
 	if guildID == "" || channelID == "" || messageID == "" {
@@ -683,6 +710,11 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		go b.sendBetaNoticeDM(s, m.Author.ID)
 	}
 
+	// Start the indicator before the queue wait so a queued question still
+	// looks alive, and keep it refreshed while the agent works.
+	stopTyping := keepTyping(func() error { return s.ChannelTyping(m.ChannelID) }, typingRefresh)
+	defer stopTyping()
+
 	select {
 	case b.sem <- struct{}{}:
 		defer func() { <-b.sem }()
@@ -696,13 +728,12 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 			"link", link,
 			"wait", b.Config.QueueWait,
 		)
+		stopTyping()
 		if allow(b.busy, m.ChannelID) {
 			b.reply(s, m, "I'm handling a lot of questions right now. Give me a moment and try again.")
 		}
 		return
 	}
-
-	_ = s.ChannelTyping(m.ChannelID)
 
 	query := retrievalQuery(prompt, referenced)
 	if b.Profile != nil {
@@ -753,6 +784,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		b.errors.Add(1)
 		b.recordGuildError(m.GuildID, err)
 		log.Error("retrieval failed", "err", err, "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
+		stopTyping()
 		b.reply(s, m, "I hit a problem looking that up. Try again in a moment.")
 		return
 	}
@@ -818,6 +850,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 			"retrieval", retrievalDone.Sub(start),
 			"agent", agentDone.Sub(agentStart),
 		)
+		stopTyping()
 		if llm.IsKeyError(err) {
 			b.reply(s, m, b.keyErrorMessage())
 		} else {
@@ -838,9 +871,11 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 			"agent", agentDone.Sub(agentStart),
 			"tool_calls", response.ToolCalls,
 		)
+		stopTyping()
 		b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
 		return
 	}
+	stopTyping()
 	last := b.reply(s, m, response.Text)
 	b.registerAnswer(s, m.GuildID, m.ChannelID, prompt, last)
 	b.saveTrace(m.GuildID, m.ChannelID, prompt, query, factType, result, trace, &response, last)
