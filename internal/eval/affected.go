@@ -93,6 +93,7 @@ func corePath(file string) bool {
 		"internal/llm/",
 		"internal/price/",
 		"internal/retrieve/",
+		"internal/riven/",
 		"internal/source/",
 		"internal/sources/",
 		"internal/worldstate/",

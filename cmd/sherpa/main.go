@@ -28,6 +28,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/llm"
 	"github.com/metruzanca/sherpa/internal/price"
 	"github.com/metruzanca/sherpa/internal/retrieve"
+	"github.com/metruzanca/sherpa/internal/riven"
 	"github.com/metruzanca/sherpa/internal/source"
 	"github.com/metruzanca/sherpa/internal/sources/curated"
 	"github.com/metruzanca/sherpa/internal/sources/mediawiki"
@@ -1040,6 +1041,15 @@ func newAgent(profile *config.Profile, key string, live bool) *agent.Agent {
 		if market, ok := ai.Prices.(*price.WarframeMarket); ok {
 			market.ProxyURL = config.String("PRICE_PROXY_URL")
 			market.ForceIPv6 = config.Bool("PRICE_FORCE_IPV6")
+		}
+	}
+	rivenService, err := riven.NewService(riven.Config{})
+	if err != nil {
+		log.Warn("riven service unavailable", "err", err)
+	} else {
+		ai.Rivens = rivenService
+		if live {
+			rivenService.Start(context.Background())
 		}
 	}
 	if live {

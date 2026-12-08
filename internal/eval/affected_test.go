@@ -47,6 +47,7 @@ func TestAffectedQuestionsCorePathsSelectAll(t *testing.T) {
 		"internal/retrieve/retrieve.go",
 		"internal/agent/agent.go",
 		"internal/ingest/ingest.go",
+		"internal/riven/grade.go",
 		"internal/sources/warframe/warframe.go",
 		"config/warframe.yaml",
 		"eval/warframe.yaml",

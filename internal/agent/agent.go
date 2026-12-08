@@ -15,6 +15,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
 	"github.com/metruzanca/sherpa/internal/price"
+	"github.com/metruzanca/sherpa/internal/riven"
 	"github.com/metruzanca/sherpa/internal/worldstate"
 )
 
@@ -45,6 +46,12 @@ type WorldStateQuerier interface {
 	WorldState(ctx context.Context, topic, query, platform string, now time.Time) (worldstate.StateResult, error)
 }
 
+// RivenService grades riven cards and serves recommended rolls.
+type RivenService interface {
+	Grade(req riven.GradeRequest) (riven.GradeReport, error)
+	Picks(req riven.PicksRequest) (riven.PicksReport, error)
+}
+
 // MemoryStore stores durable personal facts about a user.
 type MemoryStore interface {
 	RememberFact(ctx context.Context, userID, fact string, limits kb.MemoryLimits) (bool, error)
@@ -64,6 +71,7 @@ type Agent struct {
 	Devstreams     DevstreamQuerier
 	Vendors        VendorQuerier
 	Worldstate     WorldStateQuerier
+	Rivens         RivenService
 	Memory         MemoryStore
 	MemoryLimits   kb.MemoryLimits
 
@@ -476,6 +484,18 @@ func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (st
 			return toolError("invalid item stats arguments"), nil
 		}
 		return a.runItemTool(ctx, args)
+	case "grade_riven":
+		var args gradeRivenArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid riven grade arguments"), nil
+		}
+		return a.runGradeRiven(ctx, args)
+	case "riven_picks":
+		var args rivenPicksArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid riven picks arguments"), nil
+		}
+		return a.runRivenPicks(ctx, args)
 	case "search_devstreams":
 		var args devstreamArgs
 		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
@@ -1143,6 +1163,9 @@ func (a *Agent) tools(req Request) []llm.Tool {
 	if a.Worldstate != nil {
 		tools = append(tools, worldStateTool())
 	}
+	if a.Rivens != nil && !req.Myth {
+		tools = append(tools, gradeRivenTool(), rivenPicksTool())
+	}
 	if a.memoryEnabled(req) {
 		tools = append(tools, rememberTool())
 		if len(req.Memory) > 0 {
@@ -1171,6 +1194,9 @@ func (a *Agent) systemPrompt(req Request) string {
 			parts = append(parts, rules)
 		}
 		if rules := a.vendorRules(); rules != "" {
+			parts = append(parts, rules)
+		}
+		if rules := a.rivenRules(); rules != "" {
 			parts = append(parts, rules)
 		}
 		if guidance != "" {
@@ -1371,6 +1397,9 @@ Images:
 		prompt += rules
 	}
 	if rules := a.vendorRules(); rules != "" {
+		prompt += rules
+	}
+	if rules := a.rivenRules(); rules != "" {
 		prompt += rules
 	}
 	if a.Devstreams != nil {

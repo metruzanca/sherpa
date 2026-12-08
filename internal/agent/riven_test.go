@@ -1,0 +1,208 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/metruzanca/sherpa/internal/config"
+	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/llm"
+	"github.com/metruzanca/sherpa/internal/riven"
+)
+
+type fakeRivens struct {
+	grade riven.GradeRequest
+	picks riven.PicksRequest
+}
+
+func (f *fakeRivens) Grade(req riven.GradeRequest) (riven.GradeReport, error) {
+	f.grade = req
+	return riven.GradeReport{
+		Weapon:  req.Weapon.Name,
+		Class:   req.Weapon.Class,
+		Shape:   "2p1n (++-)",
+		ModRank: riven.MaxRank,
+		Stats: []riven.StatReport{{
+			Stat: "Damage", StatID: "damage", Shown: "+267.2%", Side: "positive",
+			Range: "+236.4% to +288.9%", Roll: "+9.1%", Grade: "A+", Possible: true,
+		}},
+	}, nil
+}
+
+func (f *fakeRivens) Picks(req riven.PicksRequest) (riven.PicksReport, error) {
+	f.picks = req
+	return riven.PicksReport{
+		Weapon: req.Weapon.Name,
+		Class:  req.Weapon.Class,
+		TopRoll: riven.TopRollReport{
+			Positives: []string{"Multishot", "Viral", "Toxin"},
+			Negative:  "Critical Chance",
+		},
+	}, nil
+}
+
+type rivenItems struct {
+	items []kb.Item
+}
+
+func (f rivenItems) QueryItems(_ context.Context, _ kb.ItemQuery) ([]kb.Item, error) {
+	return f.items, nil
+}
+
+func (f rivenItems) CountItems(_ context.Context, _ kb.ItemQuery) (int, error) {
+	return len(f.items), nil
+}
+
+func somaPrime() kb.Item {
+	return kb.Item{
+		Name:     "Soma Prime",
+		Category: "Primary",
+		ItemType: "Rifle",
+		WikiURL:  "https://wiki.warframe.com/w/Soma/Prime",
+	}
+}
+
+func TestRivenToolsOffered(t *testing.T) {
+	a := &Agent{Rivens: &fakeRivens{}}
+	names := map[string]bool{}
+	for _, tool := range a.tools(Request{}) {
+		if tool.Function != nil {
+			names[tool.Function.Name] = true
+		}
+	}
+	if !names["grade_riven"] || !names["riven_picks"] {
+		t.Fatalf("riven tools missing from %v", names)
+	}
+	for _, tool := range a.tools(Request{Myth: true}) {
+		if tool.Function != nil && (tool.Function.Name == "grade_riven" || tool.Function.Name == "riven_picks") {
+			t.Fatalf("myth request must not offer %s", tool.Function.Name)
+		}
+	}
+}
+
+func TestGradeRivenToolDispatch(t *testing.T) {
+	fake := &fakeRivens{}
+	a := &Agent{Items: rivenItems{items: []kb.Item{somaPrime()}}, Rivens: fake}
+	content, urls := a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "grade_riven",
+			Arguments: `{"weapon":"Soma Prime","stats":[{"stat":"Damage","value":"+267.2%"},{"stat":"Electricity","value":"+138.7%"},{"stat":"Ammo Maximum","value":"-31.7%"}],"shape":"2p1n"}`,
+		},
+	})
+	if !strings.Contains(content, `"grade":"A+"`) {
+		t.Fatalf("unexpected riven grade %q", content)
+	}
+	if len(urls) != 1 || urls[0] != "https://wiki.warframe.com/w/Soma/Prime" {
+		t.Fatalf("unexpected allowed URLs %q", urls)
+	}
+	if fake.grade.Weapon.Name != "Soma Prime" || fake.grade.Weapon.Class != riven.Rifle {
+		t.Fatalf("weapon was not resolved: %+v", fake.grade.Weapon)
+	}
+	if fake.grade.Shape != "2p1n" || len(fake.grade.Stats) != 3 {
+		t.Fatalf("request was not passed through: %+v", fake.grade)
+	}
+	if fake.grade.RankSet {
+		t.Fatal("rank should be unset when omitted")
+	}
+}
+
+func TestGradeRivenToolRank(t *testing.T) {
+	fake := &fakeRivens{}
+	a := &Agent{Items: rivenItems{items: []kb.Item{somaPrime()}}, Rivens: fake}
+	_, _ = a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "grade_riven",
+			Arguments: `{"weapon":"Soma Prime","rank":0,"stats":[{"stat":"Damage","value":"+29.7%"},{"stat":"Electricity","value":"+15.4%"},{"stat":"Ammo Maximum","value":"-3.5%"}]}`,
+		},
+	})
+	if !fake.grade.RankSet || fake.grade.Rank != 0 {
+		t.Fatalf("rank 0 was not passed through: %+v", fake.grade)
+	}
+}
+
+func TestRivenPicksToolDispatch(t *testing.T) {
+	fake := &fakeRivens{}
+	a := &Agent{Items: rivenItems{items: []kb.Item{somaPrime()}}, Rivens: fake}
+	content, urls := a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "riven_picks",
+			Arguments: `{"weapon":"Soma Prime"}`,
+		},
+	})
+	if !strings.Contains(content, "Multishot") {
+		t.Fatalf("unexpected picks %q", content)
+	}
+	if len(urls) != 1 {
+		t.Fatalf("unexpected allowed URLs %q", urls)
+	}
+	if fake.picks.Weapon.Name != "Soma Prime" {
+		t.Fatalf("weapon was not resolved: %+v", fake.picks.Weapon)
+	}
+}
+
+func TestRivenToolUnknownWeapon(t *testing.T) {
+	a := &Agent{Rivens: &fakeRivens{}}
+	content, _ := a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "riven_picks",
+			Arguments: `{"weapon":"Definitely Not A Weapon"}`,
+		},
+	})
+	if !strings.Contains(content, "no weapon found") {
+		t.Fatalf("unexpected unknown-weapon result %q", content)
+	}
+}
+
+func TestRivenToolUnreleased(t *testing.T) {
+	item := somaPrime()
+	item.Unreleased = true
+	a := &Agent{Items: rivenItems{items: []kb.Item{item}}, Rivens: &fakeRivens{}}
+	content, _ := a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "riven_picks",
+			Arguments: `{"weapon":"Soma Prime"}`,
+		},
+	})
+	if !strings.Contains(content, "not obtainable") {
+		t.Fatalf("unexpected unreleased result %q", content)
+	}
+}
+
+func TestRivenRulesPresent(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+		Rivens:   &fakeRivens{},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{"Riven rules:", "grade_riven", "22 October 2026", "not a rule"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q", want)
+		}
+	}
+}
+
+func TestRivenRulesAbsentWithoutService(t *testing.T) {
+	a := &Agent{MaxChars: 2000, Profile: &config.Profile{Game: config.GameConfig{Name: "warframe"}}}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	if strings.Contains(prompt, "Riven rules:") {
+		t.Fatal("ordinary prompt should not carry riven rules without the service")
+	}
+}
+
+func TestRivenToolErrorIsJSON(t *testing.T) {
+	a := &Agent{Rivens: &fakeRivens{}}
+	content, _ := a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{Name: "grade_riven", Arguments: `{"weapon":"","stats":[]}`},
+	})
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(content), &payload); err != nil {
+		t.Fatalf("tool error is not JSON: %q", content)
+	}
+	if payload["error"] == nil {
+		t.Fatalf("tool error is missing its message: %q", content)
+	}
+}
