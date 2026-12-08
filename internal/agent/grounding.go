@@ -274,6 +274,13 @@ func hasStatClaim(text string) bool {
 	return statClaimPattern.MatchString(text)
 }
 
+// IsRefusal reports whether a reply is one of the canned refusal phrasings.
+// The trace uses it to mark an answer as a refusal without re-deriving the
+// phrase list.
+func IsRefusal(text string) bool {
+	return isRefusal(text)
+}
+
 func isRefusal(text string) bool {
 	lower := strings.ToLower(text)
 	for _, phrase := range []string{

@@ -55,6 +55,40 @@ type Options struct {
 	// Context holds recent conversation turns, oldest first. Only their titles
 	// reach the fact query, so a follow-up keeps the subject of earlier turns.
 	Context []string
+	// Trace, when set, records the decisions behind this retrieval. It is for
+	// diagnosing a wrong answer: which titles resolved, which guides were
+	// rejected by score, and what the fact lane returned. Nil costs nothing.
+	Trace *Trace
+}
+
+// Trace records one retrieval for diagnosis. It is filled only when the caller
+// passes Options.Trace, so the answer path pays no cost.
+type Trace struct {
+	Query         string
+	FactQuery     string
+	FactType      string
+	UseGuidance   bool
+	Myth          bool
+	Embedded      bool
+	Deprecated    []string
+	Mentioned     []string
+	ContextTitles []string
+	Anchors       []string
+	Guidance      []TraceHit
+	Rejected      []TraceHit
+	Facts         []TraceHit
+	Items         []string
+	Warnings      []string
+	Weak          bool
+}
+
+// TraceHit is one chunk a lane considered, with the score that decided it.
+type TraceHit struct {
+	Title     string
+	Heading   string
+	Role      string
+	Relevance float64
+	Score     float64
 }
 
 // Result is one two-lane retrieval.
@@ -115,6 +149,15 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	if strings.TrimSpace(opts.Query) == "" {
 		return result, fmt.Errorf("empty retrieval query")
 	}
+	trace := opts.Trace
+	if trace != nil {
+		trace.Query = opts.Query
+		trace.FactType = opts.FactType
+		defer func() {
+			trace.Warnings = append([]string(nil), result.Warnings...)
+			trace.Weak = result.Weak
+		}()
+	}
 	intent := detectQueryIntent(opts.Query)
 	useGuidance := isAdviceQuery(opts.Query, opts.FactType)
 	myth := e.Store.IsMyth(opts.Query)
@@ -129,6 +172,10 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		// A short follow-up like "trying to get a lot of it fast" continues the
 		// advice thread of the turn before it.
 		useGuidance = isAdviceQuery(opts.Context[len(opts.Context)-1], opts.FactType)
+	}
+	if trace != nil {
+		trace.Myth = myth
+		trace.UseGuidance = useGuidance
 	}
 	searchQuery := expandAcquisitionQuery(opts.Query, intent)
 	if title, ok := e.latestNumberedTitle(ctx, opts.Query, &result); ok {
@@ -160,6 +207,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 	contextTitles = dropTitleSubsets(subtractTitles(contextTitles, mentioned))
 	factQuery := withContextTitles(searchQuery, contextTitles)
+	if trace != nil {
+		trace.Mentioned = append([]string(nil), mentioned...)
+		trace.ContextTitles = append([]string(nil), contextTitles...)
+		for _, page := range result.Deprecated {
+			trace.Deprecated = append(trace.Deprecated, page.Title)
+		}
+	}
 
 	var queryVector []float32
 	if !e.Config.DisableVector {
@@ -205,6 +259,25 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		for _, hit := range guidanceHits {
 			if hit.Relevance >= guidanceMinScore {
 				qualified = append(qualified, hit)
+			} else if trace != nil {
+				trace.Rejected = append(trace.Rejected, TraceHit{
+					Title:     hit.Title,
+					Heading:   hit.Heading,
+					Role:      hit.Role,
+					Relevance: hit.Relevance,
+					Score:     hit.Score,
+				})
+			}
+		}
+		if trace != nil {
+			for _, hit := range qualified {
+				trace.Guidance = append(trace.Guidance, TraceHit{
+					Title:     hit.Title,
+					Heading:   hit.Heading,
+					Role:      hit.Role,
+					Relevance: hit.Relevance,
+					Score:     hit.Score,
+				})
 			}
 		}
 		// Relevance decides first, because a guide that matches the question
@@ -230,12 +303,20 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		// A meta question is about the bot, not the game. The matched guide is
 		// the whole answer; unrelated wiki facts would only give the model
 		// something to cite by mistake.
+		if trace != nil {
+			trace.FactQuery = factQuery
+			trace.Embedded = len(queryVector) > 0
+		}
 		return result, nil
 	}
 
 	if myth {
 		// The joke guide is the whole answer. Skipping facts keeps the wiki
 		// from contradicting the joke or leaking the page that debunks it.
+		if trace != nil {
+			trace.FactQuery = factQuery
+			trace.Embedded = len(queryVector) > 0
+		}
 		return result, nil
 	}
 
@@ -248,6 +329,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	mentioned = subtractTitles(mentioned, anchors)
 	contextTitles = subtractTitles(contextTitles, anchors)
 	factQuery = withContextTitles(searchQuery, contextTitles)
+	if trace != nil {
+		trace.Anchors = append([]string(nil), anchors...)
+		trace.Mentioned = append([]string(nil), mentioned...)
+		trace.ContextTitles = append([]string(nil), contextTitles...)
+		trace.FactQuery = factQuery
+		trace.Embedded = len(queryVector) > 0
+	}
 
 	factLimit := e.Config.FactLimit
 	if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
@@ -285,12 +373,28 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		result.Warnings = append(result.Warnings, warnings...)
 	}
 	result.Facts = dropInactiveFacts(facts)
+	if trace != nil {
+		for _, fact := range result.Facts {
+			trace.Facts = append(trace.Facts, TraceHit{
+				Title:     fact.Title,
+				Heading:   fact.Heading,
+				Role:      fact.Role,
+				Relevance: fact.Relevance,
+				Score:     fact.Score,
+			})
+		}
+	}
 
 	items, err := e.Store.FindItemMentions(ctx, opts.Query, 3)
 	if err != nil {
 		result.Warnings = append(result.Warnings, "item lookup failed: "+err.Error())
 	} else {
 		result.Items = items
+		if trace != nil {
+			for _, item := range items {
+				trace.Items = append(trace.Items, item.Name)
+			}
+		}
 	}
 
 	result.Weak = len(result.Facts) == 0 || kb.TopRelevance(result.Facts) < e.Config.WeakScore

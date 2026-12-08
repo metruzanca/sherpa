@@ -2,6 +2,8 @@ package kb
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -128,6 +130,44 @@ func (s *Store) ResponseRatings(ctx context.Context, limit int) ([]ResponseRatin
 		return nil, fmt.Errorf("cannot read response ratings: %w", err)
 	}
 	return ratings, nil
+}
+
+// ResponseRatingFor returns one registered answer by message id. It reports
+// whether the message is a known answer.
+func (s *Store) ResponseRatingFor(ctx context.Context, messageID string) (ResponseRating, bool, error) {
+	messageID = strings.TrimSpace(messageID)
+	if !validSnowflake(messageID) {
+		return ResponseRating{}, false, nil
+	}
+	var rating ResponseRating
+	var created, rated, resolved string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT message_id, guild_id, channel_id, link, question, text, vote, voter_id, created_at, rated_at, resolved_at
+		FROM response_ratings
+		WHERE message_id = ?
+	`, messageID).Scan(
+		&rating.MessageID,
+		&rating.GuildID,
+		&rating.ChannelID,
+		&rating.Link,
+		&rating.Question,
+		&rating.Text,
+		&rating.Vote,
+		&rating.VoterID,
+		&created,
+		&rated,
+		&resolved,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ResponseRating{}, false, nil
+	}
+	if err != nil {
+		return ResponseRating{}, false, fmt.Errorf("cannot read response rating: %w", err)
+	}
+	rating.CreatedAt = parseUserTime(created)
+	rating.RatedAt = parseUserTime(rated)
+	rating.ResolvedAt = parseUserTime(resolved)
+	return rating, true, nil
 }
 
 // RatingTotals is the all-time vote counter set.

@@ -88,6 +88,7 @@ type GuildErrorRecorder interface {
 type ResponseRatings interface {
 	RecordAnswer(ctx context.Context, messageID, guildID, channelID, link, question, text string) error
 	SetResponseRating(ctx context.Context, messageID, vote, voterID string) (bool, error)
+	ResponseRatingFor(ctx context.Context, messageID string) (kb.ResponseRating, bool, error)
 }
 
 // Stats is a point-in-time snapshot of the bot counters.
@@ -119,6 +120,8 @@ type Bot struct {
 	busy         *rateLimiter
 	command      *rateLimiter
 	autocomplete *rateLimiter
+	explain      *rateLimiter
+	traceMessage *rateLimiter
 	sem          chan struct{}
 	health       *http.Server
 	commandMu    sync.Mutex
@@ -139,10 +142,8 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 	}
 	session.Identify.Intents = discordgo.IntentsGuilds |
 		discordgo.IntentsGuildMessages |
+		discordgo.IntentsGuildMessageReactions |
 		discordgo.IntentMessageContent
-	if cfg.RatingsEnabled {
-		session.Identify.Intents |= discordgo.IntentsGuildMessageReactions
-	}
 
 	if cfg.ContextMessages <= 0 {
 		cfg.ContextMessages = 6
@@ -214,6 +215,8 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 		busy:         newRateLimiter(30 * time.Second),
 		command:      newRateLimiter(2 * time.Second),
 		autocomplete: newRateLimiter(250 * time.Millisecond),
+		explain:      newRateLimiter(10 * time.Second),
+		traceMessage: newRateLimiter(5 * time.Minute),
 		sem:          make(chan struct{}, cfg.MaxConcurrent),
 	}, nil
 }
@@ -250,9 +253,7 @@ func (b *Bot) Start() error {
 	b.Session.AddHandler(guard("guild_create", b.onGuildCreate))
 	b.Session.AddHandler(guard("message", b.onMessage))
 	b.Session.AddHandler(guard("interaction", b.onInteraction))
-	if b.Config.RatingsEnabled {
-		b.Session.AddHandler(guard("reaction_add", b.onReactionAdd))
-	}
+	b.Session.AddHandler(guard("reaction_add", b.onReactionAdd))
 	if err := b.Session.Open(); err != nil {
 		return fmt.Errorf("cannot open Discord session: %w", err)
 	}
@@ -829,7 +830,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 	last := b.reply(s, m, response.Text)
-	b.rateAnswer(s, m.GuildID, m.ChannelID, prompt, last)
+	b.registerAnswer(s, m.GuildID, m.ChannelID, prompt, last)
 	b.answered.Add(1)
 	b.clearGuildError(m.GuildID)
 	b.saveTurns(m, resolvedPrompt, response.Text)
@@ -1116,41 +1117,54 @@ func (b *Bot) reply(s *discordgo.Session, m *discordgo.MessageCreate, text strin
 const (
 	thumbsUp   = "👍"
 	thumbsDown = "👎"
+	traceEmoji = "❓"
 )
 
-// rateAnswer records the final message of an answer and the question it
-// answers, then seeds the rating reactions on it, so players see that they can
-// vote.
-func (b *Bot) rateAnswer(s *discordgo.Session, guildID, channelID, question string, message *discordgo.Message) {
-	if !b.Config.RatingsEnabled || b.Ratings == nil || message == nil || message.ID == "" {
+// registerAnswer seeds the reaction menu and, when ratings are enabled, stores
+// the answer so votes can be recorded. The trace reaction works without
+// ratings, so the seed and the rating record are separate steps.
+func (b *Bot) registerAnswer(s *discordgo.Session, guildID, channelID, question string, message *discordgo.Message) {
+	if message == nil || message.ID == "" {
 		return
 	}
-	link := messageLink(guildID, channelID, message.ID)
-	if link == "" {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link, question, normalizeChatLinks(message.Content))
-	cancel()
-	if err != nil {
-		log.Error("cannot record answer for rating", "err", err, "guild", guildID, "channel", channelID, "message", message.ID, "link", link)
+	emojis := []string{traceEmoji}
+	if b.Config.RatingsEnabled && b.Ratings != nil {
+		link := messageLink(guildID, channelID, message.ID)
+		if link != "" {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link, question, normalizeChatLinks(message.Content))
+			cancel()
+			if err != nil {
+				log.Error("cannot record answer for rating", "err", err, "guild", guildID, "channel", channelID, "message", message.ID, "link", link)
+			} else {
+				emojis = append(emojis, thumbsUp, thumbsDown)
+			}
+		}
 	}
 	go func() {
-		for _, emoji := range []string{thumbsUp, thumbsDown} {
+		for _, emoji := range emojis {
 			if err := s.MessageReactionAdd(channelID, message.ID, emoji); err != nil {
-				log.Debug("cannot add rating reaction", "err", err, "emoji", emoji, "guild", guildID, "channel", channelID, "message", message.ID)
+				log.Debug("cannot add answer reaction", "err", err, "emoji", emoji, "guild", guildID, "channel", channelID, "message", message.ID)
 			}
 		}
 	}()
 }
 
-// onReactionAdd stores a vote when a player reacts to a registered answer. The
-// bot ignores its own seed reactions.
+// onReactionAdd stores a vote on a registered answer, and serves the trace when
+// a player reacts with the question mark. The bot ignores its own seed
+// reactions.
 func (b *Bot) onReactionAdd(s *discordgo.Session, r *discordgo.MessageReactionAdd) {
-	if !b.Config.RatingsEnabled || b.Ratings == nil || r == nil || r.MessageReaction == nil {
+	if r == nil || r.MessageReaction == nil {
 		return
 	}
 	if r.UserID == "" || (s.State != nil && s.State.User != nil && r.UserID == s.State.User.ID) {
+		return
+	}
+	if isTraceReaction(&r.Emoji) {
+		b.onTraceReaction(s, r)
+		return
+	}
+	if !b.Config.RatingsEnabled || b.Ratings == nil {
 		return
 	}
 	vote := ratingVote(r.Emoji.Name)

@@ -59,6 +59,10 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 			Value: "Mention the bot or reply to one of its messages in a channel. Answers cite the sources they use.",
 		},
 		{
+			Name:  "Why an answer",
+			Value: "React with ❓ on any of its answers to see whether a source was missing, retrieval missed it, or the answer had it and used it wrong. Anyone with access can use it.",
+		},
+		{
 			Name:  "Item stats",
 			Value: "`/lookup item:<name>` shows a card with current stats, straight from item data. No model involved.",
 		},
