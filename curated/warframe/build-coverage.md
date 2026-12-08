@@ -9,17 +9,18 @@ priority: 3
 
 # Sherpa Build Coverage
 
-## Sherpa has 41 tested builds across 31 Warframes
+## Sherpa has 54 tested builds across 42 Warframes
 
 A build guide is one specific, tested loadout: exact mods, arcanes, subsumes, and a play loop. Each of these Warframes has at least one, and every one also has a kit guide that explains its abilities and augments. A frame counts once no matter how many builds it has, so the count of Warframes is not the count of builds.
 
-The Warframes with builds are Ash, Banshee, Baruuk, Cyte-09, Dante, Excalibur, Follie, Frost, Garuda, Gauss, Grendel, Harrow, Hildryn, Jade, Kullervo, Mesa, Narin, Nidus, Nova, Nyx, Oraxia, Protea, Qorvex, Saryn, Sirius and Orion, Uriel, Vauban, Valkyr, Voruna, Wisp, and Xaku.
+The Warframes with builds are Ash, Banshee, Baruuk, Caliban, Cyte-09, Dante, Excalibur, Follie, Frost, Garuda, Gauss, Grendel, Gyre, Harrow, Hildryn, Jade, Khora, Kullervo, Mag, Mesa, Mirage, Narin, Nezha, Nidus, Nova, Nyx, Oberon, Oraxia, Protea, Qorvex, Saryn, Sevagoth, Sirius and Orion, Uriel, Vauban, Valkyr, Volt, Voruna, Wisp, Wukong, Xaku, and Zephyr.
 
-## Builds for Ash through Mesa
+## Builds for Ash through Mirage
 
 - Ash: Ash Blade Storm Build
 - Banshee: Banshee Evade Build; Banshee Gloom Build; Banshee Starter Build
 - Baruuk: Baruuk Afflictions Build; Baruuk Slam Build
+- Caliban: Caliban Summoner Build
 - Cyte-09: Cyte-09 Sobek Build
 - Dante: Dante Support Build
 - Excalibur: Excalibur Finisher Build
@@ -28,30 +29,40 @@ The Warframes with builds are Ash, Banshee, Baruuk, Cyte-09, Dante, Excalibur, F
 - Garuda: Garuda Felarx Build
 - Gauss: Gauss Thermal Transfer Build
 - Grendel: Grendel Health Tank Build; Grendel Ophanim Eyes Build
+- Gyre: Gyre Vadarya Build
 - Harrow: Harrow Evade Build
 - Hildryn: Hildryn Aegis Gale Build
 - Jade: Jade Glory Build
+- Khora: Khora Whipclaw Build
 - Kullervo: Kullervo Destreza Build
+- Mag: Mag Plasmor Build; Mag Thermal Sunder Build
 - Mesa: Mesa Irradiate Build; Mesa Nourish Build
+- Mirage: Mirage Null Star Build
 
-## Builds for Narin through Xaku
+## Builds for Narin through Zephyr
 
 - Narin: Narin Ice Storm Build; Narin Molt Speed Build; Narin Rest and Rage Build
+- Nezha: Nezha Divine Spears Build
 - Nidus: Nidus Parasitic Vitality Build
 - Nova: Nova Jade Stars Build
 - Nyx: Nyx Irradiate Build
+- Oberon: Oberon Smite Build
 - Oraxia: Oraxia Brightbonnet Build; Oraxia Persistence Build; Oraxia Scuttler Build
 - Protea: Protea Blaze Artillery Build
 - Qorvex: Qorvex Fused Crucible Build
 - Saryn: Saryn Debilitate Build
+- Sevagoth: Sevagoth Reap Build
 - Sirius and Orion: Sirius and Orion Celestial Clash Build
 - Uriel: Uriel Infernum Build
 - Vauban: Vauban Flechette Build
 - Valkyr: Valkyr Permanent Hysteria Build; Valkyr Rip Line Build
+- Volt: Volt Kavat Build; Volt Melee Build
 - Voruna: Voruna Status Nuke Build
 - Wisp: Wisp Debilitate Build
+- Wukong: Wukong Iron Staff Build
 - Xaku: Xaku Turret Build
+- Zephyr: Zephyr Tornado Build
 
 ## A frame without a build still has a kit guide
 
-The 41 builds are not the whole corpus. General guides cover modding, damage, survivability, farming, and the market, and the kit guides cover abilities for the frames above. If a Warframe is not in the list, Sherpa has no tested loadout for it, and the honest answer is to say so rather than improvise one.
+The 54 builds are not the whole corpus. General guides cover modding, damage, survivability, farming, and the market, and the kit guides cover abilities for the frames above. If a Warframe is not in the list, Sherpa has no tested loadout for it, and the honest answer is to say so rather than improvise one.

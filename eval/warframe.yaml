@@ -818,7 +818,7 @@ questions:
     question: How many Warframes do you have builds for?
     fact_type: meta
     expect_guidance: [Sherpa Build Coverage]
-    answer_terms: [31]
+    answer_terms: [42]
     max_chars: 500
 
   - id: build-coverage-list
