@@ -2,7 +2,7 @@
 title: Arbitrations
 audience: returning
 patch: current
-reviewed_at: 2026-12-03
+reviewed_at: 2026-12-08
 fact_type: builds
 priority: 9
 related_pages:
@@ -34,6 +34,12 @@ Normal missions settle into AABC. Arbitrations give AABB and then stay on C fore
 You get 1 Vitus Essence per rotation plus 50,000 credits on completion. Drones also drop Vitus at a 6% chance, and those drops despawn after 5 minutes.
 
 Vitus buys the Galvanized mods at 20 each from the Arbitration representative in the Hexis Enclave. Rolling Guard and Adaptation are separate, both sitting at 2.5% on the rotation table.
+
+## Vitus Essence also buys Kuva
+
+Arbitration Honors sells Kuva beside the Galvanized mods: 25 Vitus Essence for 10,000 Kuva, repeatable. A long run that banks around 1,000 Vitus is worth about 400,000 Kuva, and Kuva is what cycling a riven costs.
+
+Push one run long rather than resetting. The AABBCCCC table keeps paying, and Vitus is the reward that keeps coming.
 
 ## Every mission type has a twist
 

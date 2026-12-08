@@ -4,7 +4,7 @@ audience: veteran
 patch: current
 reviewed_at: 2026-12-08
 fact_type: builds
-credit: TheKengineer, Rivens OVERHAULED
+credit: TheKengineer, Rivens OVERHAULED; Olmy, The ONLY Riven Guide You'll Ever Need
 priority: 6
 related_pages:
   - Riven_Mods
@@ -20,6 +20,8 @@ related_pages:
 A riven rolls each stat between 90% and 110% of its base, and once the shape and the 1.2 multiplier are fixed, only that range moves. A low roll of a good stat is still a good stat, so rerolling for the top buys a few percent of damage for a lot of Kuva.
 
 Ignore the number unless the stat is capped. A breakpoint is a value where more does nothing, or one you must reach for the stat to work.
+
+Shape is the other lever. Three positives split the bonus, so a stat that has to reach a cap rolls about 32% larger on a 2p1n than on a 3p1n. Ammo efficiency and heavy attack efficiency are the usual cases, and most other builds still want a 3p1n with a negative.
 
 ## Only four riven stats have a breakpoint
 

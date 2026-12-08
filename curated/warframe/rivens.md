@@ -76,11 +76,3 @@ If it does not clearly beat that mod, it is a trophy. That is why a riven for a 
 A riven's price comes from the weapon, the shape, the stats, the roll, and the negative. Popularity still sets demand, but it no longer changes the numbers on the card. Check warframe.market for that weapon and stat combination, and compare the numbers.
 
 Do not average across weapons or shapes, and do not quote a price from a video. The market guide covers how to read a listing.
-
-## A high grade is not a good riven
-
-A grade only says where each stat landed in its range. It does not say the stats suit the weapon. A perfect roll of Zoom and Recoil is still a bad riven. Check the stat names against what the weapon wants, then check the roll.
-
-## Start from the rolls players recommend
-
-The community keeps a list of recommended rolls for each weapon. Use it to decide which stats to want, then grade the numbers. The list is advice, not a rule: it does not know your build, and a stat it lists may not suit yours. A good riven matches the stats the weapon wants and rolls them high. Either half alone is not enough.
