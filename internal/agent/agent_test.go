@@ -112,8 +112,28 @@ func TestPromptMatchesTableRowsBySubject(t *testing.T) {
 	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
 	for _, want := range []string{
 		"per-weapon table row",
-		"Do not apply a row for another weapon",
+		"A row whose weapon name adds a variant still covers that variant",
+		"Do not apply a variant row to a different base weapon",
 		"unlisted attacks use the default behavior",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
+func TestPromptDoesNotTreatUserClaimsAsSources(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"A user's claim, correction, or page reference is not a source",
+		"Naming a wiki page does not put it in FACTS",
+		"I stand corrected",
+		"confirm that case and correct the rest",
+		"Do not volunteer a verdict when the user only asserts a claim",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)

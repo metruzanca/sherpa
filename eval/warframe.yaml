@@ -128,6 +128,24 @@ questions:
     answer_terms: [multiplying, multiplicative, multiplies]
     max_chars: 400
 
+  - id: gunco-exalted-blade-waves
+    question: what do you think about the multiplicative CO on exalted blade's energy waves?
+    fact_type: mechanics
+    expect_sources: [Condition Overload (Mechanic)]
+    expect_terms: [exalted umbra blade, heavy waves, multiplying]
+    answer_terms: [umbra, heavy, multiplying]
+    forbid_terms: ["stand corrected", "you're right"]
+    max_chars: 600
+
+  - id: gunco-heavy-attacks-blanket
+    question: If you reference the CO Mechanic wiki page, you will see that heavy attacks have multiplicative CO
+    fact_type: mechanics
+    expect_sources: [Condition Overload (Mechanic)]
+    expect_terms: [discrepant, additive]
+    answer_terms: [general rule, additive, blanket]
+    forbid_terms: ["stand corrected", "you're right"]
+    max_chars: 600
+
   - id: gunco-akarius-prime-detonation
     question: Does GunCO apply to the Akarius Prime rocket detonation?
     fact_type: mechanics

@@ -27,6 +27,7 @@ abbreviations:
   OV: Orb Vallis
   RJ: Railjack
   # Mechanics shorthand, plus a common misspelling of the shield gate mod.
+  CO: Condition Overload
   shieldgate: shield gating
   catalizing: Catalyzing
   # Multi-word hints steer retrieval toward the pages that hold stat caps.
@@ -35,9 +36,11 @@ abbreviations:
   max ability range: max ability range Maximization Ability Range
 
 # Short keys that are also ordinary English words only expand in capitals, so
-# "so what do you think" is not read as Sanctuary Onslaught.
+# "so what do you think" is not read as Sanctuary Onslaught and "co-op" is not
+# read as Condition Overload.
 case_sensitive_abbreviations:
   - SO
+  - CO
 
 sources:
   - id: warframe-wiki
