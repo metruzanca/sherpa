@@ -4,6 +4,7 @@ audience: returning
 patch: current
 reviewed_at: 2026-12-07
 fact_type: builds
+build: true
 priority: 9
 related_pages:
   - Saryn

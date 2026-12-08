@@ -814,7 +814,19 @@ questions:
     answer_terms: [github.com/metruzanca/sherpa]
     max_chars: 700
 
+  - id: build-coverage-count
+    question: How many Warframes do you have builds for?
+    fact_type: meta
+    expect_guidance: [Sherpa Build Coverage]
+    answer_terms: [31]
+    max_chars: 500
 
+  - id: build-coverage-list
+    question: Which Warframes do you have builds for?
+    fact_type: meta
+    expect_guidance: [Sherpa Build Coverage]
+    answer_terms: [Xaku, Saryn, Mesa]
+    max_chars: 1200
 
   - id: damage-viral-status
     question: What does a Viral proc do?

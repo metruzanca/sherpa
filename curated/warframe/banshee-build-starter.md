@@ -4,6 +4,7 @@ audience: new
 patch: current
 reviewed_at: 2026-12-07
 fact_type: builds
+build: true
 priority: 6
 related_pages:
   - Banshee
