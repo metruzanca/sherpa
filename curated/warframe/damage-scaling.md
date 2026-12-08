@@ -60,8 +60,13 @@ This is how you control procs without a mod. Adding Heat shifts weight toward He
 
 Watch for this with damage buffs that add an element. A large Viral bonus can skew a status weapon away from the procs its build depends on.
 
-## Faction mods double dip on damage over time
+## Beam weapons turn multishot into status damage
 
+Continuous weapons do not fire extra pellets. Additional beams merge into one damage tick whose damage and status chance are the sum of the beams, so multishot multiplies status chance and then multiplies every damage-over-time proc again. Critical chance stays at a single beam's value.
+
+That is why multishot is worth more on a beam than on a rifle, and why status damage mods scale the same tick a third time. Forced procs are applied after the merge, so they do not get the double benefit.
+
+## Faction mods double dip on damage over time
 A faction damage mod, like Bane of Grineer, multiplies the hit and multiplies the proc again. On a 100 damage weapon with +30% Bane, the hit deals 130, and the Slash proc deals 130 x 0.35 x 1.3 per tick.
 
 That is the faction modifier applied twice, which is why a 30% card is worth more than 30% on a Slash or Heat build. It is also the reason faction mods show up in high level setups that ignore them elsewhere.

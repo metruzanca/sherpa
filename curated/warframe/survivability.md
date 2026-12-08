@@ -32,6 +32,12 @@ Health tanking is Vitality plus Steel Fiber plus a source of healing. Armor redu
 
 It works on frames with high base health and armor, or abilities that grant either. It falls off at very high level because a single hit eventually exceeds the health bar, which is where the other layers come in.
 
+## Armor has a knee around 700 to 900
+
+The armor formula is armor divided by armor plus 300. 300 armor is 50% reduction, 1,200 armor is 80%, and 2,700 armor is 90%. The first 900 armor is worth far more than the next 1,500.
+
+Past roughly 700 to 900 armor, another armor mod is usually worse than a damage reduction layer or more health.
+
 ## Arcane Persistence caps damage at 500 a second
 
 Arcane Persistence at rank 5 caps incoming damage at 500 per second while your armor is at least 700, and it removes your shields. The cap applies after all other damage reduction, so armor and Adaptation still count.

@@ -9,7 +9,7 @@ priority: 3
 
 # Sherpa Build Coverage
 
-## Sherpa has 54 tested builds across 42 Warframes
+## Sherpa has 55 tested builds across 42 Warframes
 
 A build guide is one specific, tested loadout: exact mods, arcanes, subsumes, and a play loop. Each of these Warframes has at least one, and every one also has a kit guide that explains its abilities and augments. A frame counts once no matter how many builds it has, so the count of Warframes is not the count of builds.
 
@@ -63,9 +63,13 @@ The Warframes with builds are Ash, Banshee, Baruuk, Caliban, Cyte-09, Dante, Exc
 - Xaku: Xaku Turret Build
 - Zephyr: Zephyr Tornado Build
 
+## Weapon builds
+
+- Fulmin: Fulmin Semi-Auto Build
+
 ## A frame without a build still has a kit guide
 
-The 54 builds are not the whole corpus. General guides cover modding, damage, survivability, farming, and the market, and the kit guides cover abilities for the frames above. If a Warframe is not in the list, Sherpa has no tested loadout for it, and the honest answer is to say so rather than improvise one.
+The 55 builds are not the whole corpus. General guides cover modding, damage, survivability, farming, and the market, and the kit guides cover abilities for the frames above. If a Warframe is not in the list, Sherpa has no tested loadout for it, and the honest answer is to say so rather than improvise one.
 
 ## Weapon loadouts need their own guide
 
