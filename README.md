@@ -106,3 +106,11 @@ If GitHub is unfamiliar, that is not a problem. DM **metruzanca** on Discord wit
 Item stats come from [WFCD warframe-items](https://github.com/WFCD/warframe-items), MIT licensed, generated from Warframe's own data. Sherpa itself is MIT licensed; see `LICENSE`. The bot is built mostly by AI models working from a single maintainer's direction. That is disclosed in full in `AI.md`, and it is part of why every answer links its sources.
 
 Several guides in `curated/warframe/` were adapted from [Charithw's WF Guide Hub](https://cw-warframe-guides.github.io/), used with permission. The facts in them are re-checked against the Warframe wiki; only the teaching and structure came from that site.
+
+### Video sources
+
+Several guides started from community videos, then were rewritten and checked against the wiki.
+
+- [Kyaii](https://www.youtube.com/@kyaii) is the project's main video source. Most Warframe kit and build guides started from his channel, and his tested builds and mechanics explanations have been an incredible source throughout.
+- [Sanctum Aeterna Modding Workshop, featuring -DL-Cinnibuns](https://www.youtube.com/watch?v=JQMPQU16iSE) is the source for the caster, exalted, and weapon-platform structures, the extra-hit and faction multiplier mechanics, the multiplicative Condition Overload rules, the survivability and armor material, and the Tektolyst artifact guide.
+- [How to break Warframe, hosted by DeathKnight21](https://www.youtube.com/watch?v=RP78S7xb_ug) is the source for the damage-layer and diminishing-returns material, the arcane-as-a-slot discussion, the elemental and status rules, and the beam multishot behavior.
