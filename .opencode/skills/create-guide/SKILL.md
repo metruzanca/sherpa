@@ -24,7 +24,17 @@ Done when: you can say the guide's question in one sentence.
 List `curated/warframe/`. Extending an existing guide beats adding a near duplicate,
 because duplicate chunks compete for the same retrieval slot.
 
-Done when: you have named the guide you are extending, or why a new one is warranted.
+Also check what the eval already expects of it, so the guide you touch has coverage:
+
+```bash
+grep -n "expect_guidance" -A 8 eval/warframe.yaml | grep -B 8 "<guide title>"
+```
+
+A guide with no eval case is a guide nobody is checking. If the topic has no case,
+add one in step 7.
+
+Done when: you have named the guide you are extending, or why a new one is warranted,
+and you know which eval cases expect it.
 
 ## 3. Verify every number against the wiki
 
@@ -76,6 +86,9 @@ Section rules:
 - One idea per `##`. The heading is both the retrieval key and the answer:
   "Blind Rage's efficiency cost is free with Arcane Sculptor", not "Synergies".
 - Put both nouns in the heading, the mod and the fix, so either question matches.
+- A heading that already matches a question is an anchor. When correcting an
+  existing guide, edit the body and leave the heading alone, because rewording it
+  silently changes what the section retrieves.
 - 150 to 400 runes per section. Under 40 is dropped by the chunker. Over 2200 is
   split mid-section with no heading on the tail.
 - Self-contained. Someone who receives one section must be able to act on it.
@@ -94,7 +107,16 @@ Under 5000 runes the model gets the whole guide. Over it, the model gets an outl
 plus one section, which is a real quality drop. Split by topic rather than trimming
 a guide into vagueness.
 
-Done when: the budget test reports under 5000.
+If you are correcting an existing guide, run its eval cases before and after:
+
+```bash
+go run ./cmd/sherpa eval -guidance "<guide title>" -strict
+```
+
+Report the delta. A correction that loses another question the guide served is not
+a correction.
+
+Done when: the budget test reports under 5000 and no guide case regressed.
 
 ## 6. Run the guards
 
@@ -107,7 +129,27 @@ guide mistakes. `AGENTS.md` holds the link, grounding, and simplicity rules they
 
 Done when: the whole suite passes.
 
-## 7. Report
+## 7. Record the case
+
+A guide without an eval case is a guide that can regress silently. Add one to
+`eval/warframe.yaml`:
+
+```yaml
+  - id: <topic-slug>
+    question: <the question this guide wins, in the user's words>
+    fact_type: builds
+    expect_guidance: [<guide title>]
+    answer_terms: [<the one phrase or number the answer must carry>]
+    max_chars: 600
+```
+
+`expect_guidance` proves the guide is retrieved. `answer_terms` proves its advice
+reaches the answer. Skip an existing case that already covers the topic.
+
+Done when: the new case passes under `go run ./cmd/sherpa eval -id <topic-slug> -answers`.
+
+## 8. Report
 
 Say what you verified against the wiki, what you corrected from the notes, and what is
-still assumed. Mention the rune count if the guide is above 4000.
+still assumed. Mention the rune count if the guide is above 4000, and the eval delta
+when you edited an existing guide.
