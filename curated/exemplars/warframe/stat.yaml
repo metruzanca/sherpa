@@ -1,0 +1,9 @@
+intent: stat
+reviewed_at: 2026-12-08
+source: human
+why: leads with the number, links the number phrase inline, adds the one stat that makes it matter, and does not add a build.
+pairs:
+  - question: What is the crit multiplier of Soma Prime?
+    answer: >-
+      Soma Prime sits at a [3.0x crit multiplier](https://wiki.warframe.com/w/Soma_Prime),
+      and its 30% base crit chance means most shots land for triple damage.

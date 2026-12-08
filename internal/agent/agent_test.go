@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/metruzanca/sherpa/internal/config"
+	"github.com/metruzanca/sherpa/internal/exemplar"
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
 	"github.com/metruzanca/sherpa/internal/price"
@@ -208,6 +211,64 @@ func TestPromptKeepsAnswersShort(t *testing.T) {
 	}
 	if strings.Contains(prompt, "follow its structure, order, emphasis") {
 		t.Fatalf("prompt still tells the model to follow guide structure for pointed questions")
+	}
+}
+
+func TestPromptShowsExemplarsForTheQuestionKind(t *testing.T) {
+	dir := t.TempDir()
+	body := `intent: definition
+reviewed_at: 2026-12-08
+source: human
+why: test
+pairs:
+  - question: What does Serration do?
+    answer: Serration is the rifle base damage mod.
+`
+	if err := os.WriteFile(filepath.Join(dir, "definition.yaml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set, err := exemplar.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{
+		MaxChars:  16000,
+		Profile:   &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+		Exemplars: set,
+	}
+	prompt := a.systemPrompt(Request{Prompt: "What does Serration do?", Now: time.Now()})
+	if !strings.Contains(prompt, `<exemplars intent="definition">`) {
+		t.Fatalf("prompt is missing the exemplar block: %q", prompt)
+	}
+	if !strings.Contains(prompt, "Serration is the rifle base damage mod.") {
+		t.Fatalf("prompt is missing the exemplar answer: %q", prompt)
+	}
+	if !strings.Contains(prompt, "reuse a name, number, or fact") {
+		t.Fatalf("prompt is missing the exemplar leak rule: %q", prompt)
+	}
+	other := a.systemPrompt(Request{Prompt: "hello there", Now: time.Now()})
+	if strings.Contains(other, "<exemplars") {
+		t.Fatalf("prompt rendered exemplars for an unmatched question: %q", other)
+	}
+}
+
+func TestPromptWithoutExemplarsHasNoBlock(t *testing.T) {
+	a := &Agent{
+		MaxChars: 16000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "What does Serration do?", Now: time.Now()})
+	if strings.Contains(prompt, "<exemplars") {
+		t.Fatalf("prompt rendered exemplars with no set loaded")
+	}
+}
+
+func TestFactBudgetSubtractsExemplars(t *testing.T) {
+	a := &Agent{MaxChars: 16000}
+	without := a.factBudget("", "", "", "")
+	with := a.factBudget("", "", "", strings.Repeat("x", 900))
+	if without-with != 900 {
+		t.Fatalf("budget shrank by %d, want 900", without-with)
 	}
 }
 

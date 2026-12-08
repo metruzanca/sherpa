@@ -1,0 +1,12 @@
+intent: build
+reviewed_at: 2026-12-08
+source: human
+why: one clear recommendation, the reason for the weird pick, then the two mods that carry it. No mod list dump, no mission guess.
+pairs:
+  - question: How do I build Ash?
+    answer: >-
+      Build Ash around Blade Storm. Subsume Wrathful Advance over Shuriken for
+      the flat crit chance, because the clones have only 5% base crit and never
+      crit on their own. Put Gas on the clones with Weeping Wounds and Lasting
+      Sting, and keep ability duration high so Smoke Screen stays up for Arcane
+      Crepuscular.

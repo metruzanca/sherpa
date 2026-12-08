@@ -22,6 +22,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/dashboard"
 	"github.com/metruzanca/sherpa/internal/discord"
 	"github.com/metruzanca/sherpa/internal/eval"
+	"github.com/metruzanca/sherpa/internal/exemplar"
 	"github.com/metruzanca/sherpa/internal/ingest"
 	"github.com/metruzanca/sherpa/internal/items"
 	"github.com/metruzanca/sherpa/internal/kb"
@@ -1087,6 +1088,13 @@ func newAgent(profile *config.Profile, key string, live bool) *agent.Agent {
 		MaxChars:       config.Int("CHAT_MAX_CONTEXT_CHARS"),
 		MaxTokens:      config.Int("CHAT_MAX_TOKENS"),
 		BuildMaxTokens: config.Int("CHAT_BUILD_MAX_TOKENS"),
+	}
+	if examples, err := exemplar.Load(config.String("EXEMPLAR_DIR")); err != nil {
+		// Exemplars are style only. A broken file degrades the voice, it does not
+		// make the answer wrong, so the bot keeps running without them.
+		log.Error("cannot load exemplars", "err", err)
+	} else {
+		ai.Exemplars = examples
 	}
 	if config.Bool("PRICE_ENABLED") {
 		baseURL := "https://api.warframe.market"

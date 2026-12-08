@@ -51,7 +51,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 
 - `cmd/sherpa` is the entrypoint for the bot, ingest, eval, and backup. `internal/config` holds environment config and the game profile.
 - Data: `internal/kb` (SQLite, FTS5, sqlite-vec, hybrid search), `internal/ingest`, `internal/retrieve`, `internal/items`, `internal/riven`, `internal/source`, `internal/sources/*`.
-- Model: `internal/llm` (OpenRouter chat and embeddings), `internal/agent` (prompt assembly, grounding, citation validation).
+- Model: `internal/llm` (OpenRouter chat and embeddings), `internal/agent` (prompt assembly, grounding, citation validation), `internal/exemplar` (style examples loaded from `curated/exemplars/`).
 - Surfaces: `internal/discord`, `internal/admin`, `internal/dashboard`, `internal/eval`.
 - The admin UI is a gothic app. Edit `internal/admin/app.gth`, run `go generate ./internal/admin`, and commit the generated `*_gothic.go` and `*_gothic.js`. Pin gothic in `go.mod`; never use a local `replace`, because Railway builds the pushed repo. Admin models must not name a field `Error`, because gothic lowers `.Error` selectors to JavaScript `.message`.
 - The public dashboard at `/` is served by `internal/dashboard` and requires no login. It renders aggregate counts only. Never expose message text, user or guild ids, or links there.
@@ -62,6 +62,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 - Keep Warframe specifics in the profile, an adapter, or `internal/sources/warframe`, never in the core.
 - A curated guide for one specific, tested loadout sets `build: true` in frontmatter. General teaching guides leave it off, so the prompt can tell a tested build from a starting point.
 - A matched guide drives structure, emphasis, and recommendation. Facts fill in current numbers, drops, and patches. Guidance never overrides facts.
+- Exemplars live in `curated/exemplars/warframe/`, one YAML file per intent, loaded by `internal/exemplar`. They teach answer shape and voice only, never facts: the block carries its own no-reuse rule, and an exemplar is never a source. Cap three pairs per intent, keep each answer under 400 runes, and add one only when an eval case proves it helps or holds steady. Delete the ones that stop earning the slot.
 - Game facts come only from retrieved chunks or a live tool. If the corpus does not cover a fact, refuse. Model knowledge is not a source.
 - The in-world running jokes are lore, listed in `myth_items` in the game profile. A myth question is answered only from its `fact_type: myth` guide, never from WFCD or the wiki, and the item tool is withheld so a lookup miss cannot become a refusal. Keep the list short and explicit. This is the only exception to the refusal rule.
 - Riven grades come only from `grade_riven`, which assumes the 1.2x disposition after Hotfix 44.1.3 (22 October 2026). A riven rolled before then cannot be graded on current ranges. A grade is roll quality only and never says the stats suit the weapon. Recommended rolls come from the live Rolls & Resources sheet, with an embedded fallback; they are community advice, not game facts. Name the sheet and never link it. Never quote a specific rolled riven's price from its grade.

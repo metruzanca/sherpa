@@ -12,6 +12,7 @@ import (
 
 	"github.com/charmbracelet/log"
 	"github.com/metruzanca/sherpa/internal/config"
+	"github.com/metruzanca/sherpa/internal/exemplar"
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
 	"github.com/metruzanca/sherpa/internal/price"
@@ -74,6 +75,7 @@ type Agent struct {
 	Rivens         RivenService
 	Memory         MemoryStore
 	MemoryLimits   kb.MemoryLimits
+	Exemplars      *exemplar.Set
 
 	namesOnce sync.Once
 	names     *NameSet
@@ -1180,6 +1182,7 @@ func (a *Agent) systemPrompt(req Request) string {
 	if strings.TrimSpace(a.SystemPrompt) != "" {
 		guidance := a.guidanceBlock(req)
 		memory := a.memoryBlock(req)
+		examples := a.exemplarBlock(req)
 		parts := []string{a.SystemPrompt}
 		if rules := a.itemDataRules(req); rules != "" {
 			parts = append(parts, rules)
@@ -1199,6 +1202,9 @@ func (a *Agent) systemPrompt(req Request) string {
 		if rules := a.rivenRules(); rules != "" {
 			parts = append(parts, rules)
 		}
+		if examples != "" {
+			parts = append(parts, examples)
+		}
 		if guidance != "" {
 			parts = append(parts, guidance)
 		}
@@ -1208,7 +1214,7 @@ func (a *Agent) systemPrompt(req Request) string {
 		if itemData != "" {
 			parts = append(parts, itemData)
 		}
-		parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData, memory)))
+		parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData, memory, examples)))
 		return strings.Join(parts, "\n\n")
 	}
 
@@ -1418,6 +1424,7 @@ Devstream rules:
 	}
 	guidance := a.guidanceBlock(req)
 	memory := a.memoryBlock(req)
+	examples := a.exemplarBlock(req)
 	parts := []string{prompt}
 	if memory != "" {
 		parts = append(parts, memory)
@@ -1425,13 +1432,16 @@ Devstream rules:
 	if deprecated := deprecatedBlock(req); deprecated != "" {
 		parts = append(parts, deprecated)
 	}
+	if examples != "" {
+		parts = append(parts, examples)
+	}
 	if guidance != "" {
 		parts = append(parts, guidance)
 	}
 	if itemData != "" {
 		parts = append(parts, itemData)
 	}
-	parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData, memory)))
+	parts = append(parts, a.factsBlock(req, a.factBudget(guidance, itemData, memory, examples)))
 	return strings.Join(parts, "\n\n")
 }
 
@@ -1455,12 +1465,22 @@ func deprecatedBlock(req Request) string {
 	return b.String()
 }
 
-func (a *Agent) factBudget(guidance, itemData, memory string) int {
-	budget := a.MaxChars - len([]rune(guidance)) - len([]rune(itemData)) - len([]rune(memory))
+func (a *Agent) factBudget(guidance, itemData, memory, examples string) int {
+	budget := a.MaxChars - len([]rune(guidance)) - len([]rune(itemData)) - len([]rune(memory)) - len([]rune(examples))
 	if budget < 4000 {
 		return 4000
 	}
 	return budget
+}
+
+// exemplarBlock renders the style examples for this question. Exemplars teach
+// shape only, so the block carries its own no-fact-reuse rule and is never
+// treated as a source.
+func (a *Agent) exemplarBlock(req Request) string {
+	if a.Exemplars == nil {
+		return ""
+	}
+	return a.Exemplars.Block(req.Prompt)
 }
 
 // memoryBlock renders the user's saved facts as a data block. The text is

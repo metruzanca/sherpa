@@ -35,6 +35,7 @@ func setDefaults() {
 
 	viper.SetDefault("DB_PATH", "./data/sherpa.db")
 	viper.SetDefault("GAME_PROFILE", "./config/warframe.yaml")
+	viper.SetDefault("EXEMPLAR_DIR", "./curated/exemplars/warframe")
 	viper.SetDefault("HEALTH_ADDR", ":8080")
 	viper.SetDefault("DISCORD_GUILD_ID", "")
 

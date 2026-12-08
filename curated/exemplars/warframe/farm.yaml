@@ -1,0 +1,11 @@
+intent: farm
+reviewed_at: 2026-12-08
+source: human
+why: names the best farm first, gives the hourly number and its condition, offers the fallback for a player without Steel Path, then stops.
+pairs:
+  - question: How do I farm Endo?
+    answer: >-
+      Vodyanoi on Sedna is the best dedicated Endo farm, about 100,000 to
+      140,000 an hour on Steel Path with a full squad and a Mod Drop Chance
+      Booster. If Steel Path is not open yet, Arbitrations pay 20,000 to 60,000
+      an hour and only need the star chart cleared.

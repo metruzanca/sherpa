@@ -1,0 +1,10 @@
+intent: definition
+reviewed_at: 2026-12-08
+source: human
+why: names the subject in the first clause, links the durable max-rank number inline, says why it matters, then stops.
+pairs:
+  - question: What does Serration do?
+    answer: >-
+      Serration is the rifle base damage mod. At max rank it gives
+      [+165% base damage](https://wiki.warframe.com/w/Serration), and every other
+      rifle damage bonus multiplies that number, so it goes in first.
