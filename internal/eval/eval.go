@@ -57,6 +57,7 @@ type Result struct {
 	ItemTotal        int      `json:"item_total,omitempty"`
 	ToolExpected     bool     `json:"tool_expected,omitempty"`
 	ToolHit          bool     `json:"tool_hit,omitempty"`
+	Refused          bool     `json:"refused,omitempty"`
 	InvalidLinks     int      `json:"invalid_links"`
 	Answer           string   `json:"answer"`
 	TopTitles        []string `json:"top_titles"`
@@ -81,6 +82,7 @@ type Summary struct {
 	ItemHits          int      `json:"item_hits"`
 	ToolChecks        int      `json:"tool_checks"`
 	ToolHits          int      `json:"tool_hits"`
+	Refusals          int      `json:"refusals"`
 	InvalidLinks      int      `json:"invalid_links"`
 	Results           []Result `json:"results"`
 }
@@ -267,6 +269,7 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 		}
 		result.Answer = response.Text
 		result.InvalidLinks = response.InvalidLinks
+		result.Refused = response.Refused
 		answerText := strings.ToLower(response.Text)
 		answerTerms := question.ExpectTerms
 		if len(question.AnswerTerms) > 0 {
@@ -326,6 +329,9 @@ func aggregate(s *Summary, question Question, result Result, answered bool) {
 	}
 	s.Answers++
 	s.InvalidLinks += result.InvalidLinks
+	if result.Refused {
+		s.Refusals++
+	}
 	if result.AnswerHit {
 		s.AnswerHits++
 	}
@@ -404,6 +410,9 @@ func (s Summary) Print() {
 		if result.InvalidLinks > 0 {
 			fmt.Printf(" invalid_links=%d", result.InvalidLinks)
 		}
+		if result.Refused {
+			fmt.Printf(" refused=true")
+		}
 		fmt.Println()
 		if !result.SourceHit && len(result.TopTitles) > 0 {
 			fmt.Printf("  top results: %s\n", strings.Join(result.TopTitles, ", "))
@@ -432,6 +441,9 @@ func (s Summary) Print() {
 		}
 		if s.ToolChecks > 0 {
 			fmt.Printf(", tools %d/%d", s.ToolHits, s.ToolChecks)
+		}
+		if s.Refusals > 0 {
+			fmt.Printf(", refusals %d", s.Refusals)
 		}
 		fmt.Printf(", invalid links %d", s.InvalidLinks)
 	}

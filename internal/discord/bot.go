@@ -853,6 +853,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"images", len(images),
 		"links", response.Links,
 		"invalid_links", response.InvalidLinks,
+		"refused", response.Refused,
+		"refusal_reason", response.RefusalReason,
 		"prompt_tokens", response.Usage.PromptTokens,
 		"completion_tokens", response.Usage.CompletionTokens,
 		"retrieval", retrievalDone.Sub(start),

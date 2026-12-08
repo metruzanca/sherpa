@@ -20,6 +20,8 @@ related_pages:
 
 Base damage, multishot, crit chance, crit damage, and Viral. That is Cold plus Toxin. On almost any gun this pattern clears the base game without thinking about it.
 
+To mod a rifle, fill the slots in that order and stop.
+
 Multishot is a separate multiplier, so add it before anything fancy. It fires more projectiles, which multiplies everything else in the build.
 
 With no Catalyst and tight capacity, put Viral plus Heat first, then multishot and base damage. A cheaper mod at lower rank beats one expensive mod at max.
@@ -74,16 +76,12 @@ Fire rate adds shots per second, so it multiplies every other slot. Vile Acceler
 
 It is flex when the weapon already one-shots, or when something else supplies fire rate, such as Reinforced Bond, Wisp's Haste Mote or Gauss's Redline.
 
+## This is a pattern, not a weapon loadout
+
+The pattern above is not a tested build for one weapon. A weapon's mod list needs a guide that names that weapon and the mods, or a tested build guide. Otherwise give the pattern in words and say there is no tested build.
+
 ## What to look for in a weapon
 
 Read the wiki page for base damage and its type, crit chance, crit damage, status chance, fire rate, reload, magazine, area of effect, and innate elements. Those stats decide crit or status.
 
 Forma only fits the build you already chose. Fix the mods first, then add Forma when the build is worth the capacity.
-
-## Quick checklist
-
-- One base damage mod. On melee, Condition Overload is that mod.
-- Multishot if the gun can use it.
-- On a gun, crit if base crit supports it, status if not. On melee, build hybrid.
-- Two elemental mods that combine into the element you meant.
-- Fire rate, a Galvanized mod, or a QoL mod for the last real slot.

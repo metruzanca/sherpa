@@ -93,8 +93,15 @@ func TestPromptRefusesUngroundedAnswers(t *testing.T) {
 		},
 	}
 	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
-	if !strings.Contains(prompt, "do not have a sourced answer") {
-		t.Fatalf("prompt is missing the no-source refusal: %q", prompt)
+	for _, want := range []string{
+		"do not have a sourced answer",
+		"Name a mod, arcane, weapon, warframe, or item only when that name appears",
+		"A specific loadout needs a guide that names the item and the mods",
+		"A game number, stat, drop, or patch needs a link",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
 	}
 	if strings.Contains(prompt, "general knowledge") {
 		t.Fatalf("prompt still allows a model-knowledge fallback: %q", prompt)
@@ -206,7 +213,7 @@ func TestPromptExpandsBroadOptionsQuestions(t *testing.T) {
 	for _, want := range []string{
 		"how-to question about getting or farming a resource or item",
 		"Lead with the single best answer",
-		"at most 3 alternatives",
+		"at most 3 short supporting lines",
 		"Ask a question only when two answers would be materially different",
 		"Never ask twice in a conversation",
 		`is not an options question`,
@@ -254,7 +261,9 @@ func TestPromptDistinguishesTestedBuilds(t *testing.T) {
 	for _, want := range []string{
 		`build="true"`,
 		"tested loadout",
-		"starting point, not a tested loadout",
+		"A general guide gives the pattern",
+		"Never assemble a mod list for an item no guide names",
+		"only covers the item it names",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)
@@ -972,5 +981,178 @@ func TestPromptCarriesDeprecatedPages(t *testing.T) {
 	clean := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
 	if strings.Contains(clean, "<deprecated>") {
 		t.Fatal("prompt added a deprecated block when no retired page was named")
+	}
+}
+
+type fakeNamedItems struct{ fakeItems }
+
+func (fakeNamedItems) ItemNames(context.Context) ([]kb.ItemName, error) {
+	return []kb.ItemName{
+		{Name: "Burston Prime", Category: "Primary"},
+		{Name: "Serration", Category: "Mods"},
+		{Name: "Galvanized Chamber", Category: "Mods"},
+		{Name: "Galvanized Aptitude", Category: "Mods"},
+		{Name: "Point Strike", Category: "Mods"},
+		{Name: "Vital Sense", Category: "Mods"},
+		{Name: "Hunter Munitions", Category: "Mods"},
+	}, nil
+}
+
+func TestAskRefusesWithoutSource(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Glorp Rifle has 40% crit."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+	}
+	resp, err := a.Ask(context.Background(), Request{Prompt: "What is the Glorp Rifle?", Now: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resp.Refused || resp.RefusalReason != "no-source" {
+		t.Fatalf("expected a no-source refusal, got %#v", resp)
+	}
+	if calls != 0 {
+		t.Fatalf("refused before the model call, but made %d calls", calls)
+	}
+}
+
+func TestAskAnswersSocialWithoutSource(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Hey. I am Sherpa."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+	}
+	resp, err := a.Ask(context.Background(), Request{Prompt: "hello", Now: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Refused || resp.Text == "" {
+		t.Fatalf("social prompt was refused: %#v", resp)
+	}
+	if calls != 1 {
+		t.Fatalf("expected one model call, got %d", calls)
+	}
+}
+
+func TestAskRetriesUntestedLoadoutThenRefuses(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Serration, Galvanized Chamber, Point Strike, Vital Sense, Galvanized Aptitude, Hunter Munitions."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+		Items:    fakeNamedItems{},
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt: "whats a good general use build for a burston prime?",
+		Items:  []kb.Item{{Name: "Burston Prime", Category: "Primary"}},
+		Guidance: []kb.Guidance{{
+			Title: "Modding Weapons",
+			Text:  "Serration, Galvanized Chamber, and Galvanized Aptitude are strong.",
+		}},
+		Facts: []kb.Chunk{{Title: "Burston Prime", Text: "Crit Chance: 18.00%."}},
+		Now:   time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resp.Refused || resp.RefusalReason != "untested-loadout" {
+		t.Fatalf("expected an untested-loadout refusal, got %#v", resp)
+	}
+	if strings.Contains(resp.Text, "Hunter Munitions") {
+		t.Fatalf("refusal leaked an unsourced name: %q", resp.Text)
+	}
+	if calls != 2 {
+		t.Fatalf("expected one retry, got %d calls", calls)
+	}
+}
+
+func TestAskAcceptsFixedAnswerAfterRetry(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Use Point Strike instead."},"finish_reason":"stop"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"I don't have a sourced answer for that."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+		Items:    fakeNamedItems{},
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt: "is hunter munitions good on burston prime?",
+		Items:  []kb.Item{{Name: "Burston Prime", Category: "Primary"}},
+		Facts:  []kb.Chunk{{Title: "Burston Prime", Text: "Crit Chance: 18.00%."}},
+		Now:    time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Refused {
+		t.Fatalf("a fixed answer was still refused: %#v", resp)
+	}
+	if !strings.Contains(resp.Text, "sourced answer") {
+		t.Fatalf("unexpected answer %q", resp.Text)
+	}
+	if calls != 2 {
+		t.Fatalf("expected one retry, got %d calls", calls)
+	}
+}
+
+func TestAskRetriesUncitedStat(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"The Burston Prime has 30% status chance."},"finish_reason":"stop"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"The Burston Prime has [30% status chance](https://wiki.warframe.com/w/Burston_Prime)."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+		Items:    fakeNamedItems{},
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt: "what is the burston prime status chance?",
+		Facts: []kb.Chunk{{
+			Title: "Burston Prime",
+			URL:   "https://wiki.warframe.com/w/Burston_Prime",
+			Text:  "Status Chance: 30.00%.",
+		}},
+		Now: time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Refused || resp.Links != 1 {
+		t.Fatalf("expected a cited answer, got %#v", resp)
+	}
+	if calls != 2 {
+		t.Fatalf("expected one retry, got %d calls", calls)
 	}
 }

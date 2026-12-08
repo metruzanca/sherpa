@@ -66,3 +66,7 @@ The Warframes with builds are Ash, Banshee, Baruuk, Caliban, Cyte-09, Dante, Exc
 ## A frame without a build still has a kit guide
 
 The 54 builds are not the whole corpus. General guides cover modding, damage, survivability, farming, and the market, and the kit guides cover abilities for the frames above. If a Warframe is not in the list, Sherpa has no tested loadout for it, and the honest answer is to say so rather than improvise one.
+
+## Weapon loadouts need their own guide
+
+Sherpa's build guides cover Warframes. A weapon build question gets the general pattern from Modding Weapons and the weapon's sourced stats, not a mod list, unless a guide names that weapon and the mods. A weapon loadout is only quoted when a guide names the weapon and most of its mods, or when a build guide is marked tested. If you want a specific weapon loadout, write and test a guide for it.

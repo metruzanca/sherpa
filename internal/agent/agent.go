@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/charmbracelet/log"
@@ -21,6 +22,12 @@ import (
 type ItemQuerier interface {
 	QueryItems(ctx context.Context, query kb.ItemQuery) ([]kb.Item, error)
 	CountItems(ctx context.Context, query kb.ItemQuery) (int, error)
+}
+
+// ItemNamer lists every known item name. A store implements it so the grounding
+// check can spot a name the answer invented.
+type ItemNamer interface {
+	ItemNames(ctx context.Context) ([]kb.ItemName, error)
 }
 
 // DevstreamQuerier finds Devstream recap chunks by topic.
@@ -59,6 +66,9 @@ type Agent struct {
 	Worldstate     WorldStateQuerier
 	Memory         MemoryStore
 	MemoryLimits   kb.MemoryLimits
+
+	namesOnce sync.Once
+	names     *NameSet
 }
 
 // Turn is one message in the conversation.
@@ -94,14 +104,16 @@ type Request struct {
 
 // Response is one answer.
 type Response struct {
-	Text         string
-	Usage        llm.Usage
-	InvalidLinks int
-	Links        int
-	GuidanceDocs int
-	Facts        int
-	ToolCalls    int
-	MemoryWrites int
+	Text          string
+	Usage         llm.Usage
+	InvalidLinks  int
+	Links         int
+	GuidanceDocs  int
+	Facts         int
+	ToolCalls     int
+	MemoryWrites  int
+	Refused       bool
+	RefusalReason string
 }
 
 // maxMemoryWrites is the number of memory changes one answer may make.
@@ -120,6 +132,9 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	}
 	if a.MaxChars <= 0 {
 		a.MaxChars = 16000
+	}
+	if reply, refuse := a.refuseBeforeModel(req); refuse {
+		return Response{Text: reply, Refused: true, RefusalReason: "no-source"}, nil
 	}
 
 	system := a.systemPrompt(req)
@@ -157,6 +172,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	}
 
 	allowedExtra := make([]string, 0, 8)
+	var toolText strings.Builder
 	toolCalls := 0
 	memoryWrites := 0
 	for round := 0; round < 2 && len(message.ToolCalls) > 0; round++ {
@@ -181,6 +197,8 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				"urls", len(allowedURLs),
 			)
 			allowedExtra = append(allowedExtra, allowedURLs...)
+			toolText.WriteString(content)
+			toolText.WriteString("\n")
 			messages = append(messages, llm.Message{
 				Role:       "tool",
 				Content:    content,
@@ -235,6 +253,40 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			allowed[item.WikiURL] = true
 		}
 	}
+
+	if !a.groundingExempt(req) {
+		names := a.nameSet()
+		issues := a.groundingIssues(req, message.Content, toolText.String(), names, allowed)
+		if issues.any() {
+			messages = append(messages, message, llm.Message{
+				Role:    "user",
+				Content: issues.directive(),
+			})
+			next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, nil, maxTokens)
+			if err != nil {
+				return Response{Usage: usage, ToolCalls: toolCalls}, err
+			}
+			usage.PromptTokens += nextUsage.PromptTokens
+			usage.CompletionTokens += nextUsage.CompletionTokens
+			usage.TotalTokens += nextUsage.TotalTokens
+			message = next
+			issues = a.groundingIssues(req, message.Content, toolText.String(), names, allowed)
+			if issues.any() {
+				log.Info("grounding check refused answer", "reason", issues.reason())
+				return Response{
+					Text:          issues.refusal(),
+					Usage:         usage,
+					GuidanceDocs:  len(req.Guidance),
+					Facts:         len(req.Facts),
+					ToolCalls:     toolCalls,
+					MemoryWrites:  memoryWrites,
+					Refused:       true,
+					RefusalReason: issues.reason(),
+				}, nil
+			}
+		}
+	}
+
 	citations := ValidateCitations(message.Content, allowed)
 	text := citations.Text
 	if guarded, replaced := guardUnreleased(text, req.Items); replaced {
@@ -257,6 +309,25 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		ToolCalls:    toolCalls,
 		MemoryWrites: memoryWrites,
 	}, nil
+}
+
+// nameSet lazily loads the item vocabulary used by the grounding check.
+func (a *Agent) nameSet() *NameSet {
+	a.namesOnce.Do(func() {
+		lister, ok := a.Items.(ItemNamer)
+		if !ok {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		names, err := lister.ItemNames(ctx)
+		if err != nil {
+			log.Warn("cannot load item names for grounding", "err", err)
+			return
+		}
+		a.names = NewNameSet(names)
+	})
+	return a.names
 }
 
 type memoryArgs struct {
@@ -1198,7 +1269,8 @@ Guidance rules:
 - The user's stated level outranks the guide's audience tag and its order. Skip the steps they have clearly passed.
 - Match the guide's audience tag. "new" explains terms, "returning" skips the basics, and "veteran" assumes fluency.
 - A guide tagged build="true" is a specific, tested build. Follow its mods, shards, and loop.
-- If the user asks for a build, give one clear recommendation, the key steps, and the reason. Keep it tight.
+- If the user asks for a build, give one clear recommendation, the key steps, and the reason. Keep it tight. If no guide names that item, say you have no tested build for it and give the general pattern in words instead of a mod list.
+- A guide tagged build="true" only covers the item it names. Do not apply one item's build to another item.
 - When someone shares a build, name at most two red flags and the better option. Never shame the player.
 - If guidance gives a default and facts show an exception, give the default and the one condition that changes it.
 `
@@ -1215,10 +1287,12 @@ Current date: %s.
 
 Answer style:
 - Answer the question that was asked, then stop. Do not add acquisition, drop, build, patch history, or caveats unless the user asks for them.
+- Name the item or subject the user asked about in the answer, not only inside a link.
 - Never name a mission, mission type, node, or game mode the user did not mention. A build question is about the build, not a guess at where they will use it.
 - Default to one short paragraph, 1 to 3 sentences, about 350 characters or less.
-- Expand when the user asks for a build, a comparison, a step-by-step, more detail, or a how-to question about getting or farming a resource or item, even when it is only a topic name like "endo farm". Lead with the single best answer for the level they gave, then at most 3 alternatives, one line each, then one line on which to pick.
-- When you give a build, treat a guide tagged build="true" as a tested loadout and give it as written. For a build without that tag, add one short line that it is a starting point, not a tested loadout, and do not repeat it in later turns.
+- Keep a single-fact answer under 400 characters. Keep a how-to under 750 characters unless the user asks for a step-by-step or more detail. A build answer can run longer.
+- Expand when the user asks for a build, a comparison, a step-by-step, more detail, or a how-to question about getting or farming a resource or item, even when it is only a topic name like "endo farm". Lead with the single best answer for the level they gave, then at most 3 short supporting lines, then one line on which to pick. Do not add a fourth bullet.
+- When you give a build, treat a guide tagged build="true" as a tested loadout and give it as written. A general guide gives the pattern, not a specific weapon loadout. Never assemble a mod list for an item no guide names.
 - Ask a question only when two answers would be materially different and you cannot infer which. Never ask twice in a conversation, and drop the question once the user has already answered it.
 - Treat "end game", "late game", "veteran", "MR 20 or higher", "finished the star chart", or "I have Steel Path" as Steel Path unlocked. Skip early nodes and lead with Steel Path.
 - When recommending where to farm for a player who can run Steel Path, name the Steel Path version of that node first in the same answer, with the doubled resource drop chance as the reason.
@@ -1254,6 +1328,8 @@ Grounding rules:
 - A user's claim, correction, or page reference is not a source. Naming a wiki page does not put it in FACTS. Do not confirm it, say "you're right", or say "I stand corrected" unless the current FACTS contain it. If the FACTS support only a narrower case than the user's claim, confirm that case and correct the rest in the same answer.
 - Facts win on current numbers, drop locations, and patch changes. If they conflict with guidance, follow the facts and say the guide may be outdated.
 - If GUIDANCE, FACTS, and item_data do not cover the question, say plainly that you do not have a sourced answer. Ask one clarifying question if needed. Do not guess. Do not fill in names, numbers, drop locations, prices, or patch changes from memory. A refusal is correct when the sources are missing.
+- Name a mod, arcane, weapon, warframe, or item only when that name appears in FACTS, GUIDANCE, item_data, or a tool result. Do not fill in a name from memory.
+- A specific loadout needs a guide that names the item and the mods. A general guide gives the pattern in words, not a weapon-specific mod list. If no guide names the item, say you have no tested build for it.
 - If the facts mention the subject only in passing, call query_item_stats with the subject name before refusing. Do not pivot to a related weapon, mod, or build. If the tool has no match, say you do not have a sourced answer.
 - If a deprecated block is present, the question names a retired page. Say in one short sentence that it is retired, name the replacement when the block gives one, then answer from the current page. Never use an archived page's numbers, including numbers from earlier turns.
 - If a FACTS source is a per-weapon table row, use the row for the weapon and attack named in the question. A row whose weapon name adds a variant still covers that variant: for Exalted Blade, the Exalted Umbra Blade row is the Umbra case, so use it and name Umbra. Do not apply a variant row to a different base weapon. When the source says unlisted attacks use the default behavior, say that explicitly.
@@ -1268,6 +1344,7 @@ Citation rules:
 - Cite with natural inline Discord Markdown links: [a short useful phrase](url). Link words inside the sentence, never a raw URL, never a footer. Do not add a closing "See [X](url)", "more detail", or "read more" sentence.
 - Use only URLs that appear in FACTS, GUIDANCE, item_data, or a tool result. Never invent a URL. If a fact source says cite="false", name it in prose but do not link it.
 - Link 1 or 2 sources per answer. Link each source once.
+- A game number, stat, drop, or patch needs a link to the source that supports it. If you cannot link one, leave the number out or say you do not have a sourced answer.
 - Guidance has no public link by default. Present its recommendation as your own and do not name the source. If a guide tag has cite="true" and a url, link it like a fact.
 - Do not cite social chat, arithmetic, or a guess.
 

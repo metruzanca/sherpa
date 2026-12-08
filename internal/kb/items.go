@@ -33,6 +33,12 @@ type ItemRecord struct {
 	Stats       []ItemStat
 }
 
+// ItemName is one known item name and its category.
+type ItemName struct {
+	Name     string
+	Category string
+}
+
 // Item is one item returned from a stats query.
 type Item struct {
 	ID          string
@@ -67,6 +73,32 @@ type ItemQuery struct {
 	SortBy   string
 	Order    string
 	Limit    int
+}
+
+// ItemNames returns every known item name with its category. It is the
+// vocabulary a grounding check uses to spot names the answer invented.
+func (s *Store) ItemNames(ctx context.Context) ([]ItemName, error) {
+	if s == nil {
+		return nil, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT name, category FROM items WHERE name <> '' ORDER BY name`)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read item names: %w", err)
+	}
+	defer rows.Close()
+
+	var out []ItemName
+	for rows.Next() {
+		var name, category string
+		if err := rows.Scan(&name, &category); err != nil {
+			return nil, fmt.Errorf("cannot scan item name: %w", err)
+		}
+		out = append(out, ItemName{Name: name, Category: category})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read item names: %w", err)
+	}
+	return out, nil
 }
 
 // ItemSyncVersion returns the item data version currently loaded.

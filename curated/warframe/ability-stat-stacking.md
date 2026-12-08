@@ -25,6 +25,10 @@ So Intensify at +30% and Blind Rage at +99% give 229% Ability Strength, not 1.3 
 
 Treat one stat as a single sum, then apply it once.
 
+## Maximum duration is one sum of duration mods
+
+For the highest possible Ability Duration from mods alone, add every positive duration mod into one pool and subtract the negatives. Narrow Minded, Primed Continuity, Constitution, Augur Message and Nira's Hatred are the usual stack. Arcanes and Archon Shards are separate sources, so leave them out when the question excludes them.
+
 ## A negative roll comes out of the same pool
 
 A minus is not a separate multiplier. Narrow Minded at -66% range plus Stretch at +45% leaves you at 79% range, because 100 - 66 + 45 = 79.

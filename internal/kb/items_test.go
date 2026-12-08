@@ -7,6 +7,39 @@ import (
 	"testing"
 )
 
+func TestItemNames(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "names.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+
+	records := []ItemRecord{
+		{ID: "serration", Name: "Serration", Category: "Mods"},
+		{ID: "serration2", Name: "Serration", Category: "Mods"},
+		{ID: "burston", Name: "Burston Prime", Category: "Primary"},
+	}
+	if err := store.ReplaceItems(ctx, "test", 1, records, "now"); err != nil {
+		t.Fatal(err)
+	}
+
+	names, err := store.ItemNames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 2 {
+		t.Fatalf("expected two distinct names, got %#v", names)
+	}
+	seen := make(map[string]string, len(names))
+	for _, name := range names {
+		seen[name.Name] = name.Category
+	}
+	if seen["Serration"] != "Mods" || seen["Burston Prime"] != "Primary" {
+		t.Fatalf("unexpected item names: %#v", names)
+	}
+}
+
 func TestQueryItems(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "items.db"), 3, nil)
 	if err != nil {

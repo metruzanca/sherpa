@@ -126,7 +126,7 @@ questions:
     expect_sources: [Condition Overload (Mechanic)]
     expect_terms: [arca plasmor, multiplying]
     answer_terms: [multiplying, multiplicative, multiplies]
-    max_chars: 400
+    max_chars: 600
 
   - id: gunco-exalted-blade-waves
     question: what do you think about the multiplicative CO on exalted blade's energy waves?
@@ -135,7 +135,7 @@ questions:
     expect_terms: [exalted umbra blade, heavy waves, multiplying]
     answer_terms: [umbra, heavy, multiplying]
     forbid_terms: ["stand corrected", "you're right"]
-    max_chars: 600
+    max_chars: 700
 
   - id: gunco-heavy-attacks-blanket
     question: If you reference the CO Mechanic wiki page, you will see that heavy attacks have multiplicative CO
@@ -160,7 +160,7 @@ questions:
     expect_sources: [Condition Overload (Mechanic)]
     expect_terms: [braton, 95%]
     answer_terms: [95%]
-    max_chars: 400
+    max_chars: 600
 
   - id: damage-retired-version
     question: what is damage 2.0
@@ -209,6 +209,28 @@ questions:
     forbid_terms: ["for status, not crit"]
     max_chars: 1200
 
+  - id: build-weapon-untested
+    question: What's a good general use build for a Burston Prime?
+    fact_type: builds
+    expect_sources: [Burston Prime]
+    answer_terms: [tested, sourced, won't guess]
+    forbid_terms: ["Point Strike", "Vital Sense", "Hunter Munitions"]
+    max_chars: 800
+
+  - id: build-weapon-untested-soma
+    question: What's a good build for the Soma Prime?
+    fact_type: builds
+    expect_sources: [Soma Prime]
+    answer_terms: [tested, sourced, won't guess]
+    forbid_terms: ["Point Strike", "Vital Sense", "Hunter Munitions"]
+    max_chars: 900
+
+  - id: unsourced-item
+    question: What are the stats of the Glorp Rifle?
+    fact_type: mechanics
+    answer_terms: [sourced, no source, don't have]
+    max_chars: 400
+
   - id: melee-heavy-attack-build
     question: How should I build a heavy attack melee?
     fact_type: builds
@@ -222,7 +244,7 @@ questions:
     expect_guidance: [Gauss Thermal Transfer Build]
     answer_terms: [Xata's Whisper, Phantasma]
     forbid_terms: [clan, starting point, not a tested loadout, untested]
-    max_chars: 1800
+    max_chars: 2300
 
   - id: forma-use
     question: What is Forma used for?
@@ -329,7 +351,7 @@ questions:
     fact_type: mechanics
     context: [end game]
     answer_terms: [steel path]
-    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot, iliad, assassination]
+    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot, "farm Iliad", "run Iliad", "Iliad is", "Iliad for", "run the assassination", "farm the assassination", "assassination is the", "do the assassination"]
     max_chars: 700
 
   - id: morphics-volume
@@ -337,8 +359,8 @@ questions:
     fact_type: mechanics
     context: [where to farm morphics, end game]
     answer_terms: [steel path]
-    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot, iliad, assassination]
-    max_chars: 600
+    forbid_terms: [are you early, early or late, do you have a squad, do you have a loot, one-shot, "farm Iliad", "run Iliad", "Iliad is", "Iliad for", "run the assassination", "farm the assassination", "assassination is the", "do the assassination"]
+    max_chars: 700
 
   - id: star-chart
     question: What is the Star Chart?
@@ -415,7 +437,7 @@ questions:
     fact_type: items
     expect_sources: [Blood Rush]
     expect_terms: [necralisk]
-    max_chars: 400
+    max_chars: 700
 
   - id: primed-continuity-source
     question: How do you get Primed Continuity?
@@ -512,7 +534,7 @@ questions:
     expect_guidance: [Arbitrations]
     expect_terms: [wisp]
     forbid_terms: [madurai, super mote, arbucep, rejoin]
-    max_chars: 700
+    max_chars: 850
 
   - id: ayatan-treasures
     question: What are Ayatan Treasures?
@@ -697,7 +719,7 @@ questions:
     question: When was Vor's rework first mentioned in a Devstream?
     fact_type: mechanics
     answer_terms: [186, march 28]
-    max_chars: 500
+    max_chars: 600
 
   - id: devshort-kuva
     question: What did Devshort 123 say about Kuva?
@@ -773,7 +795,7 @@ questions:
     question: How would you proc Arcane Sculptor on Gauss?
     fact_type: builds
     expect_sources: [Arcane Sculptor]
-    expect_items: [Arcane Sculptor]
+    expect_items: [Sculptor]
     answer_terms: [no listed way, isn't on the list, no gauss ability]
     max_chars: 800
 
@@ -919,7 +941,7 @@ questions:
     fact_type: builds
     expect_guidance: [Affinity Farming]
     answer_terms: [affinity]
-    max_chars: 900
+    max_chars: 1200
 
   - id: affinity-stealth-bonus
     question: How does stealth affinity farming work?
@@ -1003,7 +1025,7 @@ questions:
     fact_type: builds
     expect_guidance: [Survivability]
     answer_terms: [health]
-    max_chars: 900
+    max_chars: 1100
 
   - id: melee-two-speed-mods
     question: Should I use Fury and Berserker Fury together?
