@@ -1027,6 +1027,30 @@ questions:
     answer_terms: [health]
     max_chars: 1100
 
+  - id: level-cap-generic
+    question: What actually keeps a Warframe alive at level cap?
+    fact_type: builds
+    expect_guidance: [Level Cap Survival]
+    answer_terms: [Persistence, shield, armor]
+    max_chars: 1000
+
+  - id: grendel-level-cap
+    question: How do I keep Grendel alive at level cap?
+    fact_type: builds
+    expect_guidance: [Level Cap Survival]
+    answer_terms: [Persistence, 500, Nourish]
+    max_chars: 1000
+
+  - id: grendel-level-cap-followup
+    question: At level cap you're still likely to be wiped out by the high enemy damage, how do I get around that?
+    fact_type: builds
+    context:
+      - What are some viable defensive strategies to keep Grendel alive at high tier content?
+      - How does this keep me alive at level cap?
+    expect_guidance: [Level Cap Survival]
+    answer_terms: [Persistence, 500, armor]
+    max_chars: 1000
+
   - id: melee-two-speed-mods
     question: Should I use Fury and Berserker Fury together?
     fact_type: builds
