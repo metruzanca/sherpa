@@ -142,9 +142,12 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 	}
 
 	results := make([]Result, len(questions))
-	errs := make([]error, len(questions))
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+
+	var firstErr error
+	var firstErrID string
+	var errOnce sync.Once
 
 	jobs := make(chan int)
 	var wg sync.WaitGroup
@@ -156,7 +159,13 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 				result, err := evaluate(runCtx, retriever, profile, questions[i], opts, ai)
 				results[i] = result
 				if err != nil {
-					errs[i] = err
+					// Keep the first failure in time, not the first by index.
+					// Canceling in-flight questions turns their errors into
+					// context canceled, which would otherwise hide a 402.
+					errOnce.Do(func() {
+						firstErr = err
+						firstErrID = questions[i].ID
+					})
 					cancel()
 					return
 				}
@@ -175,10 +184,8 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 	close(jobs)
 	wg.Wait()
 
-	for i, err := range errs {
-		if err != nil {
-			return Summary{}, fmt.Errorf("cannot evaluate %q: %w", questions[i].ID, err)
-		}
+	if firstErr != nil {
+		return Summary{}, fmt.Errorf("cannot evaluate %q: %w", firstErrID, firstErr)
 	}
 
 	var summary Summary

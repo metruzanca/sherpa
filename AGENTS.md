@@ -14,6 +14,8 @@ Every change follows one loop. Do not commit or push before it is green locally.
 4. `go run ./cmd/sherpa eval -changed main -strict`.
 5. Commit with a conventional commit.
 
+An answer or retrieval change starts from a failing eval case: add or update the case, watch it fail, then make it pass. The eval is the spec for this repo.
+
 The repo ships `.githooks/pre-commit`, which runs the mechanical checks. Install it once per clone with `git config core.hooksPath .githooks`.
 
 Recent bad answers are the best spec for the next change. Read them with `go run ./cmd/sherpa ratings -vote down -limit 20`, or add `-json` for a report.
@@ -23,8 +25,10 @@ Recent bad answers are the best spec for the next change. Read them with `go run
 Before a release, and after any change to the model, the prompt, or the tools, run the full set with answers and review the report:
 
 ```sh
-go run ./cmd/sherpa eval -answers -strict -concurrency 8
+go run ./cmd/sherpa eval -answers -full -strict -concurrency 8
 ```
+
+`-full` confirms the spend. An answered run over 25 questions refuses without it, because a full set can make hundreds of model calls.
 
 For the model-driven retrieval path, add `-model`. It runs the agent's own search tools, grades source and guidance hits from what the agent retrieved, and requires `-answers`. Run both modes on the same set when the retrieval path, the prompt, or the tools change.
 

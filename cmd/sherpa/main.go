@@ -609,12 +609,30 @@ always pass. Re-running add rotates the key and preserves roles when -roles is
 omitted. The full key is never printed.`)
 }
 
+// answeredEvalThreshold is where an answered run needs -full. A filtered or
+// limited run stays cheap; a full one can spend real credits.
+const answeredEvalThreshold = 25
+
+// answeredEvalBlock reports whether an answered run needs confirmation. It
+// returns the message to print when it does.
+func answeredEvalBlock(questionCount int, full bool, rounds int) (string, bool) {
+	if full || questionCount <= answeredEvalThreshold {
+		return "", false
+	}
+	if rounds <= 0 {
+		rounds = 4
+	}
+	return fmt.Sprintf("answered eval: %d questions, up to about %d model calls.\nnarrow with -id, -limit, or -changed, or pass -full to confirm",
+		questionCount, questionCount*(rounds+2)), true
+}
+
 func runEval(args []string) {
 	fs := flag.NewFlagSet("eval", flag.ExitOnError)
 	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
 	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
 	goldenPath := fs.String("golden", "./eval/warframe.yaml", "golden question set")
 	answers := fs.Bool("answers", false, "also generate answers and check them")
+	full := fs.Bool("full", false, "confirm a full answered eval")
 	model := fs.Bool("model", false, "grade the model-driven retrieval path (requires -answers)")
 	strict := fs.Bool("strict", false, "exit non-zero when a source expectation fails")
 	limit := fs.Int("limit", 0, "maximum questions")
@@ -681,6 +699,13 @@ func runEval(args []string) {
 		if len(set.Questions) == 0 {
 			fmt.Println("no questions affected; nothing to run")
 			return
+		}
+	}
+
+	if *answers {
+		if message, blocked := answeredEvalBlock(len(set.Questions), *full, config.Int("CHAT_MAX_ROUNDS")); blocked {
+			fmt.Println(message)
+			os.Exit(1)
 		}
 	}
 
@@ -1347,6 +1372,7 @@ Sync items flags:
 Eval flags:
   -golden path           golden set (default ./eval/warframe.yaml)
   -answers               generate answers too
+  -full                  confirm a full answered eval
   -model                 grade the model-driven retrieval path (requires -answers)
   -output path           JSON report (default ./eval/results.json, empty to skip)
   -strict                fail when a source or guidance expectation fails

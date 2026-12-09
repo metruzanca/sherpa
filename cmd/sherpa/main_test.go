@@ -2,6 +2,7 @@ package main
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +42,25 @@ func TestMergeSeedsDedupesNormalizedTitles(t *testing.T) {
 	want := []string{"Condition_Overload_(Mechanic)", "Serration", "Galvanized_Aptitude"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("mergeSeeds = %#v, want %#v", got, want)
+	}
+}
+
+func TestAnsweredEvalBlock(t *testing.T) {
+	if message, blocked := answeredEvalBlock(10, false, 4); blocked || message != "" {
+		t.Fatalf("small run blocked: %q", message)
+	}
+	message, blocked := answeredEvalBlock(183, false, 4)
+	if !blocked {
+		t.Fatal("full answered run was not blocked")
+	}
+	if !strings.Contains(message, "183") || !strings.Contains(message, "-full") {
+		t.Fatalf("message = %q", message)
+	}
+	if _, blocked := answeredEvalBlock(183, true, 4); blocked {
+		t.Fatal("confirmed full run was blocked")
+	}
+	if message, _ := answeredEvalBlock(183, false, 0); !strings.Contains(message, "1098") {
+		t.Fatalf("expected the default round estimate, got %q", message)
 	}
 }
 
