@@ -32,6 +32,7 @@ var suppressedMarkdownLink = regexp.MustCompile(`\]\(<(https?://[^<>\s]+)>\)`)
 // Config controls Discord behavior.
 type Config struct {
 	ContextMessages int // maximum replies followed up a reply chain
+	RetrievalMode   string
 	MaxConcurrent   int
 	RateLimit       time.Duration
 	QueueWait       time.Duration
@@ -57,6 +58,11 @@ type Config struct {
 	MemoryTurnMessages     int
 	MemoryTurnChars        int
 	MemoryTurnMessageChars int
+}
+
+// modelRetrieval reports whether the agent owns retrieval for this bot.
+func (b *Bot) modelRetrieval() bool {
+	return strings.EqualFold(strings.TrimSpace(b.Config.RetrievalMode), "model")
 }
 
 // GuildAuthorizer resolves the access data for an authorized guild.
@@ -779,7 +785,14 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	}
 
 	trace := &retrieve.Trace{}
-	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType, Context: retrievalContext, Trace: trace})
+	retrievalOptions := retrieve.Options{Query: query, FactType: factType, Context: retrievalContext, Trace: trace}
+	if b.modelRetrieval() {
+		// The agent asks for what it needs through the search tools. Only
+		// identity is resolved here, so the item, myth, and retired-page
+		// handling still runs before the model.
+		retrievalOptions.IdentifyOnly = true
+	}
+	result, err := b.Retriever.Retrieve(ctx, retrievalOptions)
 	if err != nil {
 		b.errors.Add(1)
 		b.recordGuildError(m.GuildID, err)
@@ -817,23 +830,24 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 
 	agentStart := time.Now()
 	response, err := b.Agent.Ask(ctx, agent.Request{
-		Prompt:        resolvedPrompt,
-		Author:        m.Author.Username,
-		UserID:        m.Author.ID,
-		Images:        images,
-		History:       history,
-		Memory:        memory,
-		Guidance:      result.Guidance,
-		Facts:         result.Facts,
-		Deprecated:    result.Deprecated,
-		Items:         result.Items,
-		Weak:          result.Weak,
-		Myth:          result.Myth,
-		FactType:      factType,
-		AllowPrice:    factType == "prices",
-		ReplyToAuthor: replyAuthor(referenced),
-		ReplyToText:   resolvedReply,
-		Now:           time.Now(),
+		Prompt:         resolvedPrompt,
+		Author:         m.Author.Username,
+		UserID:         m.Author.ID,
+		Images:         images,
+		History:        history,
+		Memory:         memory,
+		Guidance:       result.Guidance,
+		Facts:          result.Facts,
+		Deprecated:     result.Deprecated,
+		Items:          result.Items,
+		Weak:           result.Weak,
+		Myth:           result.Myth,
+		ModelRetrieval: b.modelRetrieval(),
+		FactType:       factType,
+		AllowPrice:     factType == "prices",
+		ReplyToAuthor:  replyAuthor(referenced),
+		ReplyToText:    resolvedReply,
+		Now:            time.Now(),
 	})
 	agentDone := time.Now()
 	if err != nil {

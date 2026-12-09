@@ -50,6 +50,8 @@ func setDefaults() {
 	viper.SetDefault("CHAT_MAX_TOKENS", 4000)
 	viper.SetDefault("CHAT_BUILD_MAX_TOKENS", 8000)
 	viper.SetDefault("CHAT_MAX_CONTEXT_CHARS", 16000)
+	viper.SetDefault("CHAT_MAX_ROUNDS", 4)
+	viper.SetDefault("CHAT_MAX_TOOL_CHARS", 24000)
 	viper.SetDefault("CHAT_TIMEOUT_SECONDS", 75)
 	viper.SetDefault("CHAT_MAX_CONCURRENT", 4)
 	viper.SetDefault("CHAT_RATE_LIMIT_SECONDS", 10)
@@ -69,6 +71,7 @@ func setDefaults() {
 	viper.SetDefault("MEMORY_TURN_CHARS", 1500)
 	viper.SetDefault("MEMORY_TURN_MESSAGE_CHARS", 800)
 
+	viper.SetDefault("RETRIEVAL_MODE", "auto")
 	viper.SetDefault("RETRIEVAL_CANDIDATES", 20)
 	viper.SetDefault("RETRIEVAL_PER_DOCUMENT", 2)
 	viper.SetDefault("RETRIEVAL_WEAK_SCORE", 0.008)

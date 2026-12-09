@@ -96,6 +96,8 @@ func runBot() {
 	ai := newAgent(profile, "", true)
 	ai.Items = store
 	ai.Devstreams = store
+	retriever := newRetriever(store, "")
+	ai.Searcher = &knowledgeSearcher{engine: retriever, store: store}
 	if config.Bool("MEMORY_ENABLED") {
 		ai.Memory = store
 		ai.MemoryLimits = kb.MemoryLimits{
@@ -115,8 +117,9 @@ func runBot() {
 		}()
 	}
 
-	bot, err := discord.New(token, store, newRetriever(store, ""), ai, profile, discord.Config{
+	bot, err := discord.New(token, store, retriever, ai, profile, discord.Config{
 		ContextMessages: config.Int("CHAT_CONTEXT_MESSAGES"),
+		RetrievalMode:   config.String("RETRIEVAL_MODE"),
 		MaxConcurrent:   config.Int("CHAT_MAX_CONCURRENT"),
 		RateLimit:       time.Duration(config.Int("CHAT_RATE_LIMIT_SECONDS")) * time.Second,
 		QueueWait:       time.Duration(config.Int("CHAT_QUEUE_WAIT_SECONDS")) * time.Second,
@@ -683,6 +686,7 @@ func runEval(args []string) {
 		ai = newAgent(profile, key, false)
 		ai.Items = store
 		ai.Devstreams = store
+		ai.Searcher = &knowledgeSearcher{engine: newRetriever(store, key), store: store}
 	}
 	summary, err := eval.Run(context.Background(), newRetriever(store, key), profile, set, eval.RunOptions{
 		Limit:       *limit,
@@ -788,7 +792,14 @@ func runAsk(args []string) {
 	defer cancel()
 
 	start := time.Now()
-	retrieval, err := newRetriever(store, key).Retrieve(ctx, retrieve.Options{Query: query, FactType: factType})
+	retriever := newRetriever(store, key)
+	modelRetrieval := config.String("RETRIEVAL_MODE") == "model"
+	options := retrieve.Options{Query: query, FactType: factType}
+	if modelRetrieval {
+		// The agent owns retrieval, so only resolve identity here.
+		options.IdentifyOnly = true
+	}
+	retrieval, err := retriever.Retrieve(ctx, options)
 	if err != nil {
 		log.Fatal("retrieval failed", "err", err)
 	}
@@ -798,16 +809,20 @@ func runAsk(args []string) {
 	ai := newAgent(profile, key, true)
 	ai.Items = store
 	ai.Devstreams = store
+	ai.Searcher = &knowledgeSearcher{engine: retriever, store: store}
 	answer, err := ai.Ask(ctx, agent.Request{
-		Prompt:     query,
-		Author:     "cli",
-		Guidance:   retrieval.Guidance,
-		Facts:      retrieval.Facts,
-		Items:      retrieval.Items,
-		Weak:       retrieval.Weak,
-		FactType:   factType,
-		AllowPrice: factType == "prices",
-		Now:        time.Now(),
+		Prompt:         query,
+		Author:         "cli",
+		Guidance:       retrieval.Guidance,
+		Facts:          retrieval.Facts,
+		Deprecated:     retrieval.Deprecated,
+		Items:          retrieval.Items,
+		Weak:           retrieval.Weak,
+		Myth:           retrieval.Myth,
+		ModelRetrieval: modelRetrieval,
+		FactType:       factType,
+		AllowPrice:     factType == "prices",
+		Now:            time.Now(),
 	})
 	agentDone := time.Now()
 	if err != nil {
@@ -1089,6 +1104,8 @@ func newAgent(profile *config.Profile, key string, live bool) *agent.Agent {
 		MaxChars:       config.Int("CHAT_MAX_CONTEXT_CHARS"),
 		MaxTokens:      config.Int("CHAT_MAX_TOKENS"),
 		BuildMaxTokens: config.Int("CHAT_BUILD_MAX_TOKENS"),
+		MaxRounds:      config.Int("CHAT_MAX_ROUNDS"),
+		MaxToolChars:   config.Int("CHAT_MAX_TOOL_CHARS"),
 	}
 	if examples, err := exemplar.Load(config.String("EXEMPLAR_DIR")); err != nil {
 		// Exemplars are style only. A broken file degrades the voice, it does not
@@ -1175,6 +1192,31 @@ func wireLiveTools(profile *config.Profile, ai *agent.Agent) {
 	if state != nil {
 		ai.Worldstate = service
 	}
+}
+
+// knowledgeSearcher adapts the retrieval engine and store to agent.Searcher.
+type knowledgeSearcher struct {
+	engine *retrieve.Engine
+	store  *kb.Store
+}
+
+func (s *knowledgeSearcher) Search(ctx context.Context, query, factType, lane string, limit int) (agent.SearchResult, error) {
+	result, err := s.engine.SearchLane(ctx, query, factType, lane, limit)
+	if err != nil {
+		return agent.SearchResult{}, err
+	}
+	return agent.SearchResult{
+		Facts:      result.Facts,
+		Guidance:   result.Guidance,
+		Deprecated: result.Deprecated,
+	}, nil
+}
+
+func (s *knowledgeSearcher) Page(ctx context.Context, title, role string) ([]kb.Chunk, error) {
+	if role != "facts" && role != "guidance" {
+		role = ""
+	}
+	return s.store.DocumentChunksByTitle(ctx, title, role)
 }
 
 func newRetriever(store *kb.Store, key string) *retrieve.Engine {

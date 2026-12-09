@@ -1,0 +1,285 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/charmbracelet/log"
+	"github.com/metruzanca/sherpa/internal/llm"
+)
+
+// Search output caps keep one tool result from crowding out the conversation.
+const (
+	factChunkChars     = 1400
+	guidanceTextChars  = 5000
+	pageChunkChars     = 1600
+	pageTextChars      = 8000
+	defaultSearchLimit = 5
+	maxSearchLimit     = 10
+)
+
+type searchArgs struct {
+	Query    string `json:"query"`
+	FactType string `json:"fact_type"`
+	Limit    int    `json:"limit"`
+}
+
+type pageArgs struct {
+	Title string `json:"title"`
+	Role  string `json:"role"`
+}
+
+// runSearch runs one knowledge lane for the model. The URLs it returns join
+// the allowed set, so a citation from a searched chunk validates the same way
+// a pre-retrieved one does.
+func (a *Agent) runSearch(ctx context.Context, req Request, lane, rawArgs string) (string, []string) {
+	var args searchArgs
+	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
+		return toolError("invalid search arguments"), nil
+	}
+	if strings.TrimSpace(args.Query) == "" {
+		return toolError("query is required"), nil
+	}
+	if a.Searcher == nil {
+		return toolError("knowledge search is not available"), nil
+	}
+	factType := strings.TrimSpace(args.FactType)
+	if factType == "" {
+		factType = req.FactType
+	}
+	limit := args.Limit
+	if limit <= 0 {
+		if lane == "guidance" {
+			limit = 3
+		} else {
+			limit = defaultSearchLimit
+		}
+	}
+	if limit > maxSearchLimit {
+		limit = maxSearchLimit
+	}
+
+	result, err := a.Searcher.Search(ctx, args.Query, factType, lane, limit)
+	if err != nil {
+		return toolError(err.Error()), nil
+	}
+	log.Debug("knowledge search", "lane", lane, "fact_type", factType, "facts", len(result.Facts), "guidance", len(result.Guidance))
+
+	urls := make([]string, 0, len(result.Facts)+len(result.Guidance))
+	entries := make([]map[string]any, 0, len(result.Facts)+len(result.Guidance))
+	if lane == "guidance" {
+		for _, guide := range result.Guidance {
+			cite := a.citationEnabledSource(guide.SourceID, factType)
+			entries = append(entries, map[string]any{
+				"title":     guide.Title,
+				"source":    a.sourceName(guide.SourceID),
+				"url":       guide.URL,
+				"fact_type": factType,
+				"build":     guide.Build,
+				"cite":      cite,
+				"text":      escapePrompt(truncateText(guide.Text, guidanceTextChars)),
+			})
+			if cite && guide.URL != "" {
+				urls = append(urls, guide.URL)
+			}
+		}
+	} else {
+		for _, chunk := range result.Facts {
+			cite := a.citationEnabled(chunk, factType)
+			entries = append(entries, map[string]any{
+				"title":     chunk.Title,
+				"heading":   chunk.Heading,
+				"url":       chunk.URL,
+				"fact_type": chunk.FactType,
+				"cite":      cite,
+				"text":      escapePrompt(truncateText(chunk.Text, factChunkChars)),
+			})
+			if cite && chunk.URL != "" {
+				urls = append(urls, chunk.URL)
+			}
+		}
+	}
+
+	payload := map[string]any{
+		"lane":    lane,
+		"count":   len(entries),
+		"results": entries,
+	}
+	if len(result.Deprecated) > 0 {
+		archived := make([]map[string]any, 0, len(result.Deprecated))
+		for _, page := range result.Deprecated {
+			archived = append(archived, map[string]any{
+				"title":         page.Title,
+				"superseded_by": page.SupersededBy,
+			})
+		}
+		payload["archived"] = archived
+	}
+	if len(entries) == 0 {
+		payload["note"] = "No source matched. Try different words or a page title. Do not answer a game fact from memory."
+	}
+
+	if lane == "guidance" {
+		for _, guide := range result.Guidance {
+			if guide.Build {
+				payload["note"] = "At least one result has build true. It is a specific tested build for the item it names. Give its mods, shards, and loop instead of general pattern words."
+				break
+			}
+		}
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return toolError("cannot encode search result"), nil
+	}
+	return string(data), urls
+}
+
+// runPage returns a page's active chunks in reading order. It is the equivalent
+// of reading the article after search found its heading.
+func (a *Agent) runPage(ctx context.Context, args pageArgs) (string, []string) {
+	title := strings.TrimSpace(args.Title)
+	if title == "" {
+		return toolError("title is required"), nil
+	}
+	if a.Searcher == nil {
+		return toolError("knowledge search is not available"), nil
+	}
+	role := strings.TrimSpace(args.Role)
+	if role != "facts" && role != "guidance" {
+		role = ""
+	}
+	chunks, err := a.Searcher.Page(ctx, title, role)
+	if err != nil {
+		return toolError(err.Error()), nil
+	}
+	if len(chunks) == 0 {
+		data, _ := json.Marshal(map[string]any{
+			"count": 0,
+			"title": title,
+			"note":  "No page with that exact title. Search first to find the title.",
+		})
+		return string(data), nil
+	}
+
+	var body strings.Builder
+	used := 0
+	for _, chunk := range chunks {
+		text := truncateText(chunk.Text, pageChunkChars)
+		if used > 0 && used+len([]rune(text)) > pageTextChars {
+			break
+		}
+		fmt.Fprintf(&body, "## %s\n%s\n\n", chunk.Heading, text)
+		used += len([]rune(text))
+	}
+
+	cite := a.citationEnabled(chunks[0], chunks[0].FactType)
+	payload := map[string]any{
+		"title":     chunks[0].Title,
+		"url":       chunks[0].URL,
+		"fact_type": chunks[0].FactType,
+		"cite":      cite,
+		"text":      escapePrompt(body.String()),
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return toolError("cannot encode page result"), nil
+	}
+	var urls []string
+	if cite && chunks[0].URL != "" {
+		urls = append(urls, chunks[0].URL)
+	}
+	return string(data), urls
+}
+
+func searchFactsTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "search_facts",
+			Description: "Search the Warframe knowledge base for sourced facts. The knowledge base is not preloaded, so call this before answering any game question about an item, mod, weapon, warframe, ability, mechanic, drop, vendor, or patch. You may call it more than once with different wording.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"query": {
+						"type": "string",
+						"description": "What to look for, in natural language or as a page title, for example Soma Prime crit multiplier or Baro Ki'Teer stock."
+					},
+					"fact_type": {
+						"type": "string",
+						"description": "Optional lane hint: items, mechanics, builds, prices, meta, patches, or myth. Leave empty to use the question's fact type."
+					},
+					"limit": {
+						"type": "integer",
+						"description": "How many sources to return, default 5, capped at 10."
+					}
+				},
+				"required": ["query"]
+			}`),
+		},
+	}
+}
+
+func searchGuidanceTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "search_guidance",
+			Description: "Search Sherpa's curated guides for how to build, mod, play, or farm. Call this for any advice question: a build, a loadout, whether something is worth using, or how to approach a fight. Guidance teaches structure, facts supply current numbers.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"query": {
+						"type": "string",
+						"description": "The subject and goal, for example Mesa build survivability or level cap survival."
+					},
+					"fact_type": {
+						"type": "string",
+						"description": "Optional lane hint: builds, mechanics, meta, or myth."
+					},
+					"limit": {
+						"type": "integer",
+						"description": "How many guides to return, default 5, capped at 10."
+					}
+				},
+				"required": ["query"]
+			}`),
+		},
+	}
+}
+
+func readPageTool() llm.Tool {
+	return llm.Tool{
+		Type: "function",
+		Function: &llm.ToolFunction{
+			Name:        "read_page",
+			Description: "Read a full wiki page or guide by its exact title, in reading order. Use this when a search result is cut off or the answer needs more of the article than one chunk. Search first to learn the exact title.",
+			Parameters: json.RawMessage(`{
+				"type": "object",
+				"properties": {
+					"title": {
+						"type": "string",
+						"description": "The exact page title, for example Soma Prime."
+					},
+					"role": {
+						"type": "string",
+						"enum": ["facts", "guidance"],
+						"description": "Optional. facts for a wiki page, guidance for a curated guide. Leave empty to read either."
+					}
+				},
+				"required": ["title"]
+			}`),
+		},
+	}
+}
+
+// truncateText shortens text to max runes and marks the cut so the model knows
+// the rest is available through read_page.
+func truncateText(text string, max int) string {
+	runes := []rune(text)
+	if max <= 0 || len(runes) <= max {
+		return text
+	}
+	return string(runes[:max]) + "\n[truncated, call read_page for the rest]"
+}

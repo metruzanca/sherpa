@@ -59,6 +59,21 @@ type MemoryStore interface {
 	ForgetFact(ctx context.Context, userID, fact string) (bool, error)
 }
 
+// SearchResult is the output of one knowledge search.
+type SearchResult struct {
+	Facts      []kb.Chunk
+	Guidance   []kb.Guidance
+	Deprecated []kb.DeprecatedPage
+}
+
+// Searcher runs one retrieval lane on demand and reads a page by title. It is
+// the model-driven path: the agent asks for what it needs instead of receiving
+// a fixed pack chosen before it saw the question.
+type Searcher interface {
+	Search(ctx context.Context, query, factType, lane string, limit int) (SearchResult, error)
+	Page(ctx context.Context, title, role string) ([]kb.Chunk, error)
+}
+
 // Agent answers questions from retrieved chunks.
 type Agent struct {
 	Client         *llm.ChatClient
@@ -67,15 +82,22 @@ type Agent struct {
 	MaxChars       int
 	MaxTokens      int
 	BuildMaxTokens int
-	Prices         price.Client
-	Items          ItemQuerier
-	Devstreams     DevstreamQuerier
-	Vendors        VendorQuerier
-	Worldstate     WorldStateQuerier
-	Rivens         RivenService
-	Memory         MemoryStore
-	MemoryLimits   kb.MemoryLimits
-	Exemplars      *exemplar.Set
+	// MaxRounds caps how many tool rounds one answer may run. Zero falls back
+	// to two. The model-driven path raises it.
+	MaxRounds int
+	// MaxToolChars caps the tool text carried into later rounds. Zero falls
+	// back to a safe default.
+	MaxToolChars int
+	Prices       price.Client
+	Items        ItemQuerier
+	Devstreams   DevstreamQuerier
+	Vendors      VendorQuerier
+	Worldstate   WorldStateQuerier
+	Rivens       RivenService
+	Memory       MemoryStore
+	MemoryLimits kb.MemoryLimits
+	Exemplars    *exemplar.Set
+	Searcher     Searcher
 
 	namesOnce sync.Once
 	names     *NameSet
@@ -104,12 +126,16 @@ type Request struct {
 	// Myth marks a question about one of the in-world jokes. The answer
 	// plays it straight, and the item tool is withheld so a WFCD miss cannot
 	// become a refusal.
-	Myth          bool
-	FactType      string
-	AllowPrice    bool
-	ReplyToAuthor string
-	ReplyToText   string
-	Now           time.Time
+	Myth       bool
+	FactType   string
+	AllowPrice bool
+	// ModelRetrieval means the agent owns retrieval: the request carries no
+	// pre-retrieved facts or guidance, and the answer must search before it
+	// speaks.
+	ModelRetrieval bool
+	ReplyToAuthor  string
+	ReplyToText    string
+	Now            time.Time
 }
 
 // Response is one answer.
@@ -172,7 +198,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	tools := a.tools(req)
 
 	maxTokens := a.MaxTokens
-	if len(req.Guidance) > 0 && a.BuildMaxTokens > 0 {
+	if (len(req.Guidance) > 0 || req.FactType == "builds" || req.FactType == "meta") && a.BuildMaxTokens > 0 {
 		maxTokens = a.BuildMaxTokens
 	}
 
@@ -185,7 +211,43 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	var toolText strings.Builder
 	toolCalls := 0
 	memoryWrites := 0
-	for round := 0; round < 2 && len(message.ToolCalls) > 0; round++ {
+	searched := false
+	maxRounds := a.MaxRounds
+	if maxRounds <= 0 {
+		maxRounds = 2
+	}
+	maxToolChars := a.MaxToolChars
+	if maxToolChars <= 0 {
+		maxToolChars = 24000
+	}
+
+	for round := 0; ; round++ {
+		if len(message.ToolCalls) == 0 {
+			// Model-driven retrieval must look before it speaks. Nudge it
+			// back to the tools; if it still will not search, the answer is
+			// refused below.
+			if req.ModelRetrieval && !searched && !searchExempt(req) && round < maxRounds-1 {
+				messages = append(messages, message, llm.Message{
+					Role:    "user",
+					Content: "You have not searched the knowledge base. Call search_facts or search_guidance now, then answer from what you find.",
+				})
+				next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
+				if err != nil {
+					return Response{Usage: usage, ToolCalls: toolCalls}, err
+				}
+				usage.PromptTokens += nextUsage.PromptTokens
+				usage.CompletionTokens += nextUsage.CompletionTokens
+				usage.TotalTokens += nextUsage.TotalTokens
+				message = next
+				continue
+			}
+			break
+		}
+		if round >= maxRounds {
+			// Out of rounds with tool calls still pending. Fall through to the
+			// prose fallback below.
+			break
+		}
 		messages = append(messages, message)
 		for _, call := range message.ToolCalls {
 			if isMemoryTool(call.Function.Name) && memoryWrites >= maxMemoryWrites {
@@ -198,6 +260,9 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				continue
 			}
 			content, allowedURLs := a.runTool(ctx, req, call)
+			if isSearchTool(call.Function.Name) {
+				searched = true
+			}
 			if isMemoryTool(call.Function.Name) && !toolFailed(content) {
 				memoryWrites++
 			}
@@ -215,6 +280,9 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				ToolCallID: call.ID,
 			})
 			toolCalls++
+		}
+		if toolText.Len() > maxToolChars {
+			break
 		}
 		next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
 		if err != nil {
@@ -242,6 +310,20 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		usage.CompletionTokens += finalUsage.CompletionTokens
 		usage.TotalTokens += finalUsage.TotalTokens
 		message = final
+	}
+
+	// A model-driven answer that never searched has no source behind it. Refuse
+	// rather than let model memory become a game fact.
+	if req.ModelRetrieval && !searched && !searchExempt(req) {
+		log.Info("refused answer without a knowledge search", "tool_calls", toolCalls)
+		return Response{
+			Text:          noSourceReply,
+			Usage:         usage,
+			ToolCalls:     toolCalls,
+			MemoryWrites:  memoryWrites,
+			Refused:       true,
+			RefusalReason: "no-search",
+		}, nil
 	}
 
 	allowed := make(map[string]bool, len(req.Facts)+len(req.Guidance)+len(allowedExtra))
@@ -348,6 +430,10 @@ func isMemoryTool(name string) bool {
 	return name == "remember" || name == "forget"
 }
 
+func isSearchTool(name string) bool {
+	return name == "search_facts" || name == "search_guidance"
+}
+
 func toolFailed(content string) bool {
 	return strings.HasPrefix(strings.TrimSpace(content), `{"error"`)
 }
@@ -383,6 +469,16 @@ type activityArgs struct {
 
 func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (string, []string) {
 	switch call.Function.Name {
+	case "search_facts":
+		return a.runSearch(ctx, req, "facts", call.Function.Arguments)
+	case "search_guidance":
+		return a.runSearch(ctx, req, "guidance", call.Function.Arguments)
+	case "read_page":
+		var args pageArgs
+		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
+			return toolError("invalid page arguments"), nil
+		}
+		return a.runPage(ctx, args)
 	case "remember":
 		var args memoryArgs
 		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
@@ -1150,6 +1246,9 @@ func (a *Agent) citationEnabledSource(sourceID, factType string) bool {
 // tool, because the subject is not in WFCD and a miss would become a refusal.
 func (a *Agent) tools(req Request) []llm.Tool {
 	var tools []llm.Tool
+	if a.Searcher != nil && req.ModelRetrieval {
+		tools = append(tools, searchFactsTool(), searchGuidanceTool(), readPageTool())
+	}
 	if a.Prices != nil && req.AllowPrice {
 		tools = append(tools, priceTool(), activityTool(), historyTool())
 	}
@@ -1184,6 +1283,9 @@ func (a *Agent) systemPrompt(req Request) string {
 		memory := a.memoryBlock(req)
 		examples := a.exemplarBlock(req)
 		parts := []string{a.SystemPrompt}
+		if rules := a.knowledgeRules(req); rules != "" {
+			parts = append(parts, rules)
+		}
 		if rules := a.itemDataRules(req); rules != "" {
 			parts = append(parts, rules)
 		}
@@ -1294,15 +1396,16 @@ Screenshot rules:
 	}
 
 	guidanceRules := ""
-	if len(req.Guidance) > 0 {
+	if len(req.Guidance) > 0 || (req.ModelRetrieval && a.Searcher != nil) {
 		guidanceRules = `
 Guidance rules:
-- The GUIDANCE block is your own advice for this question. Follow its approach, order, and recommendation, and give it in first person.
+- The GUIDANCE block (or a search_guidance result) is your own advice for this question. Follow its approach, order, and recommendation, and give it in first person.
+- If you searched guidance and a guide names the item, build the answer around that guide. Do not answer from general pattern words and then say you have no tested build.
 - The user's stated level outranks the guide's audience tag and its order. Skip the steps they have clearly passed.
 - Match the guide's audience tag. "new" explains terms, "returning" skips the basics, and "veteran" assumes fluency.
 - A guide tagged build="true" is a specific, tested build. Follow its mods, shards, and loop.
 - A build guide may carry credit="NAME". If the user asks who made the build, name that creator. Never invent a creator for a guide without a credit attribute.
-- If the user asks for a build, give one clear recommendation, the key steps, and the reason. Keep it tight. If no guide names that item, say you have no tested build for it and give the general pattern in words instead of a mod list.
+- If the user asks for a build, give one clear recommendation, the key steps, and the reason. Keep it tight. Say you have no tested build only when no guide names that item, and then give the general pattern in words instead of a mod list.
 - A guide tagged build="true" only covers the item it names. Do not apply one item's build to another item.
 - When someone shares a build, name at most two red flags and the better option. Never shame the player.
 - If guidance gives a default and facts show an exception, give the default and the one condition that changes it.
@@ -1399,6 +1502,9 @@ Images:
 - Never say images do not reach you, that you cannot see images, or that you cannot read screenshots.`, game, now, guidanceRules, imageRules, priceRules, itemRules, itemDataRules, memoryRules, mythRules)
 
 	prompt := base
+	if rules := a.knowledgeRules(req); rules != "" {
+		prompt += rules
+	}
 	if rules := a.liveRules(); rules != "" {
 		prompt += rules
 	}
@@ -1526,6 +1632,23 @@ User memory rules:
 	return rules
 }
 
+// knowledgeRules describes the model-driven retrieval contract. It replaces the
+// pre-retrieved pack, so the model must look before it speaks.
+func (a *Agent) knowledgeRules(req Request) string {
+	if !req.ModelRetrieval || a.Searcher == nil {
+		return ""
+	}
+	return `
+Knowledge search rules:
+- The knowledge base is not preloaded. Before answering any game question, call search_facts. For a build, loadout, or advice question, also call search_guidance.
+- Search with the words a wiki page would use, including the page title. If a result is thin or off, search again with different wording before answering. Do not give up after one miss.
+- Call read_page when a result is truncated or the answer needs more of the page than one chunk.
+- Answer only from search results, item_data, and live tool results. Never answer a game fact from memory.
+- If real searches return nothing, say you do not have a sourced answer. Name no item, number, drop, or price you did not retrieve.
+- If search_guidance returns a result with build true, that is a tested build for the item it names. Give its mods, shards, and loop. Never say you have no tested build while such a result is in the conversation.
+- Answer the question that was asked, then stop. Do not append extra facts, trivia, or caveats nobody asked for.`
+}
+
 // liveRules describes the live world-state tools.
 func (a *Agent) liveRules() string {
 	if a.Worldstate == nil && a.Vendors == nil {
@@ -1631,7 +1754,11 @@ func (a *Agent) factsBlock(req Request, maxChars int) string {
 	var b strings.Builder
 	b.WriteString("<facts>\n")
 	if len(req.Facts) == 0 {
-		b.WriteString("No facts matched this question.\n")
+		if req.ModelRetrieval {
+			b.WriteString("No facts are preloaded. Call search_facts before answering.\n")
+		} else {
+			b.WriteString("No facts matched this question.\n")
+		}
 	} else {
 		used := 0
 		for index, chunk := range req.Facts {

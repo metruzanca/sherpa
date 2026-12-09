@@ -1,0 +1,246 @@
+package agent
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/llm"
+)
+
+type fakeSearcher struct {
+	factCalls     int
+	guidanceCalls int
+	pageCalls     int
+	lastQuery     string
+}
+
+func (f *fakeSearcher) Search(_ context.Context, query, _ string, lane string, _ int) (SearchResult, error) {
+	if lane == "guidance" {
+		f.guidanceCalls++
+		return SearchResult{Guidance: []kb.Guidance{{
+			Title:    "Modding Weapons",
+			SourceID: "clan",
+			Text:     "Start with one base damage mod on a rifle.",
+		}}}, nil
+	}
+	f.factCalls++
+	f.lastQuery = query
+	return SearchResult{Facts: []kb.Chunk{{
+		Title:    "Serration",
+		URL:      "https://wiki.warframe.com/w/Serration",
+		FactType: "items",
+		Heading:  "Serration > Stats",
+		Text:     "Serration adds 165% base damage to rifles.",
+	}}}, nil
+}
+
+func (f *fakeSearcher) Page(_ context.Context, title, _ string) ([]kb.Chunk, error) {
+	f.pageCalls++
+	return []kb.Chunk{{
+		Title:    title,
+		URL:      "https://wiki.warframe.com/w/" + strings.ReplaceAll(title, " ", "_"),
+		FactType: "items",
+		Heading:  title + " > Overview",
+		Text:     "The full page text.",
+	}}, nil
+}
+
+func TestModelRetrievalSearchesBeforeAnswering(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		switch calls {
+		case 1:
+			// The model answers from memory. The agent must send it back to
+			// search before accepting a game fact.
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Serration is a damage mod."},"finish_reason":"stop"}]}`)
+		case 2:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"search_facts","arguments":"{\"query\":\"Serration\"}"}}]},"finish_reason":"tool_calls"}]}`)
+		default:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Serration adds [165% base damage](https://wiki.warframe.com/w/Serration) to rifles."},"finish_reason":"stop"}]}`)
+		}
+	}))
+	defer server.Close()
+
+	searcher := &fakeSearcher{}
+	a := &Agent{
+		Client:    &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars:  4000,
+		MaxRounds: 4,
+		Searcher:  searcher,
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt:         "What does Serration do?",
+		FactType:       "items",
+		ModelRetrieval: true,
+		Now:            time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if searcher.factCalls != 1 {
+		t.Fatalf("expected one fact search, got %d", searcher.factCalls)
+	}
+	if !strings.Contains(resp.Text, "https://wiki.warframe.com/w/Serration") {
+		t.Fatalf("searched source was not citation-allowed: %q", resp.Text)
+	}
+}
+
+func TestModelRetrievalAllowsGuidanceSearch(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"search_guidance","arguments":"{\"query\":\"how to mod a rifle\"}"}}]},"finish_reason":"tool_calls"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Start with one base damage mod."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	searcher := &fakeSearcher{}
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+		Searcher: searcher,
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt:         "How should I mod a rifle?",
+		FactType:       "builds",
+		ModelRetrieval: true,
+		Now:            time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if searcher.guidanceCalls != 1 {
+		t.Fatalf("expected one guidance search, got %d", searcher.guidanceCalls)
+	}
+	if strings.TrimSpace(resp.Text) == "" {
+		t.Fatal("guidance search produced no answer")
+	}
+}
+
+func TestReadPageToolReturnsPage(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		switch calls {
+		case 1:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"search_facts","arguments":"{\"query\":\"Serration\"}"}}]},"finish_reason":"tool_calls"}]}`)
+		case 2:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_2","type":"function","function":{"name":"read_page","arguments":"{\"title\":\"Serration\"}"}}]},"finish_reason":"tool_calls"}]}`)
+		default:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Serration adds base damage."},"finish_reason":"stop"}]}`)
+		}
+	}))
+	defer server.Close()
+
+	searcher := &fakeSearcher{}
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+		Searcher: searcher,
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt:         "Tell me about Serration.",
+		FactType:       "items",
+		ModelRetrieval: true,
+		Now:            time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if searcher.pageCalls != 1 {
+		t.Fatalf("expected one page read, got %d", searcher.pageCalls)
+	}
+	if !strings.Contains(resp.Text, "base damage") {
+		t.Fatalf("unexpected answer: %q", resp.Text)
+	}
+}
+
+func TestModelRetrievalRefusesWithoutSearch(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Serration is a damage mod."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	a := &Agent{
+		Client:    &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars:  4000,
+		MaxRounds: 3,
+		Searcher:  &fakeSearcher{},
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt:         "What does Serration do?",
+		FactType:       "items",
+		ModelRetrieval: true,
+		Now:            time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resp.Refused || resp.RefusalReason != "no-search" {
+		t.Fatalf("expected a no-search refusal, got refused=%v reason=%q text=%q", resp.Refused, resp.RefusalReason, resp.Text)
+	}
+}
+
+func TestSearchToolsOnlyInModelMode(t *testing.T) {
+	searcher := &fakeSearcher{}
+	a := &Agent{Searcher: searcher, MaxChars: 4000}
+	if tools := a.tools(Request{}); containsTool(tools, "search_facts") {
+		t.Fatal("auto mode should not expose search tools")
+	}
+	if tools := a.tools(Request{ModelRetrieval: true}); !containsTool(tools, "search_facts") {
+		t.Fatal("model mode should expose search_facts")
+	}
+}
+
+func TestModelRetrievalPromptTellsTheModelToSearch(t *testing.T) {
+	a := &Agent{
+		Searcher: &fakeSearcher{},
+		MaxChars: 4000,
+		Profile:  nil,
+	}
+	prompt := a.systemPrompt(Request{Prompt: "What does Serration do?", ModelRetrieval: true, Now: time.Now()})
+	for _, want := range []string{
+		"knowledge base is not preloaded",
+		"call search_facts",
+		"search_guidance",
+		"read_page",
+		"Answer the question that was asked, then stop",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q", want)
+		}
+	}
+}
+
+func TestSearchToolRejectsEmptyQuery(t *testing.T) {
+	a := &Agent{Searcher: &fakeSearcher{}, MaxChars: 4000}
+	content, _ := a.runTool(context.Background(), Request{FactType: "items"}, llm.ToolCall{
+		Function: llm.ToolCallFunction{Name: "search_facts", Arguments: `{"query":""}`},
+	})
+	if !toolFailed(content) {
+		t.Fatalf("expected an error result, got %q", content)
+	}
+}
+
+func containsTool(tools []llm.Tool, name string) bool {
+	for _, tool := range tools {
+		if tool.Function != nil && tool.Function.Name == name {
+			return true
+		}
+	}
+	return false
+}

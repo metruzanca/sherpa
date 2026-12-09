@@ -72,11 +72,27 @@ func (a *Agent) groundingExempt(req Request) bool {
 		isFashionPrompt(req.Prompt)
 }
 
+// searchExempt reports requests where a knowledge search is not the answer
+// path: prices come from the market tools, and social, fashion, and screenshot
+// prompts are not game facts. Myth and meta still search, because their guides
+// are the only source.
+func searchExempt(req Request) bool {
+	return req.AllowPrice ||
+		len(req.Images) > 0 ||
+		isSocialPrompt(req.Prompt) ||
+		isFashionPrompt(req.Prompt)
+}
+
 // refuseBeforeModel returns a canned no-source reply when the request has no
 // usable source at all. Social, fashion, meta, myth, screenshot, and price
 // requests are handled by the model instead.
 func (a *Agent) refuseBeforeModel(req Request) (string, bool) {
 	if a.groundingExempt(req) {
+		return "", false
+	}
+	// Model-driven retrieval has not happened yet, so an empty pack is not a
+	// missing source. The search tools decide that.
+	if req.ModelRetrieval {
 		return "", false
 	}
 	if len(req.Facts)+len(req.Guidance)+len(req.Items)+len(req.Deprecated) > 0 {

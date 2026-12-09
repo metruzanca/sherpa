@@ -59,6 +59,16 @@ type Options struct {
 	// diagnosing a wrong answer: which titles resolved, which guides were
 	// rejected by score, and what the fact lane returned. Nil costs nothing.
 	Trace *Trace
+	// Only limits retrieval to one lane. "facts" runs the fact lane and skips
+	// guidance, "guidance" runs the guidance lane and skips facts, and "" runs
+	// both. The agent's search tools ask for one lane at a time.
+	Only string
+	// IdentifyOnly resolves subjects, items, myth, and retired pages without
+	// running either retrieval lane. The model-driven agent uses it when it
+	// owns retrieval and only needs the identity pre-work.
+	IdentifyOnly bool
+	// Limit overrides the active lane's result count.
+	Limit int
 }
 
 // Trace records one retrieval for diagnosis. It is filled only when the caller
@@ -161,6 +171,13 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 	intent := detectQueryIntent(opts.Query)
 	useGuidance := isAdviceQuery(opts.Query, opts.FactType)
+	switch opts.Only {
+	case "guidance":
+		// An explicit guidance search is not a guess about intent.
+		useGuidance = true
+	case "facts":
+		useGuidance = false
+	}
 	myth := e.Store.IsMyth(opts.Query)
 	if myth {
 		// A myth question is a definition question to the retriever, but its
@@ -202,6 +219,20 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 
+	// Item identity is resolved before either lane so the model-driven path
+	// still gets WFCD data when it owns retrieval.
+	items, err := e.Store.FindItemMentions(ctx, opts.Query, 3)
+	if err != nil {
+		result.Warnings = append(result.Warnings, "item lookup failed: "+err.Error())
+	} else {
+		result.Items = items
+		if trace != nil {
+			for _, item := range items {
+				trace.Items = append(trace.Items, item.Name)
+			}
+		}
+	}
+
 	contextTitles, err := e.contextTitles(ctx, opts.Context)
 	if err != nil {
 		result.Warnings = append(result.Warnings, "context title lookup failed: "+err.Error())
@@ -220,8 +251,15 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	if !e.Config.DisableVector {
 		queryVector = e.embed(ctx, factQuery, &result)
 	}
-	if useGuidance {
-		guidanceLimit := e.Config.GuidanceLimit * 2
+	if useGuidance && !opts.IdentifyOnly {
+		guidanceWant := e.Config.GuidanceLimit
+		if opts.Limit > 0 {
+			guidanceWant = opts.Limit
+			if guidanceWant > 5 {
+				guidanceWant = 5
+			}
+		}
+		guidanceLimit := guidanceWant * 2
 		if guidanceLimit < 4 {
 			guidanceLimit = 4
 		}
@@ -294,12 +332,20 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 			return qualified[i].Priority > qualified[j].Priority
 		})
 		if len(qualified) > 0 {
-			guidance, err := e.expandGuidance(ctx, qualified)
+			guidance, err := e.expandGuidance(ctx, qualified, guidanceWant)
 			if err != nil {
 				return result, err
 			}
 			result.Guidance = guidance
 		}
+	}
+
+	if opts.IdentifyOnly || opts.Only == "guidance" {
+		if trace != nil {
+			trace.FactQuery = factQuery
+			trace.Embedded = len(queryVector) > 0
+		}
+		return result, nil
 	}
 
 	if opts.FactType == "meta" {
@@ -341,10 +387,14 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	factLimit := e.Config.FactLimit
-	if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
-		factLimit = e.Config.PointedFactLimit
+	if opts.Limit > 0 {
+		factLimit = opts.Limit
+	} else {
+		if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
+			factLimit = e.Config.PointedFactLimit
+		}
+		factLimit = titleFactLimit(factLimit, len(mentioned)+len(contextTitles), e.Config.FactLimit)
 	}
-	factLimit = titleFactLimit(factLimit, len(mentioned)+len(contextTitles), e.Config.FactLimit)
 	factCandidates := e.Config.Candidates
 	if factCandidates < minFactCandidates {
 		factCandidates = minFactCandidates
@@ -389,20 +439,15 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 
-	items, err := e.Store.FindItemMentions(ctx, opts.Query, 3)
-	if err != nil {
-		result.Warnings = append(result.Warnings, "item lookup failed: "+err.Error())
-	} else {
-		result.Items = items
-		if trace != nil {
-			for _, item := range items {
-				trace.Items = append(trace.Items, item.Name)
-			}
-		}
-	}
-
 	result.Weak = len(result.Facts) == 0 || kb.TopRelevance(result.Facts) < e.Config.WeakScore
 	return result, nil
+}
+
+// SearchLane runs one retrieval lane on demand. It is the entry point for the
+// agent's search tools, which ask for facts or guidance one at a time instead
+// of receiving a fixed pack.
+func (e *Engine) SearchLane(ctx context.Context, query, factType, lane string, limit int) (Result, error) {
+	return e.Retrieve(ctx, Options{Query: query, FactType: factType, Only: lane, Limit: limit})
 }
 
 // dropInactiveFacts is the last line of defence for retired pages. Their chunks
@@ -441,9 +486,12 @@ func (e *Engine) embed(ctx context.Context, text string, result *Result) []float
 	return vectors[0]
 }
 
-func (e *Engine) expandGuidance(ctx context.Context, hits []kb.Chunk) ([]kb.Guidance, error) {
+func (e *Engine) expandGuidance(ctx context.Context, hits []kb.Chunk, limit int) ([]kb.Guidance, error) {
 	seen := make(map[string]bool)
-	out := make([]kb.Guidance, 0, e.Config.GuidanceLimit)
+	if limit <= 0 {
+		limit = e.Config.GuidanceLimit
+	}
+	out := make([]kb.Guidance, 0, limit)
 	for _, hit := range hits {
 		if seen[hit.DocumentID] {
 			continue
@@ -457,7 +505,7 @@ func (e *Engine) expandGuidance(ctx context.Context, hits []kb.Chunk) ([]kb.Guid
 			continue
 		}
 		out = append(out, buildGuidance(chunks, hit, e.Config.GuidanceMaxChars))
-		if len(out) >= e.Config.GuidanceLimit {
+		if len(out) >= limit {
 			break
 		}
 	}
