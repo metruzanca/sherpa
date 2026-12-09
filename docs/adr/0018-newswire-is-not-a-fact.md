@@ -7,3 +7,5 @@ Updates, Devstreams, and Devshorts are dated records of the development process.
 The tradeoff is that patch-note and announcement questions now need the tool and must be labeled as dated or unconfirmed. That is the point. A shipped update is a record of what changed in that update. A Devstream or Devshort is developer process, and a named future update is unconfirmed until its page says it shipped. The prompt forbids giving newswire material a drop source, price, build, or recommendation.
 
 Lower authority was rejected because relevance can still put a stale update page above a canonical one, and the authority boost is not a filter. Deprecation was rejected because the wiki has not retired these pages, and a retired notice on a named update would be false. A later confirmed-news tool can sit beside the newswire, but current-state answers stay on the facts corpus.
+
+Renumbered from ADR 0017 so every decision has a unique number.
