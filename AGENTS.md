@@ -14,6 +14,10 @@ Every change follows one loop. Do not commit or push before it is green locally.
 4. `go run ./cmd/sherpa eval -changed main -strict`.
 5. Commit with a conventional commit.
 
+The repo ships `.githooks/pre-commit`, which runs the mechanical checks. Install it once per clone with `git config core.hooksPath .githooks`.
+
+Recent bad answers are the best spec for the next change. Read them with `go run ./cmd/sherpa ratings -vote down -limit 20`, or add `-json` for a report.
+
 `-changed main` selects only the questions the diff can affect and prints why. A curated guide change runs the questions that expect that guide, a test, admin, dashboard, or Discord change runs none, and a core change (`internal/retrieve`, `internal/kb`, `internal/agent`, `internal/llm`, `internal/ingest`, `internal/sources`, the game profile) runs all. `-id`, `-fact-type`, and `-guidance` select by hand. A filtered run does not write `eval/results.json` unless you pass `-output`.
 
 Before a release, and after any change to the model, the prompt, or the tools, run the full set with answers and review the report:

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Mechanical checks before a commit. Ingest and eval stay manual because they
+# need the network, a database, and an API key.
+set -eu
+
+if [ -n "$(gofmt -l .)" ]; then
+	echo "gofmt needed:"
+	gofmt -l .
+	exit 1
+fi
+
+go build ./...
+go vet ./...
+go test ./...
+
+# Regenerate the admin UI only when its source template is staged, so a normal
+# commit does not pay for the compiler.
+if git diff --cached --name-only | grep -qx 'internal/admin/app.gth'; then
+	go generate ./internal/admin
+	if ! git diff --quiet -- internal/admin; then
+		echo "generated admin files are stale; stage them:"
+		git --no-pager diff --stat -- internal/admin
+		exit 1
+	fi
+fi

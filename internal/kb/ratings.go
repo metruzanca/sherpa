@@ -12,17 +12,17 @@ import (
 
 // ResponseRating is an answer message that received a vote.
 type ResponseRating struct {
-	MessageID  string
-	GuildID    string
-	ChannelID  string
-	Link       string
-	Question   string
-	Text       string
-	Vote       string
-	VoterID    string
-	CreatedAt  time.Time
-	RatedAt    time.Time
-	ResolvedAt time.Time
+	MessageID  string    `json:"message_id"`
+	GuildID    string    `json:"guild_id"`
+	ChannelID  string    `json:"channel_id"`
+	Link       string    `json:"link"`
+	Question   string    `json:"question"`
+	Text       string    `json:"text"`
+	Vote       string    `json:"vote"`
+	VoterID    string    `json:"voter_id"`
+	CreatedAt  time.Time `json:"created_at"`
+	RatedAt    time.Time `json:"rated_at"`
+	ResolvedAt time.Time `json:"resolved_at"`
 }
 
 // RecordAnswer registers an answer message and the question it replied to, so

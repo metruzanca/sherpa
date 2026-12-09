@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -66,6 +67,8 @@ func main() {
 		runGuild(os.Args[2:])
 	case "trace":
 		runTrace(os.Args[2:])
+	case "ratings":
+		runRatings(os.Args[2:])
 	case "backup":
 		runBackup(os.Args[2:])
 	case "help", "-h", "--help":
@@ -909,6 +912,79 @@ func tracePreview(text string) string {
 	return string(runes[:60]) + "..."
 }
 
+func runRatings(args []string) {
+	fs := flag.NewFlagSet("ratings", flag.ExitOnError)
+	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	vote := fs.String("vote", "", "only up or down")
+	limit := fs.Int("limit", 50, "maximum ratings")
+	asJSON := fs.Bool("json", false, "print JSON")
+	_ = fs.Parse(args)
+
+	voteFilter := strings.ToLower(strings.TrimSpace(*vote))
+	if voteFilter != "" && voteFilter != "up" && voteFilter != "down" {
+		log.Fatal("-vote must be up or down")
+	}
+	if *limit <= 0 {
+		*limit = 50
+	}
+	profile := mustProfile(*profilePath)
+	store := openStore(profile, *dbPath)
+	defer store.Close()
+
+	// A vote filter needs more rows than the requested page, because the
+	// store returns the newest first regardless of vote.
+	fetch := *limit
+	if voteFilter != "" {
+		fetch = 200
+	}
+	ratings, err := store.ResponseRatings(context.Background(), fetch)
+	if err != nil {
+		log.Fatal("cannot read ratings", "err", err)
+	}
+	ratings = filterRatings(ratings, voteFilter)
+	if len(ratings) > *limit {
+		ratings = ratings[:*limit]
+	}
+	if *asJSON {
+		if ratings == nil {
+			ratings = []kb.ResponseRating{}
+		}
+		data, err := json.MarshalIndent(ratings, "", "  ")
+		if err != nil {
+			log.Fatal("cannot encode ratings", "err", err)
+		}
+		fmt.Println(string(data))
+		return
+	}
+	if len(ratings) == 0 {
+		fmt.Println("no rated answers")
+		return
+	}
+	for _, rating := range ratings {
+		fmt.Printf("[%s] %s\n", rating.Vote, rating.RatedAt.UTC().Format(time.RFC3339))
+		if rating.Link != "" {
+			fmt.Printf("link: %s\n", rating.Link)
+		}
+		fmt.Printf("Q: %s\nA: %s\n\n", strings.TrimSpace(rating.Question), strings.TrimSpace(rating.Text))
+	}
+}
+
+// filterRatings keeps the requested vote. An empty vote keeps every row.
+func filterRatings(ratings []kb.ResponseRating, vote string) []kb.ResponseRating {
+	vote = strings.ToLower(strings.TrimSpace(vote))
+	if vote == "" {
+		return ratings
+	}
+	out := make([]kb.ResponseRating, 0, len(ratings))
+	for _, rating := range ratings {
+		if strings.EqualFold(rating.Vote, vote) {
+			out = append(out, rating)
+		}
+	}
+	return out
+}
+
 func runBackup(args []string) {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
 	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
@@ -1252,6 +1328,7 @@ Usage:
   sherpa ask [flags]         ask one question from the CLI
   sherpa guild <cmd> [flags] authorize guilds and manage their OpenRouter keys
   sherpa trace [flags]       inspect or clear stored answer traces
+  sherpa ratings [flags]     list rated answers
   sherpa backup [flags]      copy the SQLite database
 
 Common flags:
@@ -1278,6 +1355,11 @@ Eval flags:
   -fact-type a,b         only these fact types
   -guidance a,b          only questions expecting these guide titles
   -concurrency n         questions evaluated at once (default 4)
+
+Ratings flags:
+  -vote up|down          only ratings with this vote
+  -limit n               maximum ratings (default 50)
+  -json                  print JSON instead of text
 
 Ask flags:
   -question text         question to ask through the same retrieval and agent path

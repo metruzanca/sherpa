@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/metruzanca/sherpa/internal/kb"
 )
 
 func TestSplitList(t *testing.T) {
@@ -39,5 +41,23 @@ func TestMergeSeedsDedupesNormalizedTitles(t *testing.T) {
 	want := []string{"Condition_Overload_(Mechanic)", "Serration", "Galvanized_Aptitude"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("mergeSeeds = %#v, want %#v", got, want)
+	}
+}
+
+func TestFilterRatings(t *testing.T) {
+	ratings := []kb.ResponseRating{
+		{MessageID: "1", Vote: "down"},
+		{MessageID: "2", Vote: "up"},
+		{MessageID: "3", Vote: "down"},
+	}
+	if got := filterRatings(ratings, ""); len(got) != 3 {
+		t.Fatalf("no filter kept %d ratings", len(got))
+	}
+	down := filterRatings(ratings, "DOWN")
+	if len(down) != 2 || down[0].MessageID != "1" || down[1].MessageID != "3" {
+		t.Fatalf("down filter = %#v", down)
+	}
+	if got := filterRatings(ratings, "up"); len(got) != 1 || got[0].MessageID != "2" {
+		t.Fatalf("up filter = %#v", got)
 	}
 }
