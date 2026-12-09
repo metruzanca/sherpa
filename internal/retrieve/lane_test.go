@@ -7,6 +7,22 @@ import (
 	"github.com/metruzanca/sherpa/internal/kb"
 )
 
+type countingEmbedder struct {
+	calls int
+}
+
+func (c *countingEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	c.calls += len(texts)
+	vectors := make([][]float32, len(texts))
+	for i := range texts {
+		vectors[i] = []float32{1, 0, 0}
+	}
+	return vectors, nil
+}
+
+func (c *countingEmbedder) Dimensions() int { return 3 }
+func (c *countingEmbedder) Model() string   { return "counting" }
+
 func seedLanes(t *testing.T) *Engine {
 	t.Helper()
 	store := newTestStore(t)
@@ -68,5 +84,21 @@ func TestIdentifySkipsBothLanes(t *testing.T) {
 	}
 	if len(result.Facts) != 0 || len(result.Guidance) != 0 {
 		t.Fatalf("identify-only ran a retrieval lane: facts=%d guidance=%d", len(result.Facts), len(result.Guidance))
+	}
+}
+
+func TestEmbeddingCacheSharesLanes(t *testing.T) {
+	engine := seedLanes(t)
+	counter := &countingEmbedder{}
+	engine.Embedder = counter
+	ctx := context.Background()
+	if _, err := engine.SearchFacts(ctx, "how do I build a rifle", "builds", 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.SearchGuidance(ctx, "how do I build a rifle", "builds", 2); err != nil {
+		t.Fatal(err)
+	}
+	if counter.calls != 1 {
+		t.Fatalf("expected one embedding for both lanes, got %d", counter.calls)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -46,6 +47,11 @@ type Engine struct {
 	Store    *kb.Store
 	Embedder llm.Embedder
 	Config   Config
+
+	// embedCache avoids paying for the same query twice. The fact and guidance
+	// lanes embed the same text, and an eval reuses prompts across runs.
+	embedMu    sync.Mutex
+	embedCache map[string][]float32
 }
 
 // Options is one retrieval request.
@@ -479,6 +485,18 @@ func (e *Engine) embed(ctx context.Context, text string, result *Result) []float
 	if e.Embedder == nil {
 		return nil
 	}
+	key := ""
+	if model := e.Embedder.Model(); model != "" {
+		key = model + "\x00" + text
+	}
+	if key != "" {
+		e.embedMu.Lock()
+		cached, ok := e.embedCache[key]
+		e.embedMu.Unlock()
+		if ok {
+			return cached
+		}
+	}
 	embedCtx := ctx
 	var cancel context.CancelFunc
 	if e.Config.EmbeddingTimeout > 0 {
@@ -494,7 +512,16 @@ func (e *Engine) embed(ctx context.Context, text string, result *Result) []float
 		result.Warnings = append(result.Warnings, fmt.Sprintf("embedding returned %d vectors", len(vectors)))
 		return nil
 	}
-	return vectors[0]
+	vector := vectors[0]
+	if key != "" && len(vector) > 0 {
+		e.embedMu.Lock()
+		if e.embedCache == nil || len(e.embedCache) >= 512 {
+			e.embedCache = make(map[string][]float32)
+		}
+		e.embedCache[key] = vector
+		e.embedMu.Unlock()
+	}
+	return vector
 }
 
 func (e *Engine) expandGuidance(ctx context.Context, hits []kb.Chunk, limit int) ([]kb.Guidance, error) {
