@@ -120,6 +120,18 @@ _Avoid_: weapon guide, specific guide
 The deterministic pass that compares an answer's item names, loadout, and stat numbers against the retrieved sources, retries once, then returns a No-Source Reply if they still do not match.
 _Avoid_: citation check, hallucination filter
 
+**Retrieval Mode**:
+How a request reaches the Knowledge Base. `auto` retrieves a fixed pack before the model runs; `model` lets the agent search through tools.
+_Avoid_: search mode, RAG mode
+
+**Model-Driven Retrieval**:
+The Retrieval Mode where the agent calls `search_facts`, `search_guidance`, and `read_page`, and must search before answering a game question.
+_Avoid_: agentic RAG, tool retrieval
+
+**Knowledge Search**:
+One search-tool call. It merges the model's query with the original question, so a paraphrase cannot lose the page the question reaches.
+_Avoid_: lookup, query
+
 **User Memory**:
 The durable personal context Sherpa keeps for one Discord user across servers.
 _Avoid_: profile, history, context
