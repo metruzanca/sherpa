@@ -59,6 +59,11 @@ type Result struct {
 	ToolHit          bool     `json:"tool_hit,omitempty"`
 	Refused          bool     `json:"refused,omitempty"`
 	InvalidLinks     int      `json:"invalid_links"`
+	DurationMS       int64    `json:"duration_ms,omitempty"`
+	ModelCalls       int      `json:"model_calls,omitempty"`
+	PromptTokens     int      `json:"prompt_tokens,omitempty"`
+	CompletionTokens int      `json:"completion_tokens,omitempty"`
+	TotalTokens      int      `json:"total_tokens,omitempty"`
 	Answer           string   `json:"answer"`
 	TopTitles        []string `json:"top_titles"`
 	GuidanceTitles   []string `json:"guidance_titles"`
@@ -84,6 +89,11 @@ type Summary struct {
 	ToolHits          int      `json:"tool_hits"`
 	Refusals          int      `json:"refusals"`
 	InvalidLinks      int      `json:"invalid_links"`
+	DurationMS        int64    `json:"duration_ms"`
+	ModelCalls        int      `json:"model_calls"`
+	PromptTokens      int      `json:"prompt_tokens"`
+	CompletionTokens  int      `json:"completion_tokens"`
+	TotalTokens       int      `json:"total_tokens"`
 	Results           []Result `json:"results"`
 }
 
@@ -191,6 +201,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 // evaluate retrieves and optionally answers one question. It owns no shared
 // state, so workers can run it concurrently.
 func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, question Question, ai *agent.Agent) (Result, error) {
+	started := time.Now()
 	query := question.Question
 	if profile != nil {
 		query = profile.ExpandAbbreviations(query)
@@ -286,6 +297,10 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 		result.Answer = response.Text
 		result.InvalidLinks = response.InvalidLinks
 		result.Refused = response.Refused
+		result.ModelCalls = response.ModelCalls
+		result.PromptTokens = response.Usage.PromptTokens
+		result.CompletionTokens = response.Usage.CompletionTokens
+		result.TotalTokens = response.Usage.TotalTokens
 		// The agent retrieved inside the tool loop, so grade what it actually
 		// searched rather than the identity-only pack.
 		result.SourceHit = len(question.ExpectSources) == 0
@@ -361,6 +376,7 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 		}
 	}
 
+	result.DurationMS = time.Since(started).Milliseconds()
 	return result, nil
 }
 
@@ -392,6 +408,11 @@ func isKnowledgeTool(name string) bool {
 // workers finish, so the summary needs no lock.
 func aggregate(s *Summary, question Question, result Result, answered bool) {
 	s.Questions++
+	s.DurationMS += result.DurationMS
+	s.ModelCalls += result.ModelCalls
+	s.PromptTokens += result.PromptTokens
+	s.CompletionTokens += result.CompletionTokens
+	s.TotalTokens += result.TotalTokens
 	s.TermsHit += result.TermsHit
 	s.TermsTotal += result.TermsTotal
 	if result.SourceHit {
@@ -531,6 +552,7 @@ func (s Summary) Print() {
 		}
 		fmt.Printf(", invalid links %d", s.InvalidLinks)
 	}
+	fmt.Printf(", time %s, calls %d, tokens %d", time.Duration(s.DurationMS)*time.Millisecond, s.ModelCalls, s.TotalTokens)
 	fmt.Println()
 }
 

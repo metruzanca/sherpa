@@ -115,6 +115,12 @@ func TestRunKeepsOrderAcrossConcurrency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Timing differs by definition; compare everything else.
+	sequential.DurationMS, parallel.DurationMS = 0, 0
+	for i := range sequential.Results {
+		sequential.Results[i].DurationMS = 0
+		parallel.Results[i].DurationMS = 0
+	}
 	if !reflect.DeepEqual(sequential, parallel) {
 		t.Fatalf("concurrency changed the summary\nserial: %+v\nparallel: %+v", sequential, parallel)
 	}
@@ -150,5 +156,16 @@ func TestMatchesTitleAndKnowledgeTool(t *testing.T) {
 	}
 	if isKnowledgeTool("query_item_stats") {
 		t.Fatal("the item tool is not a knowledge search")
+	}
+}
+
+func TestAggregateSumsMetrics(t *testing.T) {
+	var summary Summary
+	aggregate(&summary, Question{}, Result{
+		DurationMS: 10, ModelCalls: 2,
+		PromptTokens: 5, CompletionTokens: 3, TotalTokens: 8,
+	}, true)
+	if summary.DurationMS != 10 || summary.ModelCalls != 2 || summary.TotalTokens != 8 {
+		t.Fatalf("summary = %+v", summary)
 	}
 }

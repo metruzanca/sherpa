@@ -169,6 +169,7 @@ type Response struct {
 	InvalidLinks  int
 	Links         int
 	ToolCalls     int
+	ModelCalls    int
 	MemoryWrites  int
 	Refused       bool
 	RefusalReason string
@@ -229,9 +230,11 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		maxTokens = a.BuildMaxTokens
 	}
 
+	modelCalls := 0
+	modelCalls++
 	message, usage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
 	if err != nil {
-		return Response{Usage: usage}, err
+		return Response{Usage: usage, ModelCalls: modelCalls}, err
 	}
 
 	allowedExtra := make([]string, 0, 8)
@@ -274,9 +277,10 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				}
 				if nudge != "" {
 					messages = append(messages, message, llm.Message{Role: "user", Content: nudge})
+					modelCalls++
 					next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
 					if err != nil {
-						return Response{Usage: usage, ToolCalls: toolCalls}, err
+						return Response{Usage: usage, ToolCalls: toolCalls, ModelCalls: modelCalls}, err
 					}
 					usage.PromptTokens += nextUsage.PromptTokens
 					usage.CompletionTokens += nextUsage.CompletionTokens
@@ -352,9 +356,10 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		if toolText.Len() > maxToolChars {
 			break
 		}
+		modelCalls++
 		next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
 		if err != nil {
-			return Response{Usage: usage, ToolCalls: toolCalls}, err
+			return Response{Usage: usage, ToolCalls: toolCalls, ModelCalls: modelCalls}, err
 		}
 		usage.PromptTokens += nextUsage.PromptTokens
 		usage.CompletionTokens += nextUsage.CompletionTokens
@@ -370,9 +375,10 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			Role:    "user",
 			Content: "Answer now with what you already have. Do not call any more tools.",
 		})
+		modelCalls++
 		final, finalUsage, err := a.Client.ChatLimit(ctx, system, messages, nil, maxTokens)
 		if err != nil {
-			return Response{Usage: usage, ToolCalls: toolCalls}, err
+			return Response{Usage: usage, ToolCalls: toolCalls, ModelCalls: modelCalls}, err
 		}
 		usage.PromptTokens += finalUsage.PromptTokens
 		usage.CompletionTokens += finalUsage.CompletionTokens
@@ -388,6 +394,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			Text:           noSourceReply,
 			Usage:          usage,
 			ToolCalls:      toolCalls,
+			ModelCalls:     modelCalls,
 			MemoryWrites:   memoryWrites,
 			Refused:        true,
 			RefusalReason:  "no-search",
@@ -417,9 +424,10 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				Role:    "user",
 				Content: issues.directive(),
 			})
+			modelCalls++
 			next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, nil, maxTokens)
 			if err != nil {
-				return Response{Usage: usage, ToolCalls: toolCalls}, err
+				return Response{Usage: usage, ToolCalls: toolCalls, ModelCalls: modelCalls}, err
 			}
 			usage.PromptTokens += nextUsage.PromptTokens
 			usage.CompletionTokens += nextUsage.CompletionTokens
@@ -432,6 +440,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 					Text:           issues.refusal(),
 					Usage:          usage,
 					ToolCalls:      toolCalls,
+					ModelCalls:     modelCalls,
 					MemoryWrites:   memoryWrites,
 					Refused:        true,
 					RefusalReason:  issues.reason(),
@@ -464,6 +473,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		InvalidLinks:   citations.Invalid,
 		Links:          citations.Links,
 		ToolCalls:      toolCalls,
+		ModelCalls:     modelCalls,
 		MemoryWrites:   memoryWrites,
 		Sources:        uniqueStrings(sources),
 		GuidanceTitles: uniqueStrings(guidanceTitles),
