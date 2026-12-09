@@ -1369,7 +1369,6 @@ func newRetriever(store *kb.Store, key string) *retrieve.Engine {
 	return retrieve.New(store, newEmbedder(key), retrieve.Config{
 		GuidanceLimit:    config.Int("GUIDANCE_LIMIT"),
 		FactLimit:        config.Int("FACT_LIMIT"),
-		PointedFactLimit: config.Int("POINTED_FACT_LIMIT"),
 		Candidates:       config.Int("RETRIEVAL_CANDIDATES"),
 		PerDocument:      config.Int("RETRIEVAL_PER_DOCUMENT"),
 		GuidanceMinScore: config.Float64("GUIDANCE_MIN_SCORE"),

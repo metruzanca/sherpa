@@ -75,7 +75,6 @@ func setDefaults() {
 	viper.SetDefault("RETRIEVAL_PER_DOCUMENT", 2)
 	viper.SetDefault("RETRIEVAL_VECTOR", true)
 	viper.SetDefault("FACT_LIMIT", 6)
-	viper.SetDefault("POINTED_FACT_LIMIT", 4)
 	viper.SetDefault("GUIDANCE_LIMIT", 2)
 	viper.SetDefault("GUIDANCE_MIN_SCORE", 0.020)
 	viper.SetDefault("GUIDANCE_MAX_CHARS", 5000)

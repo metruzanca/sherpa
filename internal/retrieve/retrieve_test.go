@@ -505,7 +505,7 @@ func TestRetrieveCoversEveryNamedSubject(t *testing.T) {
 		})
 	}
 
-	engine := New(store, nil, Config{DisableVector: true, FactLimit: 2, PointedFactLimit: 1})
+	engine := New(store, nil, Config{DisableVector: true, FactLimit: 2})
 	result, err := engine.SearchFacts(ctx, "What about Alpha, Beta and Gamma?", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -539,7 +539,7 @@ func TestRetrieveAddsValidObjectsForTriggerQuestion(t *testing.T) {
 		Title: "Gauss", ContentHash: "gauss", FactType: "mechanics", Role: "facts",
 	}, []kb.ChunkInput{{Heading: "Gauss > Overview", Text: "Gauss is a speed Warframe."}})
 
-	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4, PointedFactLimit: 2})
+	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4})
 	result, err := engine.SearchFacts(ctx, "How do you proc Arcane Sculptor on Gauss?", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -572,7 +572,7 @@ func TestCurrentSubjectStaysOnTop(t *testing.T) {
 		{Heading: "Redline > Overview", Text: "Redline lasts 30 seconds and boosts fire rate."},
 	})
 
-	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4, PointedFactLimit: 4})
+	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4})
 	result, err := engine.SearchFacts(ctx, "How much damage does Shock deal?", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)

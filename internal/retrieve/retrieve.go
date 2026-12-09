@@ -18,7 +18,6 @@ import (
 type Config struct {
 	GuidanceLimit    int
 	FactLimit        int
-	PointedFactLimit int
 	Candidates       int
 	PerDocument      int
 	GuidanceMinScore float64
@@ -95,9 +94,6 @@ func New(store *kb.Store, embedder llm.Embedder, cfg Config) *Engine {
 	}
 	if cfg.FactLimit <= 0 {
 		cfg.FactLimit = 6
-	}
-	if cfg.PointedFactLimit <= 0 {
-		cfg.PointedFactLimit = 3
 	}
 	if cfg.Candidates <= 0 {
 		cfg.Candidates = 20
@@ -271,9 +267,6 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 	if opts.limit > 0 {
 		factLimit = opts.limit
 	} else {
-		if !advice && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
-			factLimit = e.Config.PointedFactLimit
-		}
 		factLimit = titleFactLimit(factLimit, len(mentioned), e.Config.FactLimit)
 	}
 	factCandidates := e.Config.Candidates
