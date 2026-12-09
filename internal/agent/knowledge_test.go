@@ -20,15 +20,7 @@ type fakeSearcher struct {
 	lastQuery     string
 }
 
-func (f *fakeSearcher) Search(_ context.Context, query, _ string, lane string, _ int) (SearchResult, error) {
-	if lane == "guidance" {
-		f.guidanceCalls++
-		return SearchResult{Guidance: []kb.Guidance{{
-			Title:    "Modding Weapons",
-			SourceID: "clan",
-			Text:     "Start with one base damage mod on a rifle.",
-		}}}, nil
-	}
+func (f *fakeSearcher) SearchFacts(_ context.Context, query, _ string, _ int) (SearchResult, error) {
 	f.factCalls++
 	f.lastQuery = query
 	return SearchResult{Facts: []kb.Chunk{{
@@ -37,6 +29,15 @@ func (f *fakeSearcher) Search(_ context.Context, query, _ string, lane string, _
 		FactType: "items",
 		Heading:  "Serration > Stats",
 		Text:     "Serration adds 165% base damage to rifles.",
+	}}}, nil
+}
+
+func (f *fakeSearcher) SearchGuidance(_ context.Context, _, _ string, _ int) (SearchResult, error) {
+	f.guidanceCalls++
+	return SearchResult{Guidance: []kb.Guidance{{
+		Title:    "Modding Weapons",
+		SourceID: "clan",
+		Text:     "Start with one base damage mod on a rifle.",
 	}}}, nil
 }
 

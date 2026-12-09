@@ -49,26 +49,21 @@ type Engine struct {
 }
 
 // Options is one retrieval request.
-type Options struct {
-	Query    string
-	FactType string
+type searchOptions struct {
+	query    string
+	factType string
 	// Context holds recent conversation turns, oldest first. Only their titles
 	// reach the fact query, so a follow-up keeps the subject of earlier turns.
-	Context []string
+	context []string
 	// Trace, when set, records the decisions behind this retrieval. It is for
 	// diagnosing a wrong answer: which titles resolved, which guides were
 	// rejected by score, and what the fact lane returned. Nil costs nothing.
-	Trace *Trace
-	// Only limits retrieval to one lane. "facts" runs the fact lane and skips
-	// guidance, "guidance" runs the guidance lane and skips facts, and "" runs
-	// both. The agent's search tools ask for one lane at a time.
-	Only string
-	// IdentifyOnly resolves subjects, items, myth, and retired pages without
-	// running either retrieval lane. The model-driven agent uses it when it
-	// owns retrieval and only needs the identity pre-work.
-	IdentifyOnly bool
-	// Limit overrides the active lane's result count.
-	Limit int
+	trace *Trace
+	// lane is "identify", "facts", or "guidance". The public methods set it.
+	lane string
+
+	// limit overrides the active lane's result count.
+	limit int
 }
 
 // Trace records one retrieval for diagnosis. It is filled only when the caller
@@ -157,33 +152,33 @@ func New(store *kb.Store, embedder llm.Embedder, cfg Config) *Engine {
 
 // Retrieve fetches curated guidance first, then uses it to expand the fact
 // query. Facts never include guidance documents.
-func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
+func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error) {
 	var result Result
 	if e == nil || e.Store == nil {
 		return result, fmt.Errorf("retriever is not configured")
 	}
-	if strings.TrimSpace(opts.Query) == "" {
+	if strings.TrimSpace(opts.query) == "" {
 		return result, fmt.Errorf("empty retrieval query")
 	}
-	trace := opts.Trace
+	trace := opts.trace
 	if trace != nil {
-		trace.Query = opts.Query
-		trace.FactType = opts.FactType
+		trace.Query = opts.query
+		trace.FactType = opts.factType
 		defer func() {
 			trace.Warnings = append([]string(nil), result.Warnings...)
 			trace.Weak = result.Weak
 		}()
 	}
-	intent := detectQueryIntent(opts.Query)
-	useGuidance := isAdviceQuery(opts.Query, opts.FactType)
-	switch opts.Only {
+	intent := detectQueryIntent(opts.query)
+	useGuidance := isAdviceQuery(opts.query, opts.factType)
+	switch opts.lane {
 	case "guidance":
 		// An explicit guidance search is not a guess about intent.
 		useGuidance = true
 	case "facts":
 		useGuidance = false
 	}
-	myth := e.Store.IsMyth(opts.Query)
+	myth := e.Store.IsMyth(opts.query)
 	if myth {
 		// A myth question is a definition question to the retriever, but its
 		// only source is the in-world guide. Force the guidance lane so a
@@ -191,18 +186,18 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		result.Myth = true
 		useGuidance = true
 	}
-	if !useGuidance && len(opts.Context) > 0 {
+	if !useGuidance && len(opts.context) > 0 {
 		// A short follow-up like "trying to get a lot of it fast" continues the
 		// advice thread of the turn before it.
-		useGuidance = isAdviceQuery(opts.Context[len(opts.Context)-1], opts.FactType)
+		useGuidance = isAdviceQuery(opts.context[len(opts.context)-1], opts.factType)
 	}
 	if trace != nil {
 		trace.Myth = myth
 		trace.UseGuidance = useGuidance
 	}
 	result.GuidanceSuggested = useGuidance
-	searchQuery := expandAcquisitionQuery(opts.Query, intent)
-	if title, ok := e.latestNumberedTitle(ctx, opts.Query, &result); ok {
+	searchQuery := expandAcquisitionQuery(opts.query, intent)
+	if title, ok := e.latestNumberedTitle(ctx, opts.query, &result); ok {
 		searchQuery += " " + title
 		intent.subject = title
 	}
@@ -227,7 +222,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 
 	// Item identity is resolved before either lane so the model-driven path
 	// still gets WFCD data when it owns retrieval.
-	items, err := e.Store.FindItemMentions(ctx, opts.Query, 3)
+	items, err := e.Store.FindItemMentions(ctx, opts.query, 3)
 	if err != nil {
 		result.Warnings = append(result.Warnings, "item lookup failed: "+err.Error())
 	} else {
@@ -239,7 +234,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 
-	contextTitles, err := e.contextTitles(ctx, opts.Context)
+	contextTitles, err := e.contextTitles(ctx, opts.context)
 	if err != nil {
 		result.Warnings = append(result.Warnings, "context title lookup failed: "+err.Error())
 	}
@@ -257,10 +252,10 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	if !e.Config.DisableVector {
 		queryVector = e.embed(ctx, factQuery, &result)
 	}
-	if useGuidance && !opts.IdentifyOnly {
+	if useGuidance && opts.lane != "identify" {
 		guidanceWant := e.Config.GuidanceLimit
-		if opts.Limit > 0 {
-			guidanceWant = opts.Limit
+		if opts.limit > 0 {
+			guidanceWant = opts.limit
 			if guidanceWant > 5 {
 				guidanceWant = 5
 			}
@@ -273,7 +268,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		// guide. Game guides carry a higher priority and would otherwise fill
 		// every guidance slot.
 		requireFactType := ""
-		if opts.FactType == "meta" {
+		if opts.factType == "meta" {
 			requireFactType = "meta"
 		}
 		if myth {
@@ -284,7 +279,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		guidanceHits, err := e.Store.Search(ctx, kb.SearchOptions{
 			Query:           searchQuery,
 			Vector:          queryVector,
-			FactType:        opts.FactType,
+			FactType:        opts.factType,
 			Role:            "guidance",
 			RequireFactType: requireFactType,
 			Limit:           guidanceLimit,
@@ -346,7 +341,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 
-	if opts.IdentifyOnly || opts.Only == "guidance" {
+	if opts.lane == "identify" || opts.lane == "guidance" {
 		if trace != nil {
 			trace.FactQuery = factQuery
 			trace.Embedded = len(queryVector) > 0
@@ -354,7 +349,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		return result, nil
 	}
 
-	if opts.FactType == "meta" {
+	if opts.factType == "meta" {
 		// A meta question is about the bot, not the game. The matched guide is
 		// the whole answer; unrelated wiki facts would only give the model
 		// something to cite by mistake.
@@ -393,8 +388,8 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	factLimit := e.Config.FactLimit
-	if opts.Limit > 0 {
-		factLimit = opts.Limit
+	if opts.limit > 0 {
+		factLimit = opts.limit
 	} else {
 		if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
 			factLimit = e.Config.PointedFactLimit
@@ -409,7 +404,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{
 		Query:            factQuery,
 		Vector:           queryVector,
-		FactType:         opts.FactType,
+		FactType:         opts.factType,
 		Role:             "facts",
 		Limit:            factLimit,
 		Candidates:       factCandidates,
@@ -449,11 +444,21 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 	return result, nil
 }
 
-// SearchLane runs one retrieval lane on demand. It is the entry point for the
-// agent's search tools, which ask for facts or guidance one at a time instead
-// of receiving a fixed pack.
-func (e *Engine) SearchLane(ctx context.Context, query, factType, lane string, limit int) (Result, error) {
-	return e.Retrieve(ctx, Options{Query: query, FactType: factType, Only: lane, Limit: limit})
+// Identify resolves subjects, items, myth, and retired pages without running a
+// retrieval lane. The model-driven agent uses it for the pre-model identity
+// work.
+func (e *Engine) Identify(ctx context.Context, query, factType string, trace *Trace) (Result, error) {
+	return e.search(ctx, searchOptions{query: query, factType: factType, trace: trace, lane: "identify"})
+}
+
+// SearchFacts runs the fact lane.
+func (e *Engine) SearchFacts(ctx context.Context, query, factType string, limit int) (Result, error) {
+	return e.search(ctx, searchOptions{query: query, factType: factType, lane: "facts", limit: limit})
+}
+
+// SearchGuidance runs the guidance lane.
+func (e *Engine) SearchGuidance(ctx context.Context, query, factType string, limit int) (Result, error) {
+	return e.search(ctx, searchOptions{query: query, factType: factType, lane: "guidance", limit: limit})
 }
 
 // dropInactiveFacts is the last line of defence for retired pages. Their chunks

@@ -49,6 +49,14 @@ type searchMeta struct {
 	refs           []SourceRef
 }
 
+// searchLane calls the lane method for one search.
+func (a *Agent) searchLane(ctx context.Context, query, factType string, limit int, lane string) (SearchResult, error) {
+	if lane == "guidance" {
+		return a.Searcher.SearchGuidance(ctx, query, factType, limit)
+	}
+	return a.Searcher.SearchFacts(ctx, query, factType, limit)
+}
+
 // runSearch runs one knowledge lane for the model. The URLs it returns join
 // the allowed set, so a citation from a searched chunk validates the same way
 // a pre-retrieved one does.
@@ -85,7 +93,7 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 		limit = maxSearchLimit
 	}
 
-	result, err := a.Searcher.Search(ctx, args.Query, factType, lane, limit)
+	result, err := a.searchLane(ctx, args.Query, factType, limit, lane)
 	if err != nil {
 		return toolError(err.Error()), nil, meta
 	}
@@ -93,7 +101,7 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 		!strings.EqualFold(strings.TrimSpace(req.Prompt), strings.TrimSpace(args.Query)) {
 		// The model's paraphrase can miss a guide the original question reaches.
 		// Merge both so a reworded search never loses the deterministic recall.
-		if baseline, err := a.Searcher.Search(ctx, req.Prompt, factType, "guidance", limit); err == nil {
+		if baseline, err := a.Searcher.SearchGuidance(ctx, req.Prompt, factType, limit); err == nil {
 			// Allow the merged list to grow, so the baseline guide is not
 			// dropped just because the model's paraphrase filled the limit.
 			result.Guidance = mergeGuidance(result.Guidance, baseline.Guidance, maxMergedGuidance)
@@ -103,7 +111,7 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 		!strings.EqualFold(strings.TrimSpace(req.Prompt), strings.TrimSpace(args.Query)) {
 		// Same for facts: the original question still reaches the page the
 		// paraphrase missed.
-		if baseline, err := a.Searcher.Search(ctx, req.Prompt, factType, "facts", limit); err == nil {
+		if baseline, err := a.Searcher.SearchFacts(ctx, req.Prompt, factType, limit); err == nil {
 			result.Facts = mergeFacts(result.Facts, baseline.Facts, maxMergedFacts)
 		}
 	}

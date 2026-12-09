@@ -1023,11 +1023,12 @@ type fixedSearcher struct {
 	guidance []kb.Guidance
 }
 
-func (f fixedSearcher) Search(_ context.Context, _, _, lane string, _ int) (SearchResult, error) {
-	if lane == "guidance" {
-		return SearchResult{Guidance: f.guidance}, nil
-	}
+func (f fixedSearcher) SearchFacts(_ context.Context, _, _ string, _ int) (SearchResult, error) {
 	return SearchResult{Facts: f.facts}, nil
+}
+
+func (f fixedSearcher) SearchGuidance(_ context.Context, _, _ string, _ int) (SearchResult, error) {
+	return SearchResult{Guidance: f.guidance}, nil
 }
 
 func (f fixedSearcher) Page(context.Context, string, string) ([]kb.Chunk, error) {

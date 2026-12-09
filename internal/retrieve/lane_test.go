@@ -32,9 +32,9 @@ func seedLanes(t *testing.T) *Engine {
 	return New(store, fakeEmbedder{}, Config{FactLimit: 6, GuidanceLimit: 2})
 }
 
-func TestSearchLaneFactsSkipsGuidance(t *testing.T) {
+func TestSearchFactsSkipsGuidance(t *testing.T) {
 	engine := seedLanes(t)
-	result, err := engine.SearchLane(context.Background(), "how do I build a rifle", "builds", "facts", 3)
+	result, err := engine.SearchFacts(context.Background(), "how do I build a rifle", "builds", 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,9 +46,9 @@ func TestSearchLaneFactsSkipsGuidance(t *testing.T) {
 	}
 }
 
-func TestSearchLaneGuidanceSkipsFacts(t *testing.T) {
+func TestSearchGuidanceSkipsFacts(t *testing.T) {
 	engine := seedLanes(t)
-	result, err := engine.SearchLane(context.Background(), "how do I build a rifle", "builds", "guidance", 2)
+	result, err := engine.SearchGuidance(context.Background(), "how do I build a rifle", "builds", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,13 +60,9 @@ func TestSearchLaneGuidanceSkipsFacts(t *testing.T) {
 	}
 }
 
-func TestIdentifyOnlySkipsBothLanes(t *testing.T) {
+func TestIdentifySkipsBothLanes(t *testing.T) {
 	engine := seedLanes(t)
-	result, err := engine.Retrieve(context.Background(), Options{
-		Query:        "Serration",
-		FactType:     "items",
-		IdentifyOnly: true,
-	})
+	result, err := engine.Identify(context.Background(), "Serration", "items", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

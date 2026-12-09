@@ -773,17 +773,11 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		memoryLoaded = true
 	}
 
-	var retrievalContext []string
-	if memoryLoaded && !replyToBot && isFollowUp(prompt) {
-		retrievalContext = conversationContext(memoryStored.Turns)
-	}
-
 	trace := &retrieve.Trace{}
 	// The agent asks for what it needs through the search tools. Only identity
 	// is resolved here, so the item, myth, and retired-page handling still runs
 	// before the model.
-	retrievalOptions := retrieve.Options{Query: query, FactType: factType, Context: retrievalContext, Trace: trace, IdentifyOnly: true}
-	result, err := b.Retriever.Retrieve(ctx, retrievalOptions)
+	result, err := b.Retriever.Identify(ctx, query, factType, trace)
 	if err != nil {
 		b.errors.Add(1)
 		b.recordGuildError(m.GuildID, err)
@@ -1050,44 +1044,6 @@ func memoryTurns(turns []kb.UserTurn, username string) []agent.Turn {
 		out = append(out, agent.Turn{Role: role, Author: author, Content: turn.Content})
 	}
 	return out
-}
-
-// conversationContext returns the newest stored turns as retrieval context,
-// oldest first. The retriever pulls subject titles from it so a follow-up
-// keeps the topic of the earlier turns without repeating the whole message.
-func conversationContext(turns []kb.UserTurn) []string {
-	const maxTurns = 3
-	const maxTurnChars = 300
-	out := make([]string, 0, maxTurns)
-	for i := len(turns) - 1; i >= 0 && len(out) < maxTurns; i-- {
-		text := strings.TrimSpace(turns[i].Content)
-		if text == "" {
-			continue
-		}
-		out = append(out, truncateRunes(text, maxTurnChars))
-	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
-	}
-	return out
-}
-
-// isFollowUp reports whether a message leans on the earlier turns for its
-// subject. Self-contained questions keep the current single-turn lookup.
-func isFollowUp(prompt string) bool {
-	lower := strings.ToLower(strings.TrimSpace(prompt))
-	markers := []string{
-		"what if", "how much longer", "how much more", "how much extra",
-		"how long would", "how long does that", "what about", "and if",
-		"what else", "longer", "shorter", "instead", "same build", "that build",
-		"this build",
-	}
-	for _, marker := range markers {
-		if strings.Contains(lower, marker) {
-			return true
-		}
-	}
-	return false
 }
 
 // saveTurns stores the exchange in the background. Storage failures never

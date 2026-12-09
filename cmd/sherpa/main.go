@@ -833,7 +833,7 @@ func runAsk(args []string) {
 	start := time.Now()
 	retriever := newRetriever(store, key)
 	// The agent owns retrieval, so only resolve identity here.
-	retrieval, err := retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType, IdentifyOnly: true})
+	retrieval, err := retriever.Identify(ctx, query, factType, nil)
 	if err != nil {
 		log.Fatal("retrieval failed", "err", err)
 	}
@@ -1304,8 +1304,17 @@ type knowledgeSearcher struct {
 	store  *kb.Store
 }
 
-func (s *knowledgeSearcher) Search(ctx context.Context, query, factType, lane string, limit int) (agent.SearchResult, error) {
-	result, err := s.engine.SearchLane(ctx, query, factType, lane, limit)
+func (s *knowledgeSearcher) SearchFacts(ctx context.Context, query, factType string, limit int) (agent.SearchResult, error) {
+	result, err := s.engine.SearchFacts(ctx, query, factType, limit)
+	return searchResult(result, err)
+}
+
+func (s *knowledgeSearcher) SearchGuidance(ctx context.Context, query, factType string, limit int) (agent.SearchResult, error) {
+	result, err := s.engine.SearchGuidance(ctx, query, factType, limit)
+	return searchResult(result, err)
+}
+
+func searchResult(result retrieve.Result, err error) (agent.SearchResult, error) {
 	if err != nil {
 		return agent.SearchResult{}, err
 	}

@@ -93,7 +93,8 @@ type ToolEvent struct {
 // the model-driven path: the agent asks for what it needs instead of receiving
 // a fixed pack chosen before it saw the question.
 type Searcher interface {
-	Search(ctx context.Context, query, factType, lane string, limit int) (SearchResult, error)
+	SearchFacts(ctx context.Context, query, factType string, limit int) (SearchResult, error)
+	SearchGuidance(ctx context.Context, query, factType string, limit int) (SearchResult, error)
 	Page(ctx context.Context, title, role string) ([]kb.Chunk, error)
 }
 

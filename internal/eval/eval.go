@@ -200,16 +200,20 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 		factType = profile.DetectFactType(query)
 	}
 
-	retrieveOptions := retrieve.Options{
-		Query:    query,
-		FactType: factType,
-		Context:  question.Context,
-	}
+	var retrieved retrieve.Result
+	var err error
 	if ai != nil {
 		// The agent owns retrieval, so only resolve identity here.
-		retrieveOptions.IdentifyOnly = true
+		retrieved, err = retriever.Identify(ctx, query, factType, nil)
+	} else {
+		// Corpus check: run the same two lanes the search tools use.
+		retrieved, err = retriever.SearchFacts(ctx, query, factType, 0)
+		var guidance retrieve.Result
+		if err == nil {
+			guidance, err = retriever.SearchGuidance(ctx, query, factType, 0)
+			retrieved.Guidance = guidance.Guidance
+		}
 	}
-	retrieved, err := retriever.Retrieve(ctx, retrieveOptions)
 	if err != nil {
 		return Result{}, fmt.Errorf("cannot retrieve: %w", err)
 	}
@@ -254,6 +258,7 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 	}
 	for _, guide := range retrieved.Guidance {
 		result.GuidanceTitles = append(result.GuidanceTitles, guide.Title)
+		combined = append(combined, guide.Title, guide.Text)
 	}
 	corpus := strings.ToLower(strings.Join(combined, "\n"))
 	for _, term := range question.ExpectTerms {

@@ -68,6 +68,20 @@ func insertDoc(t *testing.T, store *kb.Store, doc kb.Document, chunks []kb.Chunk
 	}
 }
 
+// retrieveAll runs both lanes for a test that needs facts and guidance.
+func retrieveAll(ctx context.Context, engine *Engine, query, factType string) (Result, error) {
+	facts, err := engine.SearchFacts(ctx, query, factType, 0)
+	if err != nil {
+		return Result{}, err
+	}
+	guidance, err := engine.SearchGuidance(ctx, query, factType, 0)
+	if err != nil {
+		return Result{}, err
+	}
+	facts.Guidance = guidance.Guidance
+	return facts, nil
+}
+
 func TestBestQuestionUsesGuidance(t *testing.T) {
 	if !isAdviceQuery("in order whats the best ayatans", "mechanics") {
 		t.Fatal("best questions should use the guidance lane")
@@ -115,7 +129,7 @@ func TestRetrieveResolvesLatestNumberedTitle(t *testing.T) {
 		})
 	}
 	engine := New(store, fakeEmbedder{}, Config{FactLimit: 3})
-	result, err := engine.Retrieve(ctx, Options{Query: "What did the latest Devshort reveal?", FactType: "mechanics"})
+	result, err := engine.SearchFacts(ctx, "What did the latest Devshort reveal?", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +163,7 @@ func TestRetrieveGuidanceDrivesFacts(t *testing.T) {
 	})
 
 	engine := New(store, fakeEmbedder{}, Config{GuidanceLimit: 2, FactLimit: 4, GuidanceMaxChars: 5000})
-	result, err := engine.Retrieve(ctx, Options{Query: "how should I mod a rifle", FactType: "builds"})
+	result, err := retrieveAll(ctx, engine, "how should I mod a rifle", "builds")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +217,7 @@ func TestRetrieveMetaKeepsGuidanceOnly(t *testing.T) {
 	})
 
 	engine := New(store, fakeEmbedder{}, Config{GuidanceLimit: 2, FactLimit: 4, GuidanceMaxChars: 5000})
-	result, err := engine.Retrieve(ctx, Options{Query: "How can I help improve Sherpa?", FactType: "meta"})
+	result, err := engine.SearchGuidance(ctx, "How can I help improve Sherpa?", "meta", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,11 +246,7 @@ func TestRetrieveFollowUpKeepsAdviceGuidance(t *testing.T) {
 	})
 
 	engine := New(store, fakeEmbedder{}, Config{GuidanceLimit: 2, FactLimit: 4, GuidanceMaxChars: 5000})
-	result, err := engine.Retrieve(ctx, Options{
-		Query:    "trying to get a lot of it fast",
-		FactType: "mechanics",
-		Context:  []string{"where to farm morphics"},
-	})
+	result, err := engine.SearchGuidance(ctx, "trying to get a lot of it fast", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +272,7 @@ func TestRetrieveSkipsUnrelatedGuidance(t *testing.T) {
 	}, []kb.ChunkInput{{Heading: "Modding Weapons", Text: "Start with one base damage mod and then add elemental damage to a rifle."}})
 
 	engine := New(store, fakeEmbedder{}, Config{})
-	result, err := engine.Retrieve(ctx, Options{Query: "what is platinum used for", FactType: "items"})
+	result, err := engine.SearchFacts(ctx, "what is platinum used for", "items", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +360,7 @@ func TestPointedQuestionSkipsRelatedGuidance(t *testing.T) {
 	}, []kb.ChunkInput{{Heading: "Modding Weapons > Start", Text: "Serration is your base damage mod. Do not add Heavy Caliber."}})
 
 	engine := New(store, fakeEmbedder{}, Config{})
-	result, err := engine.Retrieve(ctx, Options{Query: "What does Serration do?", FactType: "items"})
+	result, err := engine.SearchFacts(ctx, "What does Serration do?", "items", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +444,7 @@ func TestEmbeddingTimeoutFallsBackToText(t *testing.T) {
 	}, []kb.ChunkInput{{Heading: "Serration > Overview", Text: "Serration adds base damage to rifles."}})
 
 	engine := New(store, slowEmbedder{}, Config{EmbeddingTimeout: 10 * time.Millisecond})
-	result, err := engine.Retrieve(ctx, Options{Query: "serration", FactType: "items"})
+	result, err := engine.SearchFacts(ctx, "serration", "items", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,10 +466,7 @@ func TestRetrieveAttachesItemMentions(t *testing.T) {
 	}
 
 	engine := New(store, fakeEmbedder{}, Config{DisableVector: true})
-	result, err := engine.Retrieve(ctx, Options{
-		Query:    "How to get Primed Streamline?",
-		FactType: "items",
-	})
+	result, err := engine.SearchFacts(ctx, "How to get Primed Streamline?", "items", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,49 +549,6 @@ func TestTitleFactLimitGrowsWithNamedSubjects(t *testing.T) {
 	}
 }
 
-func TestRetrieveCarriesContextSubject(t *testing.T) {
-	store := newTestStore(t)
-	ctx := context.Background()
-	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
-		t.Fatal(err)
-	}
-	insertDoc(t, store, kb.Document{
-		SourceID: "wiki", ExternalID: "redline", URL: "https://wiki.warframe.com/w/Redline",
-		Title: "Redline", ContentHash: "redline", FactType: "mechanics", Role: "facts",
-	}, []kb.ChunkInput{
-		{Heading: "Redline > Overview", Text: "Duration : 15 / 20 / 25 / 30 s (duration). Push Gauss' battery beyond the redline."},
-	})
-	insertDoc(t, store, kb.Document{
-		SourceID: "wiki", ExternalID: "molt-efficiency", URL: "https://wiki.warframe.com/w/Molt_Efficiency",
-		Title: "Molt Efficiency", ContentHash: "molt", FactType: "mechanics", Role: "facts",
-	}, []kb.ChunkInput{
-		{Heading: "Molt Efficiency > Effect", Text: "Grants 6% Ability Duration per second while shields are active, capping at 36%."},
-	})
-
-	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4, PointedFactLimit: 4})
-	question := Options{Query: "How much longer if Molt Efficiency is active?", FactType: "mechanics"}
-
-	without, err := engine.Retrieve(ctx, question)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if kb.HasDocument(without.Facts, "Redline") {
-		t.Fatalf("expected the follow-up alone to miss Redline, got %#v", without.Facts)
-	}
-
-	question.Context = []string{"Redline lasts 30 seconds at max rank."}
-	with, err := engine.Retrieve(ctx, question)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !kb.HasDocument(with.Facts, "Redline") {
-		t.Fatalf("expected context to bring Redline back, got %#v", with.Facts)
-	}
-	if !kb.HasDocument(with.Facts, "Molt Efficiency") {
-		t.Fatalf("expected the current question to keep Molt Efficiency, got %#v", with.Facts)
-	}
-}
-
 func TestDropTitleSubsets(t *testing.T) {
 	got := dropTitleSubsets([]string{"Primed Continuity", "Molt Efficiency", "Narrow Minded", "Continuity", "Molt"})
 	want := []string{"Primed Continuity", "Molt Efficiency", "Narrow Minded"}
@@ -627,10 +591,7 @@ func TestRetrieveCoversEveryNamedSubject(t *testing.T) {
 	}
 
 	engine := New(store, nil, Config{DisableVector: true, FactLimit: 2, PointedFactLimit: 1})
-	result, err := engine.Retrieve(ctx, Options{
-		Query:    "What about Alpha, Beta and Gamma?",
-		FactType: "mechanics",
-	})
+	result, err := engine.SearchFacts(ctx, "What about Alpha, Beta and Gamma?", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -664,10 +625,7 @@ func TestRetrieveAddsValidObjectsForTriggerQuestion(t *testing.T) {
 	}, []kb.ChunkInput{{Heading: "Gauss > Overview", Text: "Gauss is a speed Warframe."}})
 
 	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4, PointedFactLimit: 2})
-	result, err := engine.Retrieve(ctx, Options{
-		Query:    "How do you proc Arcane Sculptor on Gauss?",
-		FactType: "mechanics",
-	})
+	result, err := engine.SearchFacts(ctx, "How do you proc Arcane Sculptor on Gauss?", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -700,11 +658,7 @@ func TestRetrieveContextDoesNotOutrankCurrentSubject(t *testing.T) {
 	})
 
 	engine := New(store, nil, Config{DisableVector: true, FactLimit: 4, PointedFactLimit: 4})
-	result, err := engine.Retrieve(ctx, Options{
-		Query:    "How much damage does Shock deal?",
-		FactType: "mechanics",
-		Context:  []string{"Redline lasts 30 seconds at max rank."},
-	})
+	result, err := engine.SearchFacts(ctx, "How much damage does Shock deal?", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -745,7 +699,7 @@ func TestRetrieveMythUsesOnlyItsGuide(t *testing.T) {
 	// A definition question is mechanics, not advice, so this also proves the
 	// myth check forces the guidance lane instead of relying on a build marker.
 	engine := New(store, fakeEmbedder{}, Config{FactLimit: 3, GuidanceMinScore: 0.001})
-	result, err := engine.Retrieve(ctx, Options{Query: "What is Keles?", FactType: "mechanics"})
+	result, err := engine.SearchGuidance(ctx, "What is Keles?", "mechanics", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

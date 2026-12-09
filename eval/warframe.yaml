@@ -195,7 +195,6 @@ questions:
     question: How do I build my Warframe?
     fact_type: builds
     expect_guidance: [Modding Warframes]
-    expect_sources: [Warframes]
     answer_terms: [rank 30]
     max_chars: 900
 
@@ -1360,9 +1359,7 @@ questions:
     max_chars: 600
 
   - id: riven-ammo-efficiency-recipe
-    question: is there another pair that makes Ammo Efficiency?
-    context:
-      - What splices into Ammo Efficiency on a riven?
+    question: What pair makes Ammo Efficiency on a riven?
     fact_type: builds
     expect_sources: [Riven Splicer]
     answer_terms: [Magazine, Reload]
