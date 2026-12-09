@@ -804,7 +804,6 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"facts", len(result.Facts),
 		"items", len(result.Items),
 		"guidance", len(result.Guidance),
-		"weak", result.Weak,
 	)
 	retrievalDone := time.Now()
 	var history []agent.Turn
@@ -827,11 +826,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		Images:            images,
 		History:           history,
 		Memory:            memory,
-		Guidance:          result.Guidance,
-		Facts:             result.Facts,
 		Deprecated:        result.Deprecated,
 		Items:             result.Items,
-		Weak:              result.Weak,
 		Myth:              result.Myth,
 		GuidanceSuggested: result.GuidanceSuggested,
 		FactType:          factType,
@@ -897,10 +893,9 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"link", link,
 		"kind", kind,
 		"fact_type", factType,
-		"guidance_docs", response.GuidanceDocs,
-		"facts", response.Facts,
+		"searched", response.Searched,
+		"tool_events", len(response.ToolEvents),
 		"items", len(result.Items),
-		"weak", result.Weak,
 		"tool_calls", response.ToolCalls,
 		"memory_facts", len(memory),
 		"memory_writes", response.MemoryWrites,

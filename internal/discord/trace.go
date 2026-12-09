@@ -36,7 +36,6 @@ type traceRecord struct {
 	Facts      []traceFact        `json:"facts"`
 	Items      []traceItem        `json:"items"`
 	Deprecated []tracePage        `json:"deprecated,omitempty"`
-	Weak       bool               `json:"weak"`
 	Myth       bool               `json:"myth"`
 	Warnings   []string           `json:"warnings,omitempty"`
 	Model      bool               `json:"model,omitempty"`
@@ -229,7 +228,6 @@ func buildTraceRecord(question, query, factType string, result retrieve.Result, 
 		Verdict:    verdict,
 		Subjects:   subjects,
 		Trace:      trace,
-		Weak:       result.Weak,
 		Myth:       result.Myth,
 		Model:      model,
 		Warnings:   append([]string(nil), result.Warnings...),
@@ -525,7 +523,6 @@ func traceRunLine(record traceRecord) string {
 	parts := []string{"mode=" + mode, "fact_type=" + record.FactType}
 	parts = append(parts, "guidance="+onOff(record.Trace != nil && record.Trace.UseGuidance))
 	parts = append(parts, "vector="+onOff(record.Trace != nil && record.Trace.Embedded))
-	parts = append(parts, "weak="+onOff(record.Weak))
 	parts = append(parts, "refused="+onOff(record.Response.Refused))
 	if record.Response.RefusalReason != "" {
 		parts = append(parts, "reason="+record.Response.RefusalReason)

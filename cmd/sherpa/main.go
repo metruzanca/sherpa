@@ -847,11 +847,8 @@ func runAsk(args []string) {
 	answer, err := ai.Ask(ctx, agent.Request{
 		Prompt:            query,
 		Author:            "cli",
-		Guidance:          retrieval.Guidance,
-		Facts:             retrieval.Facts,
 		Deprecated:        retrieval.Deprecated,
 		Items:             retrieval.Items,
-		Weak:              retrieval.Weak,
 		Myth:              retrieval.Myth,
 		GuidanceSuggested: retrieval.GuidanceSuggested,
 		FactType:          factType,

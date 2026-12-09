@@ -325,7 +325,7 @@ func (a *Agent) rivenRules() string {
 	if a.Rivens == nil {
 		return `
 Riven rules:
-- Riven grading and recommended rolls are unavailable right now. Do not recommend a stat, shape, splice, or negative from GUIDANCE or memory. Explain the mechanics only, and say the riven tool is unavailable. You may name the community Rolls & Resources sheet, but never link it.`
+- Riven grading and recommended rolls are unavailable right now. Do not recommend a stat, shape, splice, or negative from a guide or memory. Explain the mechanics only, and say the riven tool is unavailable. You may name the community Rolls & Resources sheet, but never link it.`
 	}
 	return `
 Riven rules:
@@ -336,7 +336,7 @@ Riven rules:
 - The sheet is community advice, not a rule. Call it the Rolls & Resources sheet in full, never just "the sheet", and never link it or use its name as the label for another link. Add one short line that riven advice has a lot of nuance, so it is worth hearing more than one opinion.
 - When a roll is already good, tell the player to keep it and stop there. Only discuss locking when the player is rolling the riven or you are recommending a reroll. A lock freezes the shape and one stat, cuts the Kuva and time spent, lasts only while the cycle screen is open, and reduces how much of the roll is left to chance. Never tell someone to lock stats on a roll they are keeping, because there is nothing left to cycle.
 - A negative that is not the sheet's pick is not automatically bad. If the player's build can compensate, say it may be fine and name the compensation. Example: negative magazine capacity with Primary Crux, because ammo efficiency makes each shot cost less ammo. Back the compensation with a source, not memory.
-- For riven stat picks, these rules replace the general rule that guidance drives the recommendation. GUIDANCE teaches the rolling process; the stats come from riven_picks.
+- For riven stat picks, these rules replace the general rule that guidance drives the recommendation. The guide teaches the rolling process; the stats come from riven_picks.
 - The default curse score is size, matching the site: a bigger roll scores higher because it splices into a bigger stat. That does not make a big penalty harmless. Read the curse's stat name and the recommended negative.
 - A specific rolled riven has no fixed market price. Do not quote one from the grade. Use get_price only for veiled or generic riven mods.
 - The rank in grade_riven is the mod rank on the card, 0 to 8. It is not the riven's Mastery Rank requirement of 8 to 16.

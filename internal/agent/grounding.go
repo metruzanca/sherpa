@@ -53,7 +53,7 @@ func (i groundingIssue) directive() string {
 		fmt.Fprintf(&b, "- No guide gives a %s loadout. Remove the mod list. Say you have no tested %s build, then give at most the general pattern in words.\n", i.buildItem, i.buildItem)
 	}
 	if len(i.unsourced) > 0 {
-		fmt.Fprintf(&b, "- These names are not in any source: %s. Remove them, or use only names that appear in GUIDANCE, FACTS, item_data, or a tool result.\n", joinDetected(i.unsourced))
+		fmt.Fprintf(&b, "- These names are not in any source: %s. Remove them, or use only names that appear in search results, item_data, or a tool result.\n", joinDetected(i.unsourced))
 	}
 	if i.uncitedStat {
 		b.WriteString("- The answer states a number without a source link. Add an inline link to the source for that number, or remove the number.\n")
@@ -92,7 +92,7 @@ func (a *Agent) groundingIssues(req Request, text, toolText string, guidance []k
 		return issue
 	}
 	detected := names.Find(text)
-	grounding := normalizeText(a.groundingText(req, toolText))
+	grounding := normalizeText(a.groundingText(req, toolText, guidance))
 	refusal := isRefusal(text)
 
 	seen := make(map[string]bool, len(detected))
@@ -126,17 +126,9 @@ func (a *Agent) groundingIssues(req Request, text, toolText string, guidance []k
 // groundingText is everything the answer is allowed to draw a name or number
 // from. It deliberately excludes the system prompt, so a name that only appears
 // in an instruction does not count as sourced.
-func (a *Agent) groundingText(req Request, toolText string) string {
+func (a *Agent) groundingText(req Request, toolText string, guidance []kb.Guidance) string {
 	var b strings.Builder
-	for _, fact := range req.Facts {
-		b.WriteString(fact.Title)
-		b.WriteString(" ")
-		b.WriteString(fact.Heading)
-		b.WriteString(" ")
-		b.WriteString(fact.Text)
-		b.WriteString("\n")
-	}
-	for _, guide := range req.Guidance {
+	for _, guide := range guidance {
 		b.WriteString(guide.Title)
 		b.WriteString(" ")
 		b.WriteString(guide.Text)
