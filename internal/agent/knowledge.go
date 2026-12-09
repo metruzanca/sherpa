@@ -247,6 +247,51 @@ func mergeFacts(primary, extra []kb.Chunk, limit int) []kb.Chunk {
 	return out
 }
 
+// runNewswireWithMeta searches dated updates and streams and reports its hits
+// as sources, so the trace and the search accounting see them.
+func (a *Agent) runNewswireWithMeta(ctx context.Context, rawArgs string) (string, []string, searchMeta) {
+	var meta searchMeta
+	var args newswireArgs
+	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
+		return toolError("invalid newswire arguments"), nil, meta
+	}
+	if strings.TrimSpace(args.Query) == "" {
+		return toolError("query is required"), nil, meta
+	}
+	if a.Newswire == nil {
+		return toolError("newswire search is not available"), nil, meta
+	}
+	hits, err := a.Newswire.SearchNewswire(ctx, args.Query, args.Kind, args.Limit)
+	if err != nil {
+		return toolError(err.Error()), nil, meta
+	}
+	data, err := json.Marshal(map[string]any{
+		"query":   args.Query,
+		"kind":    args.Kind,
+		"count":   len(hits),
+		"matches": hits,
+	})
+	if err != nil {
+		return toolError("cannot encode newswire result"), nil, meta
+	}
+	meta.query = args.Query
+	meta.lane = "newswire"
+	meta.factCount = len(hits)
+	urls := make([]string, 0, len(hits))
+	for _, hit := range hits {
+		if hit.URL != "" {
+			urls = append(urls, hit.URL)
+		}
+		meta.refs = append(meta.refs, SourceRef{
+			Title:   hit.Title,
+			Heading: hit.Heading,
+			URL:     hit.URL,
+			Lane:    "newswire",
+		})
+	}
+	return string(data), urls, meta
+}
+
 // runPage returns a page's active chunks in reading order. It is the equivalent
 // of reading the article after search found its heading.
 func (a *Agent) runPage(ctx context.Context, args pageArgs) (string, []string) {

@@ -273,7 +273,11 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				nudge := ""
 				switch {
 				case !searched:
-					nudge = "You have not searched the knowledge base. Call search_facts or search_guidance now, then answer from what you find."
+					if a.Newswire != nil && isNewswirePrompt(req.Prompt) {
+						nudge = "You have not searched the newswire. Call search_newswire now, then answer from what you find."
+					} else {
+						nudge = "You have not searched the knowledge base. Call search_facts or search_guidance now, then answer from what you find."
+					}
 				case req.GuidanceSuggested && !guidanceSearched:
 					nudge = "This is an advice question. Call search_guidance now, then answer from the guide."
 				}
@@ -514,7 +518,11 @@ func isMemoryTool(name string) bool {
 }
 
 func isSearchTool(name string) bool {
-	return name == "search_facts" || name == "search_guidance"
+	switch name {
+	case "search_facts", "search_guidance", "search_newswire":
+		return true
+	}
+	return false
 }
 
 func toolFailed(content string) bool {
@@ -678,36 +686,8 @@ func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (st
 		}
 		return a.runRivenPicks(ctx, args)
 	case "search_newswire":
-		var args newswireArgs
-		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
-			return toolError("invalid newswire arguments"), nil
-		}
-		if strings.TrimSpace(args.Query) == "" {
-			return toolError("query is required"), nil
-		}
-		if a.Newswire == nil {
-			return toolError("newswire search is not available"), nil
-		}
-		hits, err := a.Newswire.SearchNewswire(ctx, args.Query, args.Kind, args.Limit)
-		if err != nil {
-			return toolError(err.Error()), nil
-		}
-		data, err := json.Marshal(map[string]any{
-			"query":   args.Query,
-			"kind":    args.Kind,
-			"count":   len(hits),
-			"matches": hits,
-		})
-		if err != nil {
-			return toolError("cannot encode newswire result"), nil
-		}
-		urls := make([]string, 0, len(hits))
-		for _, hit := range hits {
-			if hit.URL != "" {
-				urls = append(urls, hit.URL)
-			}
-		}
-		return string(data), urls
+		content, urls, _ := a.runNewswireWithMeta(ctx, call.Function.Arguments)
+		return content, urls
 	case "get_vendor":
 		var args vendorArgs
 		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
@@ -765,6 +745,8 @@ func (a *Agent) runToolMeta(ctx context.Context, req Request, call llm.ToolCall)
 		return a.runSearchWithMeta(ctx, req, "facts", call.Function.Arguments)
 	case "search_guidance":
 		return a.runSearchWithMeta(ctx, req, "guidance", call.Function.Arguments)
+	case "search_newswire":
+		return a.runNewswireWithMeta(ctx, call.Function.Arguments)
 	}
 	content, urls := a.runTool(ctx, req, call)
 	return content, urls, searchMeta{}

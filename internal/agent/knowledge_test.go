@@ -301,3 +301,71 @@ func containsTool(tools []llm.Tool, name string) bool {
 	}
 	return false
 }
+
+type countingNewswire struct {
+	calls int
+}
+
+func (f *countingNewswire) SearchNewswire(_ context.Context, _, _ string, _ int) ([]kb.NewswireHit, error) {
+	f.calls++
+	return []kb.NewswireHit{{
+		Title:   "Update 36: Jade Shadows",
+		Kind:    "updates",
+		Heading: "Update 36: Jade Shadows > What's In The Update",
+		Text:    "New Warframe: Jade.",
+		URL:     "https://wiki.warframe.com/w/Update_36",
+	}}, nil
+}
+
+func TestNewswireSearchCountsAsRetrieval(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"search_newswire","arguments":"{\"query\":\"Jade Shadows\"}"}}]},"finish_reason":"tool_calls"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Update 36 added [Jade](https://wiki.warframe.com/w/Update_36)."},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+
+	news := &countingNewswire{}
+	a := &Agent{
+		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars: 4000,
+		Newswire: news,
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt:   "What changed in Update 36: Jade Shadows?",
+		FactType: "mechanics",
+		Now:      time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Refused {
+		t.Fatalf("newswire answer was refused: %+v", resp)
+	}
+	if !resp.Searched {
+		t.Fatal("a newswire search should count as a search")
+	}
+	if news.calls != 1 {
+		t.Fatalf("newswire calls = %d", news.calls)
+	}
+	var event *ToolEvent
+	for i := range resp.ToolEvents {
+		if resp.ToolEvents[i].Name == "search_newswire" {
+			event = &resp.ToolEvents[i]
+		}
+	}
+	if event == nil || event.Lane != "newswire" || len(event.Sources) != 1 {
+		t.Fatalf("tool event = %+v", event)
+	}
+	if event.Sources[0].Title != "Update 36: Jade Shadows" {
+		t.Fatalf("source = %+v", event.Sources[0])
+	}
+	if !strings.Contains(resp.Text, "https://wiki.warframe.com/w/Update_36") {
+		t.Fatalf("newswire link was stripped: %q", resp.Text)
+	}
+}

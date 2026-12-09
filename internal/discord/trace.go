@@ -548,7 +548,9 @@ func traceToolField(record traceRecord) *discordgo.MessageEmbedField {
 		if tool.Lane != "" {
 			line += "  " + tool.Lane
 		}
-		if tool.Facts > 0 || tool.Guidance > 0 {
+		if tool.Lane == "newswire" && len(tool.Sources) > 0 {
+			line += fmt.Sprintf("  %d hits", len(tool.Sources))
+		} else if tool.Facts > 0 || tool.Guidance > 0 {
 			line += fmt.Sprintf("  %df/%dg", tool.Facts, tool.Guidance)
 		}
 		if tool.DurationMS > 0 {
