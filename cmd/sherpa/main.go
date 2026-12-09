@@ -709,7 +709,11 @@ func runEval(args []string) {
 	}
 
 	if *answers {
-		if message, blocked := answeredEvalBlock(len(set.Questions), *full, config.Int("CHAT_MAX_ROUNDS")); blocked {
+		effective := len(set.Questions)
+		if *limit > 0 && *limit < effective {
+			effective = *limit
+		}
+		if message, blocked := answeredEvalBlock(effective, *full, config.Int("CHAT_MAX_ROUNDS")); blocked {
 			fmt.Println(message)
 			os.Exit(1)
 		}
