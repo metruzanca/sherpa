@@ -33,15 +33,6 @@ type Config struct {
 // duplicates before a related page can receive its anchor boost.
 const minFactCandidates = 100
 
-// maxContextTitles caps how many titles the earlier turns may add to the fact
-// query. A follow-up names one thing, so a handful of anchors is enough to
-// keep the subject in reach without dragging the whole conversation along.
-const maxContextTitles = 6
-
-// maxTurnTitles keeps one long answer from spending the whole context title
-// budget before the turn that actually named the subject is read.
-const maxTurnTitles = 3
-
 // Engine retrieves curated guidance and current facts.
 type Engine struct {
 	Store    *kb.Store
@@ -58,9 +49,6 @@ type Engine struct {
 type searchOptions struct {
 	query    string
 	factType string
-	// Context holds recent conversation turns, oldest first. Only their titles
-	// reach the fact query, so a follow-up keeps the subject of earlier turns.
-	context []string
 	// Trace, when set, records the decisions behind this retrieval. It is for
 	// diagnosing a wrong answer: which titles resolved, which guides were
 	// rejected by score, and what the fact lane returned. Nil costs nothing.
@@ -75,22 +63,20 @@ type searchOptions struct {
 // Trace records one retrieval for diagnosis. It is filled only when the caller
 // passes a Trace, so the answer path pays no cost.
 type Trace struct {
-	Query         string
-	FactQuery     string
-	FactType      string
-	UseGuidance   bool
-	Myth          bool
-	Embedded      bool
-	Deprecated    []string
-	Mentioned     []string
-	ContextTitles []string
-	Anchors       []string
-	Guidance      []TraceHit
-	Rejected      []TraceHit
-	Facts         []TraceHit
-	Items         []string
-	Warnings      []string
-	Weak          bool
+	Query       string
+	FactQuery   string
+	FactType    string
+	UseGuidance bool
+	Myth        bool
+	Embedded    bool
+	Deprecated  []string
+	Mentioned   []string
+	Guidance    []TraceHit
+	Rejected    []TraceHit
+	Facts       []TraceHit
+	Items       []string
+	Warnings    []string
+	Weak        bool
 }
 
 // TraceHit is one chunk a lane considered, with the score that decided it.
@@ -176,32 +162,19 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 		}()
 	}
 	intent := detectQueryIntent(opts.query)
-	useGuidance := isAdviceQuery(opts.query, opts.factType)
-	switch opts.lane {
-	case "guidance":
-		// An explicit guidance search is not a guess about intent.
-		useGuidance = true
-	case "facts":
-		useGuidance = false
-	}
+	advice := isAdviceQuery(opts.query, opts.factType)
 	myth := e.Store.IsMyth(opts.query)
 	if myth {
-		// A myth question is a definition question to the retriever, but its
-		// only source is the in-world guide. Force the guidance lane so a
-		// "what is Keles" question does not fall through to a refusal.
+		// A myth question is answered from its guide, so it is advice for the
+		// purpose of the router verdict even when the wording is a definition.
 		result.Myth = true
-		useGuidance = true
+		advice = true
 	}
-	if !useGuidance && len(opts.context) > 0 {
-		// A short follow-up like "trying to get a lot of it fast" continues the
-		// advice thread of the turn before it.
-		useGuidance = isAdviceQuery(opts.context[len(opts.context)-1], opts.factType)
-	}
+	result.GuidanceSuggested = advice
 	if trace != nil {
 		trace.Myth = myth
-		trace.UseGuidance = useGuidance
+		trace.UseGuidance = advice
 	}
-	result.GuidanceSuggested = useGuidance
 	searchQuery := expandAcquisitionQuery(opts.query, intent)
 	if title, ok := e.latestNumberedTitle(ctx, opts.query, &result); ok {
 		searchQuery += " " + title
@@ -240,25 +213,24 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 		}
 	}
 
-	contextTitles, err := e.contextTitles(ctx, opts.context)
-	if err != nil {
-		result.Warnings = append(result.Warnings, "context title lookup failed: "+err.Error())
-	}
-	contextTitles = dropTitleSubsets(subtractTitles(contextTitles, mentioned))
-	factQuery := withContextTitles(searchQuery, contextTitles)
 	if trace != nil {
 		trace.Mentioned = append([]string(nil), mentioned...)
-		trace.ContextTitles = append([]string(nil), contextTitles...)
 		for _, page := range result.Deprecated {
 			trace.Deprecated = append(trace.Deprecated, page.Title)
 		}
 	}
 
+	// Identity work does not retrieve, so it does not pay for an embedding.
+	if opts.lane == "identify" {
+		return result, nil
+	}
+
 	var queryVector []float32
 	if !e.Config.DisableVector {
-		queryVector = e.embed(ctx, factQuery, &result)
+		queryVector = e.embed(ctx, searchQuery, &result)
 	}
-	if useGuidance && opts.lane != "identify" {
+
+	if opts.lane == "guidance" {
 		guidanceWant := e.Config.GuidanceLimit
 		if opts.limit > 0 {
 			guidanceWant = opts.limit
@@ -345,62 +317,30 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 			}
 			result.Guidance = guidance
 		}
-	}
-
-	if opts.lane == "identify" || opts.lane == "guidance" {
 		if trace != nil {
-			trace.FactQuery = factQuery
+			trace.FactQuery = searchQuery
 			trace.Embedded = len(queryVector) > 0
 		}
 		return result, nil
 	}
 
-	if opts.factType == "meta" {
-		// A meta question is about the bot, not the game. The matched guide is
-		// the whole answer; unrelated wiki facts would only give the model
-		// something to cite by mistake.
+	if opts.factType == "meta" || myth {
+		// A meta or myth question is answered from its guide, not the wiki.
 		if trace != nil {
-			trace.FactQuery = factQuery
+			trace.FactQuery = searchQuery
 			trace.Embedded = len(queryVector) > 0
 		}
 		return result, nil
-	}
-
-	if myth {
-		// The joke guide is the whole answer. Skipping facts keeps the wiki
-		// from contradicting the joke or leaking the page that debunks it.
-		if trace != nil {
-			trace.FactQuery = factQuery
-			trace.Embedded = len(queryVector) > 0
-		}
-		return result, nil
-	}
-
-	var anchors []string
-	if len(result.Guidance) > 0 {
-		var warnings []string
-		anchors, warnings = e.relatedTitles(ctx, result.Guidance)
-		result.Warnings = append(result.Warnings, warnings...)
-	}
-	mentioned = subtractTitles(mentioned, anchors)
-	contextTitles = subtractTitles(contextTitles, anchors)
-	factQuery = withContextTitles(searchQuery, contextTitles)
-	if trace != nil {
-		trace.Anchors = append([]string(nil), anchors...)
-		trace.Mentioned = append([]string(nil), mentioned...)
-		trace.ContextTitles = append([]string(nil), contextTitles...)
-		trace.FactQuery = factQuery
-		trace.Embedded = len(queryVector) > 0
 	}
 
 	factLimit := e.Config.FactLimit
 	if opts.limit > 0 {
 		factLimit = opts.limit
 	} else {
-		if !useGuidance && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
+		if !advice && e.Config.PointedFactLimit > 0 && e.Config.PointedFactLimit < factLimit {
 			factLimit = e.Config.PointedFactLimit
 		}
-		factLimit = titleFactLimit(factLimit, len(mentioned)+len(contextTitles), e.Config.FactLimit)
+		factLimit = titleFactLimit(factLimit, len(mentioned), e.Config.FactLimit)
 	}
 	factCandidates := e.Config.Candidates
 	if factCandidates < minFactCandidates {
@@ -408,7 +348,7 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 	}
 
 	facts, err := e.Store.Search(ctx, kb.SearchOptions{
-		Query:            factQuery,
+		Query:            searchQuery,
 		Vector:           queryVector,
 		FactType:         opts.factType,
 		Role:             "facts",
@@ -418,14 +358,12 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 		BoostOverview:    intent.definition,
 		BoostAcquisition: intent.acquisition,
 		ExactTitle:       intent.subject,
-		AnchorTitles:     anchors,
 		MentionTitles:    mentioned,
-		ContextTitles:    contextTitles,
 	})
 	if err != nil {
 		return result, err
 	}
-	subjectTitles := append(append([]string{}, mentioned...), contextTitles...)
+	subjectTitles := mentioned
 	facts, warnings := e.coverSubjects(ctx, intentSections(intent.acquisition), subjectTitles, facts)
 	result.Warnings = append(result.Warnings, warnings...)
 	if intent.trigger {
@@ -444,6 +382,8 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 				Score:     fact.Score,
 			})
 		}
+		trace.FactQuery = searchQuery
+		trace.Embedded = len(queryVector) > 0
 	}
 
 	result.Weak = len(result.Facts) == 0 || kb.TopRelevance(result.Facts) < e.Config.WeakScore
@@ -548,91 +488,6 @@ func (e *Engine) expandGuidance(ctx context.Context, hits []kb.Chunk, limit int)
 		}
 	}
 	return out, nil
-}
-
-func (e *Engine) relatedTitles(ctx context.Context, guidance []kb.Guidance) ([]string, []string) {
-	var out []string
-	var warnings []string
-	seen := make(map[string]bool)
-	for _, guide := range guidance {
-		pages, err := e.Store.DocumentRelatedPages(ctx, guide.DocumentID)
-		if err != nil {
-			warnings = append(warnings, "related pages for "+guide.Title+" failed: "+err.Error())
-			continue
-		}
-		for _, page := range pages {
-			key := strings.ToLower(strings.ReplaceAll(page, "_", " "))
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			out = append(out, page)
-		}
-	}
-	return out, warnings
-}
-
-// subtractTitles drops titles already in anchors so a page gets one boost, not
-// both the guidance anchor and the weaker mention.
-func subtractTitles(all, exclude []string) []string {
-	seen := make(map[string]bool, len(exclude))
-	for _, title := range exclude {
-		seen[titleKey(title)] = true
-	}
-	out := make([]string, 0, len(all))
-	for _, title := range all {
-		key := titleKey(title)
-		if key == "" || seen[key] {
-			continue
-		}
-		seen[key] = true
-		out = append(out, title)
-	}
-	return out
-}
-
-// contextTitles returns titles named in the earlier turns, newest turn first.
-// Each turn is read on its own so one long answer cannot spend the whole
-// budget before the turn that named the subject.
-func (e *Engine) contextTitles(ctx context.Context, turns []string) ([]string, error) {
-	if len(turns) == 0 {
-		return nil, nil
-	}
-	out := make([]string, 0, maxContextTitles)
-	seen := make(map[string]bool, maxContextTitles)
-	for i := len(turns) - 1; i >= 0 && len(out) < maxContextTitles; i-- {
-		text := strings.TrimSpace(turns[i])
-		if text == "" {
-			continue
-		}
-		titles, err := e.Store.TitlesMentioned(ctx, text)
-		if err != nil {
-			return out, err
-		}
-		perTurn := 0
-		for _, title := range titles {
-			key := titleKey(title)
-			if key == "" || seen[key] {
-				continue
-			}
-			seen[key] = true
-			out = append(out, title)
-			perTurn++
-			if perTurn >= maxTurnTitles || len(out) >= maxContextTitles {
-				break
-			}
-		}
-	}
-	return out, nil
-}
-
-// withContextTitles appends the conversation's subject titles to a query. The
-// titles are short, so they survive the FTS token cap next to the question.
-func withContextTitles(query string, titles []string) string {
-	if len(titles) == 0 {
-		return query
-	}
-	return strings.TrimSpace(query + " " + strings.Join(titles, " "))
 }
 
 // maxCoveredSubjects caps how many extra chunks the coverage pass may add.

@@ -407,31 +407,6 @@ func TestExpandAcquisitionQuery(t *testing.T) {
 	}
 }
 
-func TestRelatedTitles(t *testing.T) {
-	store := newTestStore(t)
-	ctx := context.Background()
-	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "clan", Name: "Clan", Kind: "curated_markdown", Role: "guidance"}); err != nil {
-		t.Fatal(err)
-	}
-	insertDoc(t, store, kb.Document{
-		SourceID: "clan", ExternalID: "modding", Title: "Modding Weapons",
-		ContentHash: "guide", FactType: "builds", Role: "guidance",
-		RelatedPages: []string{"Damage", "Serration"},
-	}, []kb.ChunkInput{{Heading: "Modding Weapons > Start", Text: "Start with one base damage mod."}})
-
-	engine := New(store, fakeEmbedder{}, Config{})
-	titles, warnings := engine.relatedTitles(ctx, []kb.Guidance{{
-		DocumentID: kb.DocumentID("clan", "modding"),
-		Title:      "Modding Weapons",
-	}})
-	if len(warnings) != 0 {
-		t.Fatalf("unexpected warnings: %v", warnings)
-	}
-	if len(titles) != 2 || titles[0] != "Damage" || titles[1] != "Serration" {
-		t.Fatalf("unexpected related titles: %#v", titles)
-	}
-}
-
 func TestEmbeddingTimeoutFallsBackToText(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
@@ -475,60 +450,6 @@ func TestRetrieveAttachesItemMentions(t *testing.T) {
 	}
 	if result.Items[0].Name != "Primed Streamline" || !result.Items[0].Unreleased {
 		t.Fatalf("unexpected item match: %#v", result.Items[0])
-	}
-}
-
-func TestContextTitlesReadsNewestTurnFirst(t *testing.T) {
-	store := newTestStore(t)
-	ctx := context.Background()
-	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, title := range []string{"Redline", "Molt Efficiency"} {
-		insertDoc(t, store, kb.Document{
-			SourceID: "wiki", ExternalID: strings.ToLower(title), URL: "https://wiki.warframe.com/w/" + strings.ReplaceAll(title, " ", "_"),
-			Title: title, ContentHash: title, FactType: "mechanics", Role: "facts",
-		}, []kb.ChunkInput{{Heading: title + " > Overview", Text: title + " overview text."}})
-	}
-
-	engine := New(store, nil, Config{})
-	titles, err := engine.contextTitles(ctx, []string{
-		"Redline lasts 30 seconds at max rank.",
-		"How much longer if Molt Efficiency is active?",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(titles) != 2 || titles[0] != "Molt Efficiency" || titles[1] != "Redline" {
-		t.Fatalf("unexpected context titles: %#v", titles)
-	}
-}
-
-func TestContextTitlesCapsEachTurn(t *testing.T) {
-	store := newTestStore(t)
-	ctx := context.Background()
-	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, title := range []string{"Alpha", "Bravo", "Charlie", "Delta"} {
-		insertDoc(t, store, kb.Document{
-			SourceID: "wiki", ExternalID: title, URL: "https://wiki.warframe.com/w/" + title,
-			Title: title, ContentHash: title, FactType: "mechanics", Role: "facts",
-		}, []kb.ChunkInput{{Heading: title + " > Overview", Text: title + " overview text."}})
-	}
-
-	engine := New(store, nil, Config{})
-	titles, err := engine.contextTitles(ctx, []string{"Alpha Bravo Charlie Delta"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(titles) != maxTurnTitles {
-		t.Fatalf("expected %d titles, got %#v", maxTurnTitles, titles)
-	}
-	for _, title := range titles {
-		if title == "Delta" {
-			t.Fatalf("per-turn cap ignored: %#v", titles)
-		}
 	}
 }
 
@@ -638,7 +559,7 @@ func TestRetrieveAddsValidObjectsForTriggerQuestion(t *testing.T) {
 	}
 }
 
-func TestRetrieveContextDoesNotOutrankCurrentSubject(t *testing.T) {
+func TestCurrentSubjectStaysOnTop(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
 	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"}); err != nil {

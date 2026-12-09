@@ -353,7 +353,7 @@ func subjectsFromRetrieval(trace *retrieve.Trace, result retrieve.Result) []diag
 		subjects = append(subjects, subject)
 	}
 
-	titles := append(append([]string{}, trace.Mentioned...), trace.ContextTitles...)
+	titles := append([]string{}, trace.Mentioned...)
 	for _, title := range titles {
 		heading, url, excerpt, inFacts := factDetails(result.Facts, title)
 		retrieved := inFacts || hasGuideTitle(result.Guidance, title)
