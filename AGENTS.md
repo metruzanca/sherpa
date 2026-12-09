@@ -30,7 +30,7 @@ go run ./cmd/sherpa eval -answers -full -strict -concurrency 8
 
 `-full` confirms the spend. An answered run over 25 questions refuses without it, because a full set can make hundreds of model calls.
 
-Without `-answers`, eval is a cheap corpus check: it runs `SearchFacts` and `SearchGuidance` and grades what those lanes return. With `-answers`, it runs the agent and grades the sources it actually searched. Use the corpus check per change and the answered run before a release.
+Without `-answers`, eval is a cheap corpus check: it runs `SearchFacts` and `SearchGuidance` and grades what those lanes return. With `-answers`, it runs the agent and grades the sources it actually searched. The answered run selects core questions by default; `-all` adds the corpus-only ones. Use the corpus check per change and the answered run before a release.
 
 Do not commit with source or guidance failures. `-answers` checks answer terms, length, forbidden terms, item hits, tool use, and links; `-strict` gates sources and guidance only, so read the report.
 

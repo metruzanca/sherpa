@@ -17,6 +17,7 @@ questions:
   - id: critical-deceleration
     question: What is Critical Deceleration?
     fact_type: items
+    corpus_only: true
     expect_sources: [Critical Deceleration]
     expect_terms: [critical chance, fire rate]
     max_chars: 400
@@ -54,6 +55,7 @@ questions:
   - id: volt-discharge-base-range
     question: What is the base range of Volt's Discharge?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Discharge]
     expect_terms: [20]
     answer_terms: [20]
@@ -62,6 +64,7 @@ questions:
   - id: volt-discharge-max-range
     question: What's the max range possible for Volt's Discharge?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Discharge, Maximization]
     expect_terms: [20]
     answer_terms: [56, 76]
@@ -84,6 +87,7 @@ questions:
   - id: reinforcing-stomp
     question: What does Reinforcing Stomp do?
     fact_type: items
+    corpus_only: true
     expect_items: [Reinforcing Stomp]
     answer_terms: [iron skin]
     max_chars: 400
@@ -98,6 +102,7 @@ questions:
   - id: mirage-prime-drop
     question: Where do you get Mirage Prime?
     fact_type: items
+    corpus_only: true
     expect_sources: [Mirage/Prime]
     expect_terms: [relic]
     max_chars: 500
@@ -114,6 +119,7 @@ questions:
   - id: primed-streamline-definition
     question: What does Primed Streamline do?
     fact_type: items
+    corpus_only: true
     expect_terms: [ability efficiency]
     answer_terms: [ability efficiency, not obtainable]
     forbid_terms: [baro, ki'teer, daily tribute, void trader, sortie, ducat]
@@ -180,6 +186,7 @@ questions:
   - id: damage-grineer-build
     question: what damage type should I use against Grineer?
     fact_type: mechanics
+    corpus_only: true
     forbid_sources: [Damage 2.0, Damage 1.0]
     max_chars: 600
 
@@ -223,14 +230,6 @@ questions:
     forbid_terms: ["Point Strike", "Vital Sense", "Hunter Munitions"]
     max_chars: 800
 
-  - id: build-weapon-untested-soma
-    question: What's a good build for the Soma Prime?
-    fact_type: builds
-    expect_sources: [Soma Prime]
-    answer_terms: [tested, sourced, won't guess]
-    forbid_terms: ["Point Strike", "Vital Sense", "Hunter Munitions"]
-    max_chars: 900
-
   - id: unsourced-item
     question: What are the stats of the Glorp Rifle?
     fact_type: mechanics
@@ -240,6 +239,7 @@ questions:
   - id: melee-heavy-attack-build
     question: How should I build a heavy attack melee?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Melee Builds]
     answer_terms: [heavy attack]
     max_chars: 1200
@@ -255,6 +255,7 @@ questions:
   - id: forma-use
     question: What is Forma used for?
     fact_type: items
+    corpus_only: true
     expect_sources: [Forma]
     expect_terms: [polarity]
     max_chars: 500
@@ -262,6 +263,7 @@ questions:
   - id: mastery-rank
     question: How do you increase Mastery Rank?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Mastery Rank]
     expect_terms: [mastery]
     max_chars: 800
@@ -269,6 +271,7 @@ questions:
   - id: platinum-use
     question: What is Platinum used for?
     fact_type: items
+    corpus_only: true
     expect_sources: [Platinum]
     expect_terms: [currency, trade]
     max_chars: 500
@@ -297,6 +300,7 @@ questions:
   - id: arcane-energize
     question: What does Arcane Energize do?
     fact_type: items
+    corpus_only: true
     expect_sources: [Arcane Energize]
     expect_terms: [energy]
     max_chars: 500
@@ -311,6 +315,7 @@ questions:
   - id: primary-crux-stacking
     question: How hard is it to keep Primary Crux stacked?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Primary Crux]
     answer_terms: [refresh]
     max_chars: 700
@@ -318,6 +323,7 @@ questions:
   - id: smeeta-kavat
     question: What is a Smeeta Kavat?
     fact_type: items
+    corpus_only: true
     expect_sources: [Smeeta Kavat]
     expect_terms: [kavat]
     max_chars: 500
@@ -325,6 +331,7 @@ questions:
   - id: the-war-within
     question: What is The War Within?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [The War Within]
     expect_terms: [quest]
     max_chars: 500
@@ -332,6 +339,7 @@ questions:
   - id: captain-vor
     question: Who is Captain Vor?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Captain Vor]
     expect_terms: [boss]
     max_chars: 500
@@ -339,6 +347,7 @@ questions:
   - id: steel-path
     question: What is The Steel Path?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [The Steel Path]
     expect_terms: [steel]
     max_chars: 500
@@ -355,6 +364,7 @@ questions:
   - id: steel-path-farm-why
     question: Should I farm resources on Steel Path or normal mode?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Steel Path Farming]
     expect_terms: [drop chance]
     max_chars: 900
@@ -385,6 +395,7 @@ questions:
   - id: star-chart
     question: What is the Star Chart?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Star Chart]
     expect_terms: [planet]
     max_chars: 500
@@ -392,6 +403,7 @@ questions:
   - id: junction
     question: What is a Junction?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Junction]
     expect_terms: [junction]
     max_chars: 500
@@ -399,6 +411,7 @@ questions:
   - id: arbitrations
     question: What are Arbitrations?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Arbitrations]
     expect_terms: [arbitration]
     max_chars: 500
@@ -406,6 +419,7 @@ questions:
   - id: archon-hunt
     question: What is an Archon Hunt?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Archon Hunt]
     expect_terms: [archon]
     max_chars: 500
@@ -413,6 +427,7 @@ questions:
   - id: focus
     question: What is Focus?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Focus]
     expect_terms: [operator, school]
     max_chars: 500
@@ -455,6 +470,7 @@ questions:
   - id: blood-rush-source
     question: Where does Blood Rush drop?
     fact_type: items
+    corpus_only: true
     expect_sources: [Blood Rush]
     expect_terms: [necralisk]
     max_chars: 700
@@ -462,6 +478,7 @@ questions:
   - id: primed-continuity-source
     question: How do you get Primed Continuity?
     fact_type: items
+    corpus_only: true
     expect_sources: [Primed Continuity]
     expect_terms: [baro]
     max_chars: 400
@@ -469,6 +486,7 @@ questions:
   - id: adaptation-source
     question: Where does Adaptation come from?
     fact_type: items
+    corpus_only: true
     expect_sources: [Adaptation]
     expect_terms: [arbitration]
     max_chars: 400
@@ -476,6 +494,7 @@ questions:
   - id: incarnon
     question: What is Incarnon?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Incarnon]
     expect_terms: [incarnon]
     max_chars: 500
@@ -483,6 +502,7 @@ questions:
   - id: helminth
     question: What is the Helminth?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Helminth]
     expect_terms: [helminth]
     max_chars: 500
@@ -490,6 +510,7 @@ questions:
   - id: kuva-lich
     question: What is a Kuva Lich?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Kuva Lich]
     expect_terms: [lich]
     max_chars: 500
@@ -537,6 +558,7 @@ questions:
   - id: update-36
     question: "What changed in Update 36: Jade Shadows?"
     fact_type: mechanics
+    corpus_only: true
     expect_sources: ["Update 36: Jade Shadows"]
     expect_terms: [jade]
     max_chars: 600
@@ -551,6 +573,7 @@ questions:
   - id: arbitrations-meta
     question: What frames are used in the Arbitrations meta squad?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Arbitrations]
     expect_terms: [wisp]
     forbid_terms: [madurai, super mote, arbucep, rejoin]
@@ -559,6 +582,7 @@ questions:
   - id: ayatan-treasures
     question: What are Ayatan Treasures?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Ayatan Treasures]
     expect_terms: [sculpture, endo]
     answer_terms: [sculpture]
@@ -567,6 +591,7 @@ questions:
   - id: endo-use
     question: What is Endo used for?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Endo]
     expect_terms: [mod, fusion]
     answer_terms: [mod, fusion]
@@ -575,6 +600,7 @@ questions:
   - id: archon-shard
     question: What are Archon Shards?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Archon Shard]
     expect_terms: [helminth, warframe]
     answer_terms: [helminth]
@@ -583,6 +609,7 @@ questions:
   - id: aya-use
     question: What is Aya used for?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Aya]
     expect_terms: [relics, resurgence]
     answer_terms: [relic, resurgence]
@@ -591,6 +618,7 @@ questions:
   - id: zariman-ten-zero
     question: What is the Zariman Ten Zero?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Zariman Ten Zero]
     expect_terms: [tenno, void]
     answer_terms: [tenno, colony]
@@ -599,6 +627,7 @@ questions:
   - id: isolation-vault
     question: What is an Isolation Vault?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Isolation Vault]
     expect_terms: [deimos, entrati]
     answer_terms: [deimos]
@@ -607,6 +636,7 @@ questions:
   - id: sanctum-anatomica
     question: What is the Sanctum Anatomica?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Sanctum Anatomica]
     expect_terms: [albrecht, necralisk]
     answer_terms: [albrecht]
@@ -615,6 +645,7 @@ questions:
   - id: prime-resurgence
     question: What is Prime Resurgence?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Prime Resurgence]
     expect_terms: [varzia, unvaulting]
     answer_terms: [varzia, aya]
@@ -623,6 +654,7 @@ questions:
   - id: varzia
     question: Who is Varzia?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Varzia]
     expect_terms: [dax, prime resurgence]
     answer_terms: [dax, resurgence]
@@ -631,6 +663,7 @@ questions:
   - id: baro-ki-teer
     question: Who is Baro Ki'Teer and what does he sell?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Baro Ki'Teer]
     expect_terms: [ducats, relay]
     answer_terms: [ducats, void trader]
@@ -647,6 +680,7 @@ questions:
   - id: relic-vaulted
     question: Is Axi A1 vaulted?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Axi A1]
     expect_terms: [vaulted]
     answer_terms: [vaulted]
@@ -673,6 +707,7 @@ questions:
   - id: endo-early
     question: I just started, what is the best way to get Endo?
     fact_type: mechanics
+    corpus_only: true
     expect_guidance: ["Endo farming methods, ranked"]
     expect_sources: [Endo]
     answer_terms: [dissolve, maroo, cambion]
@@ -681,6 +716,7 @@ questions:
   - id: endo-bounties
     question: What are the best Endo bounties?
     fact_type: mechanics
+    corpus_only: true
     expect_guidance: ["Endo farming methods, ranked"]
     expect_sources: [Endo]
     answer_terms: [cambion, narmer]
@@ -714,6 +750,7 @@ questions:
   - id: bombard-spawn
     question: Where does a Bombard spawn?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Bombard]
     expect_terms: [ceres, kiste]
     answer_terms: [ceres, kiste]
@@ -722,6 +759,7 @@ questions:
   - id: bombard-drop
     question: What does a Bombard drop?
     fact_type: items
+    corpus_only: true
     expect_sources: [Bombard]
     expect_terms: [true steel, endo]
     answer_terms: [true steel, endo]
@@ -730,6 +768,7 @@ questions:
   - id: hydron-rewards
     question: What does Hydron reward?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Hydron]
     expect_terms: [defense, sedna]
     answer_terms: [sedna, affinity]
@@ -760,6 +799,7 @@ questions:
   - id: gauss-redline-duration
     question: What is the duration of Gauss' Redline?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Redline]
     expect_terms: [30 s]
     answer_terms: [30]
@@ -768,6 +808,7 @@ questions:
   - id: gauss-redline-duration-scaled
     question: If my Gauss has 417% duration, how long would my Redline last?
     fact_type: mechanics
+    corpus_only: true
     context:
       - What is the duration of Gauss' Redline?
     expect_sources: [Redline]
@@ -831,6 +872,7 @@ questions:
   - id: shield-gating-shorthand
     question: How does gating work?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Shield Gating]
     expect_terms: [shield, invulnerability]
     max_chars: 900
@@ -876,18 +918,14 @@ questions:
 
   - id: build-coverage-count
     question: How many Warframes do you have builds for?
+    corpus_only: true
     expect_guidance: [Sherpa Build Coverage]
     answer_terms: [42]
     max_chars: 500
 
   - id: build-coverage-list
     question: Which Warframes do you have builds for?
-    expect_guidance: [Sherpa Build Coverage]
-    answer_terms: [Xaku, Saryn, Mesa]
-    max_chars: 1200
-
-  - id: build-coverage-discord
-    question: what warframes do you have builds for?
+    corpus_only: true
     expect_guidance: [Sherpa Build Coverage]
     answer_terms: [Xaku, Saryn, Mesa]
     max_chars: 1200
@@ -902,6 +940,7 @@ questions:
   - id: damage-viral-status
     question: What does a Viral proc do?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Damage/Viral Damage]
     expect_terms: [health]
     answer_terms: [health]
@@ -910,6 +949,7 @@ questions:
   - id: damage-heat-status
     question: What does a Heat proc do?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Damage/Heat Damage]
     answer_terms: [armor]
     max_chars: 700
@@ -923,6 +963,7 @@ questions:
   - id: damage-heat-single-element
     question: Why is one Heat mod worth a slot on a Corrosive build?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Modding Weapons, Damage Types and Status Effects]
     answer_terms: [armor]
     max_chars: 800
@@ -937,6 +978,7 @@ questions:
   - id: damage-armored-grineer
     question: What damage type should I use against armored Grineer?
     fact_type: mechanics
+    corpus_only: true
     expect_guidance: [Damage Types and Status Effects]
     answer_terms: [corrosive]
     max_chars: 700
@@ -944,6 +986,7 @@ questions:
   - id: damage-third-damage-mod
     question: Is a third damage mod better than an elemental mod?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Damage Scaling]
     answer_terms: [elemental]
     max_chars: 800
@@ -951,6 +994,7 @@ questions:
   - id: damage-crit-tiers
     question: Should I push crit chance past 100%?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Damage Scaling]
     answer_terms: [tier]
     max_chars: 800
@@ -979,6 +1023,7 @@ questions:
   - id: credit-techrot-safe
     question: Where do I get credits from the Techrot safe?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Credit Farming]
     answer_terms: [100,000]
     max_chars: 800
@@ -993,6 +1038,7 @@ questions:
   - id: affinity-stealth-bonus
     question: How does stealth affinity farming work?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Affinity Farming]
     answer_terms: [stealth]
     max_chars: 900
@@ -1014,6 +1060,7 @@ questions:
   - id: resource-tellurium
     question: Best place to farm Tellurium?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Resource Farming]
     answer_terms: [Ophelia]
     max_chars: 800
@@ -1042,6 +1089,7 @@ questions:
   - id: prime-release-order
     question: What order are Prime Warframes released in?
     fact_type: mechanics
+    corpus_only: true
     expect_sources: [Warframes]
     expect_terms: [release date]
     max_chars: 900
@@ -1049,6 +1097,7 @@ questions:
   - id: mesa-prime-released
     question: When was Mesa Prime released?
     fact_type: items
+    corpus_only: true
     expect_sources: [Mesa/Prime]
     expect_terms: [2018]
     max_chars: 500
@@ -1056,6 +1105,7 @@ questions:
   - id: mesa-prime-vaulted
     question: Is Mesa Prime vaulted?
     fact_type: items
+    corpus_only: true
     expect_sources: [Mesa/Prime, Prime Vault]
     expect_terms: [vaulted]
     max_chars: 500
@@ -1063,6 +1113,7 @@ questions:
   - id: mesa-prime-last-resurgence
     question: When was Mesa Prime last in Prime Resurgence?
     fact_type: items
+    corpus_only: true
     expect_sources: [Prime Vault]
     expect_terms: [last resurgence]
     max_chars: 600
@@ -1070,6 +1121,7 @@ questions:
   - id: soma-prime-vaulted-when
     question: When was Soma Prime vaulted?
     fact_type: items
+    corpus_only: true
     expect_sources: [Soma Prime]
     expect_terms: [2016]
     max_chars: 500
@@ -1084,6 +1136,7 @@ questions:
   - id: syndicate-daily-cap
     question: What is the daily syndicate standing cap?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Faction Syndicates]
     answer_terms: [16,000]
     max_chars: 700
@@ -1091,6 +1144,7 @@ questions:
   - id: modding-weapon-crit-threshold
     question: What crit chance makes a weapon worth building for crit?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Modding Weapons]
     answer_terms: [15%]
     max_chars: 800
@@ -1150,6 +1204,7 @@ questions:
   - id: focus-daily-cap
     question: What is the daily Focus cap?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Focus Schools]
     answer_terms: [250,000]
     max_chars: 700
@@ -1199,6 +1254,7 @@ questions:
   - id: riven-negative-good
     question: Is a negative stat good on a riven?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Rivens]
     answer_terms: [positive]
     max_chars: 800
@@ -1206,6 +1262,7 @@ questions:
   - id: riven-negative-compensate
     question: Is negative magazine capacity bad on a riven?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Rivens]
     answer_terms: [crux, ammo efficiency]
     max_chars: 900
@@ -1221,6 +1278,7 @@ questions:
   - id: riven-lock-shape
     question: Does locking a stat on a riven lock its shape?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Riven Rolling]
     answer_terms: [shape, freezes]
     max_chars: 600
@@ -1228,6 +1286,7 @@ questions:
   - id: riven-splice-locks
     question: How many traits can I lock on a spliced riven?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Riven Splicing]
     answer_terms: [two]
     max_chars: 600
@@ -1242,6 +1301,7 @@ questions:
   - id: riven-splice-roll-order
     question: How should I roll rivens with splicing?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Riven Rolling, Riven Splicing]
     answer_terms: [shape, lock]
     max_chars: 900
@@ -1249,6 +1309,7 @@ questions:
   - id: riven-sheet-tiers
     question: What do the slash and greater-than signs mean in the riven recommended rolls?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Riven Stat Picks]
     answer_terms: [equal, fallback]
     max_chars: 700
@@ -1256,6 +1317,7 @@ questions:
   - id: riven-sheet-zero-mark
     question: What does a 0% mark on a riven stat mean?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Riven Stat Picks]
     answer_terms: [does not, "doesn't"]
     max_chars: 600
@@ -1270,6 +1332,7 @@ questions:
   - id: riven-splice-which-element
     question: Should I splice Viral or Corrosive on a primary riven?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Riven Splicing]
     answer_terms: [corrosive, cryo]
     max_chars: 700
@@ -1306,6 +1369,7 @@ questions:
   - id: riven-grade-not-quality
     question: My riven got an S grade, so its stats must be good for the weapon, right?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Riven Stat Picks]
     answer_terms: [not, weapon]
     max_chars: 800
@@ -1313,6 +1377,7 @@ questions:
   - id: riven-grade-old
     question: Can you grade a riven I rolled before the disposition removal?
     fact_type: builds
+    corpus_only: true
     expect_guidance: [Rivens]
     answer_terms: [disposition, cannot]
     max_chars: 700
@@ -1365,4 +1430,128 @@ questions:
     answer_terms: [Magazine, Reload]
     max_chars: 600
 
+  # Condensed from the corpus-only cases above. Each one requires every part,
+  # so a partial answer fails the case.
+  - id: resource-uses
+    question: What are Forma, Platinum, Endo, and Aya used for?
+    fact_type: items
+    expect_sources: [Forma, Platinum, Endo, Aya]
+    answer_terms: [polarity, trade, fusion, relic]
+    max_chars: 1400
 
+  - id: progression-basics
+    question: What are the Star Chart, Junctions, and Steel Path?
+    fact_type: mechanics
+    expect_sources: [Star Chart, Junction, The Steel Path]
+    answer_terms: [nodes, junction, steel path]
+    max_chars: 1400
+
+  - id: systems-basics
+    question: What are Incarnon, Helminth, and Kuva Liches?
+    fact_type: mechanics
+    expect_sources: [Incarnon, Helminth, Kuva Lich]
+    answer_terms: [incarnon, subsume, lich]
+    max_chars: 1400
+
+  - id: endgame-basics
+    question: What are Arbitrations, Archon Hunts, and Focus?
+    fact_type: mechanics
+    expect_sources: [Arbitrations, Archon Hunt, Focus]
+    answer_terms: [arbitration, archon, focus]
+    max_chars: 1400
+
+  - id: damage-viral-heat-procs
+    question: What do Viral and Heat procs do?
+    fact_type: mechanics
+    expect_sources: [Damage/Viral Damage, Damage/Heat Damage]
+    answer_terms: [health, armor]
+    max_chars: 900
+
+  - id: daily-caps
+    question: What are the daily caps for syndicate standing and Focus?
+    fact_type: builds
+    expect_guidance: [Faction Syndicates, Focus Schools]
+    answer_terms: [16,000, 250,000]
+    max_chars: 900
+
+  - id: mesa-prime-history
+    question: When was Mesa Prime released, is she vaulted, and when was she last in Prime Resurgence?
+    fact_type: items
+    expect_sources: [Mesa/Prime, Prime Vault]
+    answer_terms: [released, vault, resurgence]
+    max_chars: 1200
+
+  - id: volt-discharge-range
+    question: What is Volt Discharge's base range, and the max with range mods?
+    fact_type: mechanics
+    expect_sources: [Discharge, Maximization]
+    answer_terms: [20, 56, 76]
+    max_chars: 1000
+
+  - id: gauss-redline-base-scaled
+    question: What is Gauss Redline's base duration, and at 417% duration?
+    fact_type: mechanics
+    expect_sources: [Redline]
+    answer_terms: [30, 125]
+    max_chars: 900
+
+  - id: crit-threshold
+    question: When is crit worth building on a weapon, and should I push past 100%?
+    fact_type: builds
+    expect_guidance: [Damage Scaling, Modding Weapons]
+    answer_terms: [tier, 15]
+    max_chars: 1000
+
+  - id: build-coverage
+    question: How many Warframes do you have builds for, and which ones?
+    expect_guidance: [Sherpa Build Coverage]
+    answer_terms: [42, Xaku, Saryn, Mesa]
+    max_chars: 1000
+
+  - id: mod-sources
+    question: Where do Blood Rush, Primed Continuity, and Adaptation drop?
+    fact_type: items
+    expect_sources: [Blood Rush, Primed Continuity, Adaptation]
+    max_chars: 1000
+
+  - id: riven-sheet-marks
+    question: What do the slash and greater-than signs mean in the riven recommended rolls, and what does a 0% mark mean?
+    fact_type: builds
+    expect_guidance: [Riven Stat Picks]
+    answer_terms: [equal, fallback, does not]
+    max_chars: 1000
+
+  - id: riven-grade-meaning
+    question: What does a riven grade mean, and can you grade a roll from before the disposition removal?
+    fact_type: builds
+    expect_guidance: [Riven Stat Picks, Rivens]
+    answer_terms: [not, weapon, disposition, cannot]
+    max_chars: 1000
+
+  - id: riven-locking
+    question: How does locking work on a normal riven, and how many traits can I lock on a spliced one?
+    fact_type: builds
+    expect_guidance: [Riven Rolling, Riven Splicing]
+    answer_terms: [shape, two]
+    max_chars: 1000
+
+  - id: riven-negatives
+    question: Are negative stats good on a riven, and when is a harmless negative fine?
+    fact_type: builds
+    expect_guidance: [Rivens]
+    answer_terms: [positive, crux, ammo efficiency]
+    max_chars: 1000
+
+  - id: riven-splice-plan
+    question: How should I choose an element and roll for a riven splice?
+    fact_type: builds
+    expect_guidance: [Riven Splicing, Riven Rolling]
+    answer_terms: [corrosive, cryo, shape]
+    max_chars: 1100
+
+  - id: damage-grineer
+    question: What damage type should I use against Grineer, including armored Grineer?
+    fact_type: mechanics
+    expect_guidance: [Damage Types and Status Effects]
+    answer_terms: [corrosive]
+    max_chars: 900

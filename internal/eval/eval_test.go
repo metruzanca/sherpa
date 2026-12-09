@@ -169,3 +169,15 @@ func TestAggregateSumsMetrics(t *testing.T) {
 		t.Fatalf("summary = %+v", summary)
 	}
 }
+
+func TestCoreQuestions(t *testing.T) {
+	all := []Question{
+		{ID: "core"},
+		{ID: "corpus", CorpusOnly: true},
+		{ID: "core-2"},
+	}
+	core := CoreQuestions(all)
+	if len(core) != 2 || core[0].ID != "core" || core[1].ID != "core-2" {
+		t.Fatalf("core = %#v", core)
+	}
+}

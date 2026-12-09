@@ -38,6 +38,9 @@ type Question struct {
 	MaxChars       int      `yaml:"max_chars"`
 	ForbidTerms    []string `yaml:"forbid_terms"`
 	ForbidSources  []string `yaml:"forbid_sources"`
+	// CorpusOnly keeps a question in the cheap corpus check but out of the
+	// answered run by default. Use it for page breadth and duplicate behavior.
+	CorpusOnly bool `yaml:"corpus_only"`
 }
 
 // Result is one evaluated question.
@@ -89,6 +92,7 @@ type Summary struct {
 	ToolHits          int      `json:"tool_hits"`
 	Refusals          int      `json:"refusals"`
 	InvalidLinks      int      `json:"invalid_links"`
+	WallMS            int64    `json:"wall_ms"`
 	DurationMS        int64    `json:"duration_ms"`
 	ModelCalls        int      `json:"model_calls"`
 	PromptTokens      int      `json:"prompt_tokens"`
@@ -111,6 +115,18 @@ func Load(path string) (*GoldenSet, error) {
 		return nil, fmt.Errorf("eval set has no questions")
 	}
 	return &set, nil
+}
+
+// CoreQuestions returns the questions an answered run selects by default:
+// everything not marked corpus-only.
+func CoreQuestions(questions []Question) []Question {
+	core := make([]Question, 0, len(questions))
+	for _, question := range questions {
+		if !question.CorpusOnly {
+			core = append(core, question)
+		}
+	}
+	return core
 }
 
 // RunOptions controls one run.
@@ -144,6 +160,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 		workers = len(questions)
 	}
 
+	started := time.Now()
 	results := make([]Result, len(questions))
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -192,6 +209,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 	}
 
 	var summary Summary
+	summary.WallMS = time.Since(started).Milliseconds()
 	for i, question := range questions {
 		aggregate(&summary, question, results[i], ai != nil)
 	}
@@ -552,7 +570,10 @@ func (s Summary) Print() {
 		}
 		fmt.Printf(", invalid links %d", s.InvalidLinks)
 	}
-	fmt.Printf(", time %s, calls %d, tokens %d", time.Duration(s.DurationMS)*time.Millisecond, s.ModelCalls, s.TotalTokens)
+	fmt.Printf(", wall %s, sum %s, calls %d, tokens %d",
+		time.Duration(s.WallMS)*time.Millisecond,
+		time.Duration(s.DurationMS)*time.Millisecond,
+		s.ModelCalls, s.TotalTokens)
 	fmt.Println()
 }
 

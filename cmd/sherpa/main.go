@@ -640,6 +640,7 @@ func runEval(args []string) {
 	goldenPath := fs.String("golden", "./eval/warframe.yaml", "golden question set")
 	answers := fs.Bool("answers", false, "also generate answers and check them")
 	full := fs.Bool("full", false, "confirm a full answered eval")
+	allFlag := fs.Bool("all", false, "include corpus-only questions in an answered run")
 	strict := fs.Bool("strict", false, "exit non-zero when a source expectation fails")
 	limit := fs.Int("limit", 0, "maximum questions")
 	concurrency := fs.Int("concurrency", 4, "questions to evaluate at once")
@@ -705,6 +706,19 @@ func runEval(args []string) {
 		if len(set.Questions) == 0 {
 			fmt.Println("no questions affected; nothing to run")
 			return
+		}
+	}
+
+	if *answers && !*allFlag && len(filter.IDs) == 0 {
+		core := eval.CoreQuestions(set.Questions)
+		skipped := len(set.Questions) - len(core)
+		if len(core) == 0 {
+			fmt.Println("no core questions selected; pass -all to include corpus-only questions")
+			os.Exit(1)
+		}
+		set = &eval.GoldenSet{Questions: core}
+		if skipped > 0 {
+			fmt.Printf("skipped %d corpus-only questions; pass -all to include them\n", skipped)
 		}
 	}
 
@@ -1382,6 +1396,7 @@ Eval flags:
   -golden path           golden set (default ./eval/warframe.yaml)
   -answers               generate answers too
   -full                  confirm a full answered eval
+  -all                   include corpus-only questions in an answered run
   -output path           JSON report (default eval/results.json, or eval/results-answers.json with -answers; empty to skip)
   -strict                fail when a source or guidance expectation fails
   -changed ref           only questions affected by changes since this git ref
