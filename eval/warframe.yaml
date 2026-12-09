@@ -1576,3 +1576,10 @@ questions:
     expect_guidance: [Damage Types and Status Effects]
     answer_terms: [corrosive]
     max_chars: 900
+
+  - id: starting-out
+    question: I just started playing, I have about 24 hours of playtime. What should I be doing?
+    fact_type: mechanics
+    expect_guidance: [Starting Out]
+    answer_terms: [star chart, junction, taxon]
+    max_chars: 900
