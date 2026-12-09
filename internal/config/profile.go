@@ -55,6 +55,7 @@ type SourceConfig struct {
 	ExcludePatterns     []string             `yaml:"exclude_patterns"`
 	DeprecatedPages     []DeprecatedPage     `yaml:"deprecated_pages"`
 	TablePages          []string             `yaml:"table_pages"`
+	TabTables           map[string][]string  `yaml:"tab_tables"`
 	SeedFromGuidance    bool                 `yaml:"seed_from_guidance"`
 	FactTypes           map[string]string    `yaml:"fact_types"`
 	DefaultFactType     string               `yaml:"default_fact_type"`
@@ -135,6 +136,19 @@ func (p *Profile) Validate() error {
 		for _, page := range s.TablePages {
 			if strings.TrimSpace(page) == "" {
 				return fmt.Errorf("source %q has an empty table page", s.ID)
+			}
+		}
+		for page, tabs := range s.TabTables {
+			if strings.TrimSpace(page) == "" {
+				return fmt.Errorf("source %q has a tab table with no page", s.ID)
+			}
+			if len(tabs) == 0 {
+				return fmt.Errorf("source %q tab table %q has no tabs", s.ID, page)
+			}
+			for _, tab := range tabs {
+				if strings.TrimSpace(tab) == "" {
+					return fmt.Errorf("source %q tab table %q has an empty tab", s.ID, page)
+				}
 			}
 		}
 		for factType, authority := range s.Authority {

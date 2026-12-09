@@ -1024,6 +1024,7 @@ func adapterFor(src config.SourceConfig, extraSeeds []string) (source.Adapter, e
 		client.MaxPages = src.MaxPages
 		client.ExcludePatterns = src.ExcludePatterns
 		client.TablePages = src.TablePages
+		client.TabTables = src.TabTables
 		client.FactTypes = src.FactTypes
 		client.DefaultFactType = src.DefaultFactType
 		return client, nil

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ type Client struct {
 	MaxPages            int
 	ExcludePatterns     []string
 	TablePages          []string
+	TabTables           map[string][]string
 	FactTypes           map[string]string
 	DefaultFactType     string
 	HTTP                *http.Client
@@ -289,6 +291,7 @@ func (c *Client) Fetch(ctx context.Context, ref string) (source.Document, error)
 		SupersededBy:     successorPage(parsed.Parse.Text),
 		Sections: ExtractSectionsWithOptions(parsed.Parse.Text, ExtractOptions{
 			TablesAsRecords: c.tablePage(ref, title),
+			TabTables:       c.tabTables(ref, title),
 		}),
 	}, nil
 }
@@ -413,10 +416,14 @@ const extractorVersion = "mediawiki-1"
 // ExtractorVersion names the extraction logic used for a page. Pages that opt
 // into table records get a distinct version so a config change re-ingests them.
 func (c *Client) ExtractorVersion(ref string) string {
+	version := extractorVersion
 	if c.tablePage(ref, ref) {
-		return extractorVersion + "+tables"
+		version += "+tables"
 	}
-	return extractorVersion
+	if tabs := c.tabTables(ref, ref); len(tabs) > 0 {
+		version += "+tablist:" + strings.Join(normalizeTabs(tabs), ",")
+	}
+	return version
 }
 
 // LegacyExtractorVersion matches documents ingested before extractor versions
@@ -432,6 +439,28 @@ func (c *Client) tablePage(ref, title string) bool {
 		}
 	}
 	return false
+}
+
+func (c *Client) tabTables(ref, title string) []string {
+	for page, tabs := range c.TabTables {
+		if samePage(page, ref) || samePage(page, title) {
+			return tabs
+		}
+	}
+	return nil
+}
+
+// normalizeTabs makes the extractor version stable when only the config order
+// or spacing changes.
+func normalizeTabs(tabs []string) []string {
+	out := make([]string, 0, len(tabs))
+	for _, tab := range tabs {
+		if key := normalizeTab(tab); key != "" {
+			out = append(out, key)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func samePage(a, b string) bool {

@@ -212,7 +212,9 @@ sources:
       - Animation Set
       - /Quotes
       - Alert (Old)
-      # Tab-only or data-only pages with no extractable prose sections.
+      # Tab-only or data-only pages with no extractable prose sections. The
+      # release dates page duplicates the Release Order section that the
+      # Warframes page transcludes, so it stays out of the corpus.
       - "Buff & Debuff"
       - "Warframes Comparison/Release Dates"
       - Codex/ObjectList
@@ -236,6 +238,17 @@ sources:
       - Condition_Overload_(Mechanic)
       - Riven_Splicer
       - Ayatan_Treasures
+    # Tables that live inside tabber widgets. A tabber repeats its content in
+    # every tab, so the extractor skips it by default. These tabs carry a
+    # release or vault order, so read them as one ordered list instead.
+    tab_tables:
+      Warframes:
+        - Prime
+      Prime_Vault:
+        - Vaulted Items
+        - Formerly Vaulted
+        - Not Yet Vaulted
+        - Never Vaulted
     seed_from_guidance: true
     default_fact_type: mechanics
     fact_types:

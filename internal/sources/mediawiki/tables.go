@@ -107,6 +107,56 @@ func (e *extractor) emitTable(n *html.Node, note string) bool {
 	return emitted
 }
 
+// emitTableList turns a wiki table into one ordered section, with one labeled
+// line per row. Grouping rows by first column would lose the source order, and
+// a release or vault table is asked about in order.
+func (e *extractor) emitTableList(n *html.Node, note string) bool {
+	table, ok := parseWikiTable(n)
+	if !ok {
+		return false
+	}
+	note = tableNote(note)
+
+	heading := strings.Join(nonEmpty(e.path), " > ")
+	if heading == "" {
+		heading = "Overview"
+	}
+
+	lines := make([]string, 0, len(table.rows)+1)
+	if note != "" {
+		lines = append(lines, "Table note: "+note)
+	}
+	for index, row := range table.rows {
+		fields := make([]string, 0, len(row))
+		for col, cell := range row {
+			cell = strings.TrimSpace(cell)
+			if cell == "" {
+				continue
+			}
+			label := ""
+			if col < len(table.headers) {
+				label = table.headers[col]
+			}
+			if label == "" {
+				label = fmt.Sprintf("Column %d", col+1)
+			}
+			fields = append(fields, label+": "+cell)
+		}
+		if len(fields) == 0 {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("%d. %s.", index+1, strings.Join(fields, ". ")))
+	}
+	if len(lines) == 0 {
+		return false
+	}
+	e.sections = append(e.sections, source.Section{
+		Heading: heading,
+		Text:    strings.Join(lines, "\n"),
+	})
+	return true
+}
+
 func parseWikiTable(n *html.Node) (wikiTable, bool) {
 	var table wikiTable
 	headerSeen := false

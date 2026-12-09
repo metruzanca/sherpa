@@ -27,6 +27,8 @@ sources:
     base_url: https://wiki.warframe.com
     seed_pages: [Serration]
     table_pages: [Condition_Overload_(Mechanic)]
+    tab_tables:
+      Warframes: [Prime]
     seed_from_guidance: true
     authority:
       items:
@@ -61,6 +63,8 @@ func TestParseProfile(t *testing.T) {
 		t.Fatalf("unexpected wiki role %q", source.Role)
 	} else if len(source.TablePages) != 1 || source.TablePages[0] != "Condition_Overload_(Mechanic)" {
 		t.Fatalf("unexpected table pages %#v", source.TablePages)
+	} else if len(source.TabTables["Warframes"]) != 1 || source.TabTables["Warframes"][0] != "Prime" {
+		t.Fatalf("unexpected tab tables %#v", source.TabTables)
 	} else if !source.SeedFromGuidance {
 		t.Fatal("expected seed_from_guidance to be true")
 	}
@@ -136,6 +140,13 @@ func TestNilProfileIsNotMyth(t *testing.T) {
 	var profile *Profile
 	if profile.IsMyth("what is keles") {
 		t.Fatal("nil profile should not match a myth")
+	}
+}
+
+func TestRejectsEmptyTabTable(t *testing.T) {
+	bad := strings.Replace(testProfile, "      Warframes: [Prime]", "      Warframes: []", 1)
+	if _, err := ParseProfile([]byte(bad)); err == nil {
+		t.Fatal("expected an error for a tab table with no tabs")
 	}
 }
 

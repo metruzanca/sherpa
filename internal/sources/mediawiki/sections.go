@@ -13,6 +13,12 @@ type ExtractOptions struct {
 	// value, with each cell labeled by its column header. It is used for
 	// pages whose tables carry per-item facts that must stay self-contained.
 	TablesAsRecords bool
+	// TabTables names the tabs whose tables should be read as one ordered
+	// list. A tabber repeats its content across tabs, so it is skipped by
+	// default. A release or vault table needs the source order, which grouping
+	// by first column would destroy, so these tabs keep one labeled row per
+	// line in table order.
+	TabTables []string
 }
 
 // ExtractSections turns rendered wiki HTML into headed text sections. The
@@ -31,7 +37,10 @@ func ExtractSectionsWithOptions(pageHTML string, opts ExtractOptions) []source.S
 		return nil
 	}
 	stats := extractInfobox(root)
-	e := &extractor{tablesAsRecords: opts.TablesAsRecords}
+	e := &extractor{
+		tablesAsRecords: opts.TablesAsRecords,
+		tabTables:       tabTableSet(opts.TabTables),
+	}
 	e.walk(root)
 	e.flush()
 	sections := e.sections
@@ -189,10 +198,18 @@ type extractor struct {
 	buf             strings.Builder
 	started         bool
 	tablesAsRecords bool
+	tabTables       map[string]bool
+	listTable       bool
 }
 
 func (e *extractor) walk(n *html.Node) {
 	if n.Type == html.ElementNode {
+		// A tabber repeats its content across tabs, so it is skipped unless
+		// the caller selected a tab whose table carries order.
+		if n.Data == "div" && hasClass(n, "tabber") {
+			e.walkTabber(n)
+			return
+		}
 		if shouldSkip(n) {
 			return
 		}
@@ -201,10 +218,15 @@ func (e *extractor) walk(n *html.Node) {
 			e.updatePath(level(n.Data), headingText(n))
 			return
 		}
-		if n.Data == "table" && e.tablesAsRecords && hasClass(n, "wikitable") {
-			note := e.takeProse()
-			if e.emitTable(n, note) {
-				return
+		if n.Data == "table" && (e.listTable || hasClass(n, "wikitable")) {
+			if e.tablesAsRecords || e.listTable {
+				note := e.takeProse()
+				if e.listTable && e.emitTableList(n, note) {
+					return
+				}
+				if e.tablesAsRecords && e.emitTable(n, note) {
+					return
+				}
 			}
 		}
 		if isBlock(n.Data) {
@@ -223,6 +245,50 @@ func (e *extractor) walk(n *html.Node) {
 	if n.Type == html.ElementNode && isBlock(n.Data) {
 		e.newline()
 	}
+}
+
+// walkTabber descends into the configured tabs of a tabber widget. Every other
+// tab is skipped, because a tabbed page repeats the same content in each tab.
+func (e *extractor) walkTabber(n *html.Node) {
+	if len(e.tabTables) == 0 {
+		return
+	}
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		if child.Type != html.ElementNode || !hasClass(child, "tabbertab") {
+			continue
+		}
+		title := strings.TrimSpace(nodeAttr(child, "data-title"))
+		if title == "" || !e.tabTables[normalizeTab(title)] {
+			continue
+		}
+		pathLen := len(e.path)
+		e.path = append(e.path, title)
+		wasList := e.listTable
+		e.listTable = true
+		e.walk(child)
+		e.flush()
+		e.listTable = wasList
+		e.path = e.path[:pathLen]
+	}
+}
+
+// normalizeTab makes a tab title comparable across the rendered HTML and the
+// profile. The wiki often leaves a trailing space in data-title.
+func normalizeTab(title string) string {
+	return strings.Join(strings.Fields(strings.ToLower(title)), " ")
+}
+
+func tabTableSet(tabs []string) map[string]bool {
+	if len(tabs) == 0 {
+		return nil
+	}
+	set := make(map[string]bool, len(tabs))
+	for _, tab := range tabs {
+		if key := normalizeTab(tab); key != "" {
+			set[key] = true
+		}
+	}
+	return set
 }
 
 func (e *extractor) add(text string) {
