@@ -22,6 +22,8 @@ Before a release, and after any change to the model, the prompt, or the tools, r
 go run ./cmd/sherpa eval -answers -strict -concurrency 8
 ```
 
+For the model-driven retrieval path, add `-model`. It runs the agent's own search tools, grades source and guidance hits from what the agent retrieved, and requires `-answers`. Run both modes on the same set when the retrieval path, the prompt, or the tools change.
+
 Do not commit with source or guidance failures. `-answers` checks answer terms, length, forbidden terms, item hits, tool use, and links; `-strict` gates sources and guidance only, so read the report.
 
 Changes limited to the admin UI (`internal/admin`), the public dashboard (`internal/dashboard`), or the Discord surface (`internal/discord`) skip steps 3 and 4. They do not touch retrieval, the corpus, or guidance; `gofmt`, build, test, and vet still apply.

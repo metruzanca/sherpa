@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/log"
+	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/llm"
 )
 
@@ -18,6 +19,8 @@ const (
 	pageTextChars      = 8000
 	defaultSearchLimit = 5
 	maxSearchLimit     = 10
+	maxMergedGuidance  = 5
+	maxMergedFacts     = 8
 )
 
 type searchArgs struct {
@@ -31,19 +34,34 @@ type pageArgs struct {
 	Role  string `json:"role"`
 }
 
+// searchMeta reports the sources behind one search so eval can grade what the
+// model actually retrieved. It costs nothing on the Discord path, which leaves
+// CollectSources off.
+type searchMeta struct {
+	titles   []string
+	guidance []string
+	texts    []string
+}
+
 // runSearch runs one knowledge lane for the model. The URLs it returns join
 // the allowed set, so a citation from a searched chunk validates the same way
 // a pre-retrieved one does.
 func (a *Agent) runSearch(ctx context.Context, req Request, lane, rawArgs string) (string, []string) {
+	content, urls, _ := a.runSearchWithMeta(ctx, req, lane, rawArgs)
+	return content, urls
+}
+
+func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArgs string) (string, []string, searchMeta) {
+	var meta searchMeta
 	var args searchArgs
 	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
-		return toolError("invalid search arguments"), nil
+		return toolError("invalid search arguments"), nil, meta
 	}
 	if strings.TrimSpace(args.Query) == "" {
-		return toolError("query is required"), nil
+		return toolError("query is required"), nil, meta
 	}
 	if a.Searcher == nil {
-		return toolError("knowledge search is not available"), nil
+		return toolError("knowledge search is not available"), nil, meta
 	}
 	factType := strings.TrimSpace(args.FactType)
 	if factType == "" {
@@ -63,7 +81,25 @@ func (a *Agent) runSearch(ctx context.Context, req Request, lane, rawArgs string
 
 	result, err := a.Searcher.Search(ctx, args.Query, factType, lane, limit)
 	if err != nil {
-		return toolError(err.Error()), nil
+		return toolError(err.Error()), nil, meta
+	}
+	if lane == "guidance" && strings.TrimSpace(req.Prompt) != "" &&
+		!strings.EqualFold(strings.TrimSpace(req.Prompt), strings.TrimSpace(args.Query)) {
+		// The model's paraphrase can miss a guide the original question reaches.
+		// Merge both so a reworded search never loses the deterministic recall.
+		if baseline, err := a.Searcher.Search(ctx, req.Prompt, factType, "guidance", limit); err == nil {
+			// Allow the merged list to grow, so the baseline guide is not
+			// dropped just because the model's paraphrase filled the limit.
+			result.Guidance = mergeGuidance(result.Guidance, baseline.Guidance, maxMergedGuidance)
+		}
+	}
+	if lane == "facts" && strings.TrimSpace(req.Prompt) != "" &&
+		!strings.EqualFold(strings.TrimSpace(req.Prompt), strings.TrimSpace(args.Query)) {
+		// Same for facts: the original question still reaches the page the
+		// paraphrase missed.
+		if baseline, err := a.Searcher.Search(ctx, req.Prompt, factType, "facts", limit); err == nil {
+			result.Facts = mergeFacts(result.Facts, baseline.Facts, maxMergedFacts)
+		}
 	}
 	log.Debug("knowledge search", "lane", lane, "fact_type", factType, "facts", len(result.Facts), "guidance", len(result.Guidance))
 
@@ -78,9 +114,13 @@ func (a *Agent) runSearch(ctx context.Context, req Request, lane, rawArgs string
 				"url":       guide.URL,
 				"fact_type": factType,
 				"build":     guide.Build,
+				"credit":    guide.Credit,
 				"cite":      cite,
 				"text":      escapePrompt(truncateText(guide.Text, guidanceTextChars)),
 			})
+			meta.titles = append(meta.titles, guide.Title)
+			meta.guidance = append(meta.guidance, guide.Title)
+			meta.texts = append(meta.texts, guide.Text)
 			if cite && guide.URL != "" {
 				urls = append(urls, guide.URL)
 			}
@@ -96,6 +136,8 @@ func (a *Agent) runSearch(ctx context.Context, req Request, lane, rawArgs string
 				"cite":      cite,
 				"text":      escapePrompt(truncateText(chunk.Text, factChunkChars)),
 			})
+			meta.titles = append(meta.titles, chunk.Title)
+			meta.texts = append(meta.texts, chunk.Text)
 			if cite && chunk.URL != "" {
 				urls = append(urls, chunk.URL)
 			}
@@ -131,9 +173,57 @@ func (a *Agent) runSearch(ctx context.Context, req Request, lane, rawArgs string
 	}
 	data, err := json.Marshal(payload)
 	if err != nil {
-		return toolError("cannot encode search result"), nil
+		return toolError("cannot encode search result"), nil, meta
 	}
-	return string(data), urls
+	return string(data), urls, meta
+}
+
+// mergeGuidance joins two guidance results, keeping the first list's order and
+// dropping duplicates by title.
+func mergeGuidance(primary, extra []kb.Guidance, limit int) []kb.Guidance {
+	if len(extra) == 0 {
+		return primary
+	}
+	seen := make(map[string]bool, len(primary))
+	out := make([]kb.Guidance, 0, len(primary)+len(extra))
+	for _, list := range [][]kb.Guidance{primary, extra} {
+		for _, guide := range list {
+			key := strings.ToLower(strings.TrimSpace(guide.Title))
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, guide)
+			if limit > 0 && len(out) >= limit {
+				return out
+			}
+		}
+	}
+	return out
+}
+
+// mergeFacts joins two fact results, keeping the first list's order and
+// dropping duplicates by title and heading.
+func mergeFacts(primary, extra []kb.Chunk, limit int) []kb.Chunk {
+	if len(extra) == 0 {
+		return primary
+	}
+	seen := make(map[string]bool, len(primary))
+	out := make([]kb.Chunk, 0, len(primary)+len(extra))
+	for _, list := range [][]kb.Chunk{primary, extra} {
+		for _, chunk := range list {
+			key := strings.ToLower(strings.TrimSpace(chunk.Title)) + "\x00" + strings.ToLower(strings.TrimSpace(chunk.Heading))
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, chunk)
+			if limit > 0 && len(out) >= limit {
+				return out
+			}
+		}
+	}
+	return out
 }
 
 // runPage returns a page's active chunks in reading order. It is the equivalent

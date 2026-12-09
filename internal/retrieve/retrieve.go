@@ -116,6 +116,11 @@ type Result struct {
 	// comes from its fact_type: myth guide only, never from facts or item data.
 	Myth     bool
 	Warnings []string
+	// GuidanceSuggested reports that the deterministic router would have used
+	// the guidance lane for this question. The model path passes it on so an
+	// advice question still reaches a guide even though retrieval moved into
+	// tools.
+	GuidanceSuggested bool
 }
 
 // New creates a retrieval engine with safe defaults.
@@ -195,6 +200,7 @@ func (e *Engine) Retrieve(ctx context.Context, opts Options) (Result, error) {
 		trace.Myth = myth
 		trace.UseGuidance = useGuidance
 	}
+	result.GuidanceSuggested = useGuidance
 	searchQuery := expandAcquisitionQuery(opts.Query, intent)
 	if title, ok := e.latestNumberedTitle(ctx, opts.Query, &result); ok {
 		searchQuery += " " + title

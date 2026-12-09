@@ -84,6 +84,7 @@ type Summary struct {
 	ToolHits          int      `json:"tool_hits"`
 	Refusals          int      `json:"refusals"`
 	InvalidLinks      int      `json:"invalid_links"`
+	Model             bool     `json:"model,omitempty"`
 	Results           []Result `json:"results"`
 }
 
@@ -109,6 +110,9 @@ type RunOptions struct {
 	Limit int
 	// Concurrency is the number of questions evaluated at once. Zero runs one.
 	Concurrency int
+	// ModelRetrieval grades the model path: the agent owns retrieval, so source
+	// hits come from what it searched, not from a pre-retrieved pack.
+	ModelRetrieval bool
 }
 
 // Run evaluates every question. When ai is non-nil it also generates answers.
@@ -119,6 +123,9 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 	}
 	if len(questions) == 0 {
 		return Summary{}, nil
+	}
+	if opts.ModelRetrieval && ai == nil {
+		return Summary{}, fmt.Errorf("model retrieval needs an agent to answer")
 	}
 	// Ask writes the default back into the agent, so settle it before workers
 	// share the agent.
@@ -146,7 +153,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
-				result, err := evaluate(runCtx, retriever, profile, questions[i], ai)
+				result, err := evaluate(runCtx, retriever, profile, questions[i], opts, ai)
 				results[i] = result
 				if err != nil {
 					errs[i] = err
@@ -175,6 +182,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 	}
 
 	var summary Summary
+	summary.Model = opts.ModelRetrieval
 	for i, question := range questions {
 		aggregate(&summary, question, results[i], ai != nil)
 	}
@@ -183,7 +191,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 
 // evaluate retrieves and optionally answers one question. It owns no shared
 // state, so workers can run it concurrently.
-func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, question Question, ai *agent.Agent) (Result, error) {
+func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, question Question, opts RunOptions, ai *agent.Agent) (Result, error) {
 	query := question.Question
 	if profile != nil {
 		query = profile.ExpandAbbreviations(query)
@@ -193,11 +201,16 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 		factType = profile.DetectFactType(query)
 	}
 
-	retrieved, err := retriever.Retrieve(ctx, retrieve.Options{
+	retrieveOptions := retrieve.Options{
 		Query:    query,
 		FactType: factType,
 		Context:  question.Context,
-	})
+	}
+	if opts.ModelRetrieval {
+		// The agent owns retrieval, so only resolve identity here.
+		retrieveOptions.IdentifyOnly = true
+	}
+	retrieved, err := retriever.Retrieve(ctx, retrieveOptions)
 	if err != nil {
 		return Result{}, fmt.Errorf("cannot retrieve: %w", err)
 	}
@@ -252,17 +265,20 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 
 	if ai != nil {
 		response, err := ai.Ask(ctx, agent.Request{
-			Prompt:     query,
-			Author:     "eval",
-			History:    evalHistory(question.Context),
-			Guidance:   retrieved.Guidance,
-			Facts:      retrieved.Facts,
-			Deprecated: retrieved.Deprecated,
-			Items:      retrieved.Items,
-			Weak:       retrieved.Weak,
-			Myth:       retrieved.Myth,
-			FactType:   factType,
-			AllowPrice: factType == "prices",
+			Prompt:            query,
+			Author:            "eval",
+			History:           evalHistory(question.Context),
+			Guidance:          retrieved.Guidance,
+			Facts:             retrieved.Facts,
+			Deprecated:        retrieved.Deprecated,
+			Items:             retrieved.Items,
+			Weak:              retrieved.Weak,
+			Myth:              retrieved.Myth,
+			FactType:          factType,
+			AllowPrice:        factType == "prices",
+			ModelRetrieval:    opts.ModelRetrieval,
+			GuidanceSuggested: retrieved.GuidanceSuggested,
+			CollectSources:    true,
 		})
 		if err != nil {
 			return Result{}, fmt.Errorf("cannot answer: %w", err)
@@ -270,6 +286,51 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 		result.Answer = response.Text
 		result.InvalidLinks = response.InvalidLinks
 		result.Refused = response.Refused
+		if opts.ModelRetrieval {
+			// The agent retrieved inside the tool loop, so grade what it
+			// actually searched rather than the identity-only pack.
+			result.SourceHit = len(question.ExpectSources) == 0
+			for _, want := range question.ExpectSources {
+				if matchesTitle(response.Sources, want) {
+					result.SourceHit = true
+					break
+				}
+			}
+			result.GuidanceHit = false
+			for _, want := range question.ExpectGuidance {
+				if matchesTitle(response.GuidanceTitles, want) {
+					result.GuidanceHit = true
+					break
+				}
+			}
+			result.ForbiddenSources = nil
+			for _, banned := range question.ForbidSources {
+				if matchesTitle(response.Sources, banned) {
+					result.ForbiddenSources = append(result.ForbiddenSources, banned)
+				}
+			}
+			result.GuidanceTitles = response.GuidanceTitles
+			result.TopTitles = response.Sources
+			if len(result.TopTitles) > 3 {
+				result.TopTitles = result.TopTitles[:3]
+			}
+			result.TermsHit = 0
+			modelCorpus := strings.ToLower(strings.Join(response.Retrieved, "\n"))
+			for _, term := range question.ExpectTerms {
+				if strings.Contains(modelCorpus, strings.ToLower(term)) {
+					result.TermsHit++
+				}
+			}
+			result.ToolHit = false
+			if question.ExpectTool {
+				for _, name := range response.ToolNames {
+					if !isKnowledgeTool(name) {
+						result.ToolHit = true
+						break
+					}
+				}
+			}
+		}
 		answerText := strings.ToLower(response.Text)
 		answerTerms := question.ExpectTerms
 		if len(question.AnswerTerms) > 0 {
@@ -300,12 +361,36 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 				result.ItemHits++
 			}
 		}
-		if question.ExpectTool && response.ToolCalls > 0 {
+		if !opts.ModelRetrieval && question.ExpectTool && response.ToolCalls > 0 {
 			result.ToolHit = true
 		}
 	}
 
 	return result, nil
+}
+
+// matchesTitle reports whether any retrieved title equals want. Titles are
+// exact page or guide names, so case and underscore differences are the only
+// normalization needed.
+func matchesTitle(titles []string, want string) bool {
+	want = strings.TrimSpace(want)
+	for _, title := range titles {
+		if strings.EqualFold(strings.TrimSpace(title), want) {
+			return true
+		}
+	}
+	return false
+}
+
+// isKnowledgeTool reports whether a tool only retrieves knowledge. The model
+// path always uses these, so an expect_tool question needs a non-knowledge tool
+// to count as a hit.
+func isKnowledgeTool(name string) bool {
+	switch name {
+	case "search_facts", "search_guidance", "read_page":
+		return true
+	}
+	return false
 }
 
 // aggregate folds one result into the run summary. It only runs after the
@@ -421,7 +506,11 @@ func (s Summary) Print() {
 			fmt.Printf("  guidance: %s\n", strings.Join(result.GuidanceTitles, ", "))
 		}
 	}
-	fmt.Printf("\nSummary: sources %d/%d, terms %d/%d", s.SourceHits, s.Questions, s.TermsHit, s.TermsTotal)
+	mode := "auto"
+	if s.Model {
+		mode = "model"
+	}
+	fmt.Printf("\nSummary (%s): sources %d/%d, terms %d/%d", mode, s.SourceHits, s.Questions, s.TermsHit, s.TermsTotal)
 	if s.GuidanceQuestions > 0 {
 		fmt.Printf(", guidance %d/%d", s.GuidanceHits, s.GuidanceQuestions)
 	}

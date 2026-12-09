@@ -80,16 +80,68 @@ func TestModelRetrievalSearchesBeforeAnswering(t *testing.T) {
 		Prompt:         "What does Serration do?",
 		FactType:       "items",
 		ModelRetrieval: true,
+		CollectSources: true,
 		Now:            time.Now(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if searcher.factCalls != 1 {
-		t.Fatalf("expected one fact search, got %d", searcher.factCalls)
+	if searcher.factCalls < 1 {
+		t.Fatalf("expected a fact search, got %d", searcher.factCalls)
 	}
 	if !strings.Contains(resp.Text, "https://wiki.warframe.com/w/Serration") {
 		t.Fatalf("searched source was not citation-allowed: %q", resp.Text)
+	}
+	if !resp.Searched {
+		t.Fatal("response did not record the search")
+	}
+	if len(resp.Sources) != 1 || resp.Sources[0] != "Serration" {
+		t.Fatalf("response sources = %v, want [Serration]", resp.Sources)
+	}
+	if len(resp.Retrieved) == 0 {
+		t.Fatal("response did not record retrieved text")
+	}
+}
+
+func TestModelRetrievalNudgesForGuidance(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		switch calls {
+		case 1:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Serration adds damage."},"finish_reason":"stop"}]}`)
+		case 2:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"search_facts","arguments":"{\"query\":\"Serration\"}"}}]},"finish_reason":"tool_calls"}]}`)
+		case 3:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Serration adds damage."},"finish_reason":"stop"}]}`)
+		case 4:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_2","type":"function","function":{"name":"search_guidance","arguments":"{\"query\":\"how to mod a rifle\"}"}}]},"finish_reason":"tool_calls"}]}`)
+		default:
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Start with one base damage mod."},"finish_reason":"stop"}]}`)
+		}
+	}))
+	defer server.Close()
+
+	searcher := &fakeSearcher{}
+	a := &Agent{
+		Client:    &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
+		MaxChars:  4000,
+		MaxRounds: 6,
+		Searcher:  searcher,
+	}
+	_, err := a.Ask(context.Background(), Request{
+		Prompt:            "How should I mod a rifle?",
+		FactType:          "builds",
+		ModelRetrieval:    true,
+		GuidanceSuggested: true,
+		Now:               time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if searcher.guidanceCalls < 1 {
+		t.Fatalf("expected the advice nudge to run a guidance search, got %d", searcher.guidanceCalls)
 	}
 }
 
@@ -121,8 +173,8 @@ func TestModelRetrievalAllowsGuidanceSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if searcher.guidanceCalls != 1 {
-		t.Fatalf("expected one guidance search, got %d", searcher.guidanceCalls)
+	if searcher.guidanceCalls < 1 {
+		t.Fatalf("expected a guidance search, got %d", searcher.guidanceCalls)
 	}
 	if strings.TrimSpace(resp.Text) == "" {
 		t.Fatal("guidance search produced no answer")

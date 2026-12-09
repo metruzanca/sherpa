@@ -137,3 +137,25 @@ func TestRunEmptySet(t *testing.T) {
 		t.Fatalf("expected no work, got %d questions", summary.Questions)
 	}
 }
+
+func TestModelRetrievalNeedsAgent(t *testing.T) {
+	set := &GoldenSet{Questions: []Question{{ID: "q", Question: "what is Serration"}}}
+	if _, err := Run(context.Background(), nil, nil, set, RunOptions{ModelRetrieval: true}, nil); err == nil {
+		t.Fatal("expected model retrieval without an agent to fail")
+	}
+}
+
+func TestMatchesTitleAndKnowledgeTool(t *testing.T) {
+	if !matchesTitle([]string{"Serration", "Primed Streamline"}, "serration") {
+		t.Fatal("title match should ignore case")
+	}
+	if matchesTitle([]string{"Serration"}, "Heavy Caliber") {
+		t.Fatal("unmatched title reported a hit")
+	}
+	if !isKnowledgeTool("search_facts") || !isKnowledgeTool("read_page") {
+		t.Fatal("search tools should count as knowledge tools")
+	}
+	if isKnowledgeTool("query_item_stats") {
+		t.Fatal("the item tool is not a knowledge search")
+	}
+}

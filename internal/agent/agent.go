@@ -133,9 +133,16 @@ type Request struct {
 	// pre-retrieved facts or guidance, and the answer must search before it
 	// speaks.
 	ModelRetrieval bool
-	ReplyToAuthor  string
-	ReplyToText    string
-	Now            time.Time
+	// GuidanceSuggested marks an advice question. Model mode uses it to require
+	// a guidance search before answering.
+	GuidanceSuggested bool
+	ReplyToAuthor     string
+	ReplyToText       string
+	Now               time.Time
+	// CollectSources asks the agent to report what it retrieved on the
+	// Response. Eval uses it to grade the model path, where retrieval happens
+	// inside the tool loop. The Discord path leaves it off.
+	CollectSources bool
 }
 
 // Response is one answer.
@@ -150,6 +157,15 @@ type Response struct {
 	MemoryWrites  int
 	Refused       bool
 	RefusalReason string
+	// Sources and GuidanceTitles list what the answer actually retrieved. In
+	// auto mode they mirror the pre-retrieved pack; in model mode they come
+	// from the search tools. Retrieved holds the text behind them so eval can
+	// check whether a term was available, not only present in the answer.
+	Sources        []string
+	GuidanceTitles []string
+	Retrieved      []string
+	ToolNames      []string
+	Searched       bool
 }
 
 // maxMemoryWrites is the number of memory changes one answer may make.
@@ -212,6 +228,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	toolCalls := 0
 	memoryWrites := 0
 	searched := false
+	guidanceSearched := false
 	maxRounds := a.MaxRounds
 	if maxRounds <= 0 {
 		maxRounds = 2
@@ -221,25 +238,48 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		maxToolChars = 24000
 	}
 
+	var sources, guidanceTitles, retrieved, toolNames []string
+	if req.CollectSources {
+		for _, chunk := range req.Facts {
+			sources = append(sources, chunk.Title)
+			retrieved = append(retrieved, chunk.Text)
+		}
+		for _, guide := range req.Guidance {
+			sources = append(sources, guide.Title)
+			guidanceTitles = append(guidanceTitles, guide.Title)
+			retrieved = append(retrieved, guide.Text)
+		}
+		for _, item := range req.Items {
+			retrieved = append(retrieved, item.Name)
+			retrieved = append(retrieved, item.Effects...)
+		}
+	}
+
 	for round := 0; ; round++ {
 		if len(message.ToolCalls) == 0 {
 			// Model-driven retrieval must look before it speaks. Nudge it
 			// back to the tools; if it still will not search, the answer is
 			// refused below.
-			if req.ModelRetrieval && !searched && !searchExempt(req) && round < maxRounds-1 {
-				messages = append(messages, message, llm.Message{
-					Role:    "user",
-					Content: "You have not searched the knowledge base. Call search_facts or search_guidance now, then answer from what you find.",
-				})
-				next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
-				if err != nil {
-					return Response{Usage: usage, ToolCalls: toolCalls}, err
+			if req.ModelRetrieval && !searchExempt(req) && round < maxRounds-1 {
+				nudge := ""
+				switch {
+				case !searched:
+					nudge = "You have not searched the knowledge base. Call search_facts or search_guidance now, then answer from what you find."
+				case req.GuidanceSuggested && !guidanceSearched:
+					nudge = "This is an advice question. Call search_guidance now, then answer from the guide."
 				}
-				usage.PromptTokens += nextUsage.PromptTokens
-				usage.CompletionTokens += nextUsage.CompletionTokens
-				usage.TotalTokens += nextUsage.TotalTokens
-				message = next
-				continue
+				if nudge != "" {
+					messages = append(messages, message, llm.Message{Role: "user", Content: nudge})
+					next, nextUsage, err := a.Client.ChatLimit(ctx, system, messages, tools, maxTokens)
+					if err != nil {
+						return Response{Usage: usage, ToolCalls: toolCalls}, err
+					}
+					usage.PromptTokens += nextUsage.PromptTokens
+					usage.CompletionTokens += nextUsage.CompletionTokens
+					usage.TotalTokens += nextUsage.TotalTokens
+					message = next
+					continue
+				}
 			}
 			break
 		}
@@ -259,9 +299,18 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				toolCalls++
 				continue
 			}
-			content, allowedURLs := a.runTool(ctx, req, call)
+			toolNames = append(toolNames, call.Function.Name)
+			content, allowedURLs, meta := a.runToolMeta(ctx, req, call)
 			if isSearchTool(call.Function.Name) {
 				searched = true
+			}
+			if call.Function.Name == "search_guidance" {
+				guidanceSearched = true
+			}
+			if req.CollectSources {
+				sources = append(sources, meta.titles...)
+				guidanceTitles = append(guidanceTitles, meta.guidance...)
+				retrieved = append(retrieved, meta.texts...)
 			}
 			if isMemoryTool(call.Function.Name) && !toolFailed(content) {
 				memoryWrites++
@@ -317,12 +366,16 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	if req.ModelRetrieval && !searched && !searchExempt(req) {
 		log.Info("refused answer without a knowledge search", "tool_calls", toolCalls)
 		return Response{
-			Text:          noSourceReply,
-			Usage:         usage,
-			ToolCalls:     toolCalls,
-			MemoryWrites:  memoryWrites,
-			Refused:       true,
-			RefusalReason: "no-search",
+			Text:           noSourceReply,
+			Usage:          usage,
+			ToolCalls:      toolCalls,
+			MemoryWrites:   memoryWrites,
+			Refused:        true,
+			RefusalReason:  "no-search",
+			Sources:        uniqueStrings(sources),
+			GuidanceTitles: uniqueStrings(guidanceTitles),
+			Retrieved:      retrieved,
+			ToolNames:      toolNames,
 		}, nil
 	}
 
@@ -366,14 +419,19 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			if issues.any() {
 				log.Info("grounding check refused answer", "reason", issues.reason())
 				return Response{
-					Text:          issues.refusal(),
-					Usage:         usage,
-					GuidanceDocs:  len(req.Guidance),
-					Facts:         len(req.Facts),
-					ToolCalls:     toolCalls,
-					MemoryWrites:  memoryWrites,
-					Refused:       true,
-					RefusalReason: issues.reason(),
+					Text:           issues.refusal(),
+					Usage:          usage,
+					GuidanceDocs:   len(req.Guidance),
+					Facts:          len(req.Facts),
+					ToolCalls:      toolCalls,
+					MemoryWrites:   memoryWrites,
+					Refused:        true,
+					RefusalReason:  issues.reason(),
+					Sources:        uniqueStrings(sources),
+					GuidanceTitles: uniqueStrings(guidanceTitles),
+					Retrieved:      retrieved,
+					ToolNames:      toolNames,
+					Searched:       searched,
 				}, nil
 			}
 		}
@@ -392,14 +450,19 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	}
 
 	return Response{
-		Text:         citations.Text,
-		Usage:        usage,
-		InvalidLinks: citations.Invalid,
-		Links:        citations.Links,
-		GuidanceDocs: len(req.Guidance),
-		Facts:        len(req.Facts),
-		ToolCalls:    toolCalls,
-		MemoryWrites: memoryWrites,
+		Text:           citations.Text,
+		Usage:          usage,
+		InvalidLinks:   citations.Invalid,
+		Links:          citations.Links,
+		GuidanceDocs:   len(req.Guidance),
+		Facts:          len(req.Facts),
+		ToolCalls:      toolCalls,
+		MemoryWrites:   memoryWrites,
+		Sources:        uniqueStrings(sources),
+		GuidanceTitles: uniqueStrings(guidanceTitles),
+		Retrieved:      retrieved,
+		ToolNames:      toolNames,
+		Searched:       searched,
 	}, nil
 }
 
@@ -671,6 +734,38 @@ func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (st
 	default:
 		return toolError("unknown tool"), nil
 	}
+}
+
+// runToolMeta dispatches one tool call and reports the sources a search found.
+// Non-search tools return an empty meta.
+func (a *Agent) runToolMeta(ctx context.Context, req Request, call llm.ToolCall) (string, []string, searchMeta) {
+	switch call.Function.Name {
+	case "search_facts":
+		return a.runSearchWithMeta(ctx, req, "facts", call.Function.Arguments)
+	case "search_guidance":
+		return a.runSearchWithMeta(ctx, req, "guidance", call.Function.Arguments)
+	}
+	content, urls := a.runTool(ctx, req, call)
+	return content, urls, searchMeta{}
+}
+
+// uniqueStrings trims and removes duplicates, keeping the first spelling and
+// order.
+func uniqueStrings(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		out = append(out, value)
+	}
+	return out
 }
 
 type devstreamArgs struct {
@@ -1638,6 +1733,10 @@ func (a *Agent) knowledgeRules(req Request) string {
 	if !req.ModelRetrieval || a.Searcher == nil {
 		return ""
 	}
+	guidance := ""
+	if req.GuidanceSuggested {
+		guidance = "\n- This is an advice question. Call search_guidance before answering, even when facts look like they cover it. Give the guide's recommendation first."
+	}
 	return `
 Knowledge search rules:
 - The knowledge base is not preloaded. Before answering any game question, call search_facts. For a build, loadout, or advice question, also call search_guidance.
@@ -1646,7 +1745,7 @@ Knowledge search rules:
 - Answer only from search results, item_data, and live tool results. Never answer a game fact from memory.
 - If real searches return nothing, say you do not have a sourced answer. Name no item, number, drop, or price you did not retrieve.
 - If search_guidance returns a result with build true, that is a tested build for the item it names. Give its mods, shards, and loop. Never say you have no tested build while such a result is in the conversation.
-- Answer the question that was asked, then stop. Do not append extra facts, trivia, or caveats nobody asked for.`
+- Answer the question that was asked, then stop. Do not append extra facts, trivia, or caveats nobody asked for.` + guidance
 }
 
 // liveRules describes the live world-state tools.

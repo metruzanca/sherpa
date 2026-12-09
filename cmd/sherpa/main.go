@@ -612,6 +612,7 @@ func runEval(args []string) {
 	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
 	goldenPath := fs.String("golden", "./eval/warframe.yaml", "golden question set")
 	answers := fs.Bool("answers", false, "also generate answers and check them")
+	model := fs.Bool("model", false, "grade the model-driven retrieval path (requires -answers)")
 	strict := fs.Bool("strict", false, "exit non-zero when a source expectation fails")
 	limit := fs.Int("limit", 0, "maximum questions")
 	concurrency := fs.Int("concurrency", 4, "questions to evaluate at once")
@@ -621,6 +622,9 @@ func runEval(args []string) {
 	changed := fs.String("changed", "", "limit to questions affected by changes since this git ref")
 	output := fs.String("output", "./eval/results.json", "write a JSON report to this path (empty to skip)")
 	_ = fs.Parse(args)
+	if *model && !*answers {
+		log.Fatal("-model requires -answers")
+	}
 	outputSet := false
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "output" {
@@ -680,17 +684,19 @@ func runEval(args []string) {
 	store := openStore(profile, *dbPath)
 	defer store.Close()
 	key := requireOpenRouterKey()
+	retriever := newRetriever(store, key)
 
 	var ai *agent.Agent
 	if *answers {
 		ai = newAgent(profile, key, false)
 		ai.Items = store
 		ai.Devstreams = store
-		ai.Searcher = &knowledgeSearcher{engine: newRetriever(store, key), store: store}
+		ai.Searcher = &knowledgeSearcher{engine: retriever, store: store}
 	}
-	summary, err := eval.Run(context.Background(), newRetriever(store, key), profile, set, eval.RunOptions{
-		Limit:       *limit,
-		Concurrency: *concurrency,
+	summary, err := eval.Run(context.Background(), retriever, profile, set, eval.RunOptions{
+		Limit:          *limit,
+		Concurrency:    *concurrency,
+		ModelRetrieval: *model,
 	}, ai)
 	if err != nil {
 		log.Fatal("eval failed", "err", err)
@@ -811,18 +817,19 @@ func runAsk(args []string) {
 	ai.Devstreams = store
 	ai.Searcher = &knowledgeSearcher{engine: retriever, store: store}
 	answer, err := ai.Ask(ctx, agent.Request{
-		Prompt:         query,
-		Author:         "cli",
-		Guidance:       retrieval.Guidance,
-		Facts:          retrieval.Facts,
-		Deprecated:     retrieval.Deprecated,
-		Items:          retrieval.Items,
-		Weak:           retrieval.Weak,
-		Myth:           retrieval.Myth,
-		ModelRetrieval: modelRetrieval,
-		FactType:       factType,
-		AllowPrice:     factType == "prices",
-		Now:            time.Now(),
+		Prompt:            query,
+		Author:            "cli",
+		Guidance:          retrieval.Guidance,
+		Facts:             retrieval.Facts,
+		Deprecated:        retrieval.Deprecated,
+		Items:             retrieval.Items,
+		Weak:              retrieval.Weak,
+		Myth:              retrieval.Myth,
+		ModelRetrieval:    modelRetrieval,
+		GuidanceSuggested: retrieval.GuidanceSuggested,
+		FactType:          factType,
+		AllowPrice:        factType == "prices",
+		Now:               time.Now(),
 	})
 	agentDone := time.Now()
 	if err != nil {
@@ -1263,6 +1270,7 @@ Sync items flags:
 Eval flags:
   -golden path           golden set (default ./eval/warframe.yaml)
   -answers               generate answers too
+  -model                 grade the model-driven retrieval path (requires -answers)
   -output path           JSON report (default ./eval/results.json, empty to skip)
   -strict                fail when a source or guidance expectation fails
   -changed ref           only questions affected by changes since this git ref
