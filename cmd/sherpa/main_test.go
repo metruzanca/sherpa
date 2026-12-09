@@ -64,6 +64,15 @@ func TestAnsweredEvalBlock(t *testing.T) {
 	}
 }
 
+func TestDefaultEvalOutput(t *testing.T) {
+	if got := defaultEvalOutput(false); got != "./eval/results.json" {
+		t.Fatalf("auto report = %q", got)
+	}
+	if got := defaultEvalOutput(true); got != "./eval/results-model.json" {
+		t.Fatalf("model report = %q", got)
+	}
+}
+
 func TestFilterRatings(t *testing.T) {
 	ratings := []kb.ResponseRating{
 		{MessageID: "1", Vote: "down"},

@@ -613,6 +613,14 @@ omitted. The full key is never printed.`)
 // limited run stays cheap; a full one can spend real credits.
 const answeredEvalThreshold = 25
 
+// defaultEvalOutput keeps the two modes from overwriting each other's report.
+func defaultEvalOutput(model bool) string {
+	if model {
+		return "./eval/results-model.json"
+	}
+	return "./eval/results.json"
+}
+
 // answeredEvalBlock reports whether an answered run needs confirmation. It
 // returns the message to print when it does.
 func answeredEvalBlock(questionCount int, full bool, rounds int) (string, bool) {
@@ -641,7 +649,7 @@ func runEval(args []string) {
 	factTypes := fs.String("fact-type", "", "comma separated fact types")
 	guidance := fs.String("guidance", "", "comma separated guide titles")
 	changed := fs.String("changed", "", "limit to questions affected by changes since this git ref")
-	output := fs.String("output", "./eval/results.json", "write a JSON report to this path (empty to skip)")
+	output := fs.String("output", "", "write a JSON report to this path (empty to skip)")
 	_ = fs.Parse(args)
 	if *model && !*answers {
 		log.Fatal("-model requires -answers")
@@ -652,6 +660,9 @@ func runEval(args []string) {
 			outputSet = true
 		}
 	})
+	if !outputSet {
+		*output = defaultEvalOutput(*model)
+	}
 
 	profile := mustProfile(*profilePath)
 	all, err := eval.Load(*goldenPath)
@@ -1374,7 +1385,7 @@ Eval flags:
   -answers               generate answers too
   -full                  confirm a full answered eval
   -model                 grade the model-driven retrieval path (requires -answers)
-  -output path           JSON report (default ./eval/results.json, empty to skip)
+  -output path           JSON report (default eval/results.json, or eval/results-model.json with -model; empty to skip)
   -strict                fail when a source or guidance expectation fails
   -changed ref           only questions affected by changes since this git ref
   -id a,b                only these question ids

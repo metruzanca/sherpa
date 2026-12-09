@@ -20,7 +20,7 @@ The repo ships `.githooks/pre-commit`, which runs the mechanical checks. Install
 
 Recent bad answers are the best spec for the next change. Read them with `go run ./cmd/sherpa ratings -vote down -limit 20`, or add `-json` for a report.
 
-`-changed main` selects only the questions the diff can affect and prints why. A curated guide change runs the questions that expect that guide, a test, admin, dashboard, or Discord change runs none, and a core change (`internal/retrieve`, `internal/kb`, `internal/agent`, `internal/llm`, `internal/ingest`, `internal/sources`, the game profile) runs all. `-id`, `-fact-type`, and `-guidance` select by hand. A filtered run does not write `eval/results.json` unless you pass `-output`.
+`-changed main` selects only the questions the diff can affect and prints why. A curated guide change runs the questions that expect that guide, a test, admin, dashboard, or Discord change runs none, and a core change (`internal/retrieve`, `internal/kb`, `internal/agent`, `internal/llm`, `internal/ingest`, `internal/sources`, the game profile) runs all. `-id`, `-fact-type`, and `-guidance` select by hand. A filtered run does not write a report unless you pass `-output`. The default is `eval/results.json`, or `eval/results-model.json` with `-model`, so the two modes never overwrite each other.
 
 Before a release, and after any change to the model, the prompt, or the tools, run the full set with answers and review the report:
 
@@ -63,6 +63,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 - Data: `internal/kb` (SQLite, FTS5, sqlite-vec, hybrid search), `internal/ingest`, `internal/retrieve`, `internal/items`, `internal/riven`, `internal/source`, `internal/sources/*`.
 - Model: `internal/llm` (OpenRouter chat and embeddings), `internal/agent` (prompt assembly, grounding, citation validation), `internal/exemplar` (style examples loaded from `curated/exemplars/`).
 - Surfaces: `internal/discord`, `internal/admin`, `internal/dashboard`, `internal/eval`.
+- Decisions live in `docs/adr/`. Read the relevant one before changing retrieval, grounding, access, or the build, and add one for a hard-to-reverse choice.
 - The admin UI is a gothic app. Edit `internal/admin/app.gth`, run `go generate ./internal/admin`, and commit the generated `*_gothic.go` and `*_gothic.js`. Pin gothic in `go.mod`; never use a local `replace`, because Railway builds the pushed repo. Admin models must not name a field `Error`, because gothic lowers `.Error` selectors to JavaScript `.message`.
 - The public dashboard at `/` is served by `internal/dashboard` and requires no login. It renders aggregate counts only. Never expose message text, user or guild ids, or links there.
 
