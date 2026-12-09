@@ -26,9 +26,6 @@ func TestIdentifyTraceRecordsSubjects(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if trace.Query != "What does Serration do?" {
-		t.Fatalf("query = %q", trace.Query)
-	}
 	if trace.UseGuidance {
 		t.Fatal("a pointed question should not use the guidance lane")
 	}

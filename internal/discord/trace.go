@@ -33,12 +33,10 @@ type traceRecord struct {
 	Verdict    diagnose.Verdict   `json:"verdict"`
 	Subjects   []diagnose.Subject `json:"subjects"`
 	Trace      *retrieve.Trace    `json:"trace"`
-	Facts      []traceFact        `json:"facts"`
 	Items      []traceItem        `json:"items"`
 	Deprecated []tracePage        `json:"deprecated,omitempty"`
 	Myth       bool               `json:"myth"`
 	Warnings   []string           `json:"warnings,omitempty"`
-	Model      bool               `json:"model,omitempty"`
 	Tools      []traceTool        `json:"tools,omitempty"`
 	Response   traceResponse      `json:"response"`
 }
@@ -55,14 +53,6 @@ type traceTool struct {
 	Guidance   int      `json:"guidance,omitempty"`
 	Sources    []string `json:"sources,omitempty"`
 	Error      bool     `json:"error,omitempty"`
-}
-
-type traceFact struct {
-	Title     string  `json:"title"`
-	Heading   string  `json:"heading"`
-	URL       string  `json:"url"`
-	Score     float64 `json:"score"`
-	Relevance float64 `json:"relevance"`
 }
 
 type traceItem struct {
@@ -179,7 +169,7 @@ func (b *Bot) saveTrace(guildID, channelID, question, query, factType string, re
 	facts, guidance, urls := modelToolCounts(response)
 	markRetrieved(subjects, response)
 	verdict := classifyCounts(answer, response.Refused, facts, guidance, len(result.Items), urls, subjects)
-	record := buildTraceRecord(question, query, factType, result, trace, response, subjects, verdict, true)
+	record := buildTraceRecord(question, query, factType, result, trace, response, subjects, verdict)
 	payload, err := json.Marshal(record)
 	if err != nil {
 		log.Warn("cannot encode debug trace", "err", err, "guild", guildID, "message", message.ID)
@@ -219,7 +209,7 @@ func (b *Bot) storedTrace(ctx context.Context, messageID string) (traceRecord, b
 	return record, true, nil
 }
 
-func buildTraceRecord(question, query, factType string, result retrieve.Result, trace *retrieve.Trace, response *agent.Response, subjects []diagnose.Subject, verdict diagnose.Verdict, model bool) traceRecord {
+func buildTraceRecord(question, query, factType string, result retrieve.Result, trace *retrieve.Trace, response *agent.Response, subjects []diagnose.Subject, verdict diagnose.Verdict) traceRecord {
 	record := traceRecord{
 		Question:   question,
 		Query:      query,
@@ -229,17 +219,7 @@ func buildTraceRecord(question, query, factType string, result retrieve.Result, 
 		Subjects:   subjects,
 		Trace:      trace,
 		Myth:       result.Myth,
-		Model:      model,
 		Warnings:   append([]string(nil), result.Warnings...),
-	}
-	for _, fact := range result.Facts {
-		record.Facts = append(record.Facts, traceFact{
-			Title:     fact.Title,
-			Heading:   fact.Heading,
-			URL:       fact.URL,
-			Score:     fact.Score,
-			Relevance: fact.Relevance,
-		})
 	}
 	for _, item := range result.Items {
 		record.Items = append(record.Items, traceItem{Name: item.Name, Category: item.Category, URL: item.WikiURL})
@@ -475,12 +455,6 @@ func traceEmbed(record traceRecord, captured bool) *discordgo.MessageEmbed {
 			Value: embedList([]string{verdict.Next}),
 		})
 	}
-	if field := traceFactField(record); field != nil {
-		embed.Fields = append(embed.Fields, field)
-	}
-	if field := traceGuideField(record); field != nil {
-		embed.Fields = append(embed.Fields, field)
-	}
 	if field := traceSubjectField(record); field != nil {
 		embed.Fields = append(embed.Fields, field)
 	}
@@ -516,13 +490,8 @@ func traceQueryField(record traceRecord) *discordgo.MessageEmbedField {
 }
 
 func traceRunLine(record traceRecord) string {
-	mode := "auto"
-	if record.Model {
-		mode = "model"
-	}
-	parts := []string{"mode=" + mode, "fact_type=" + record.FactType}
+	parts := []string{"fact_type=" + record.FactType}
 	parts = append(parts, "guidance="+onOff(record.Trace != nil && record.Trace.UseGuidance))
-	parts = append(parts, "vector="+onOff(record.Trace != nil && record.Trace.Embedded))
 	parts = append(parts, "refused="+onOff(record.Response.Refused))
 	if record.Response.RefusalReason != "" {
 		parts = append(parts, "reason="+record.Response.RefusalReason)
@@ -571,43 +540,6 @@ func traceToolField(record traceRecord) *discordgo.MessageEmbedField {
 		rows = rows[:6]
 	}
 	return &discordgo.MessageEmbedField{Name: "Tools", Value: codeBlock(rows)}
-}
-
-func traceGuideField(record traceRecord) *discordgo.MessageEmbedField {
-	if record.Trace == nil {
-		return nil
-	}
-	rows := make([]string, 0, len(record.Trace.Guidance)+len(record.Trace.Rejected))
-	for _, hit := range record.Trace.Guidance {
-		rows = append(rows, fmt.Sprintf("%.3f accepted  %s", hit.Relevance, hitLabel(hit)))
-	}
-	for _, hit := range record.Trace.Rejected {
-		rows = append(rows, fmt.Sprintf("%.3f rejected  %s", hit.Relevance, hitLabel(hit)))
-	}
-	if len(rows) == 0 {
-		return nil
-	}
-	return &discordgo.MessageEmbedField{Name: "Guides", Value: codeBlock(rows)}
-}
-
-func traceFactField(record traceRecord) *discordgo.MessageEmbedField {
-	rows := make([]string, 0, len(record.Facts))
-	if record.Trace != nil {
-		for _, hit := range record.Trace.Facts {
-			rows = append(rows, fmt.Sprintf("%.3f  %s", hit.Score, hitLabel(hit)))
-		}
-	} else {
-		for _, fact := range record.Facts {
-			rows = append(rows, fmt.Sprintf("%.3f  %s", fact.Score, factLabel(fact.Title, fact.Heading)))
-		}
-	}
-	if len(rows) == 0 {
-		return nil
-	}
-	if len(rows) > 8 {
-		rows = rows[:8]
-	}
-	return &discordgo.MessageEmbedField{Name: "Facts", Value: codeBlock(rows)}
 }
 
 func traceSubjectField(record traceRecord) *discordgo.MessageEmbedField {
@@ -684,19 +616,6 @@ func traceLinkField(record traceRecord) *discordgo.MessageEmbedField {
 	}
 	value := fmt.Sprintf("links=%d  invalid=%d  tools=%d", response.Links, response.InvalidLinks, response.ToolCalls)
 	return &discordgo.MessageEmbedField{Name: "Answer", Value: embedList([]string{value})}
-}
-
-func hitLabel(hit retrieve.TraceHit) string {
-	return factLabel(hit.Title, hit.Heading)
-}
-
-func factLabel(title, heading string) string {
-	label := strings.TrimSpace(title)
-	heading = strings.TrimSpace(heading)
-	if heading != "" && !strings.EqualFold(heading, title) {
-		label += " > " + heading
-	}
-	return truncateText(label, 70)
 }
 
 func codeBlock(rows []string) string {

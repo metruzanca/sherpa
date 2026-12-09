@@ -59,32 +59,13 @@ type searchOptions struct {
 	limit int
 }
 
-// Trace records one retrieval for diagnosis. It is filled only when the caller
-// passes a Trace, so the answer path pays no cost.
+// Trace records the identity work behind one answer. The searches themselves
+// live on the agent's tool events, so this only needs the subjects and items
+// the pre-model lookup found.
 type Trace struct {
-	Query       string
-	FactQuery   string
-	FactType    string
-	UseGuidance bool
-	Myth        bool
-	Embedded    bool
-	Deprecated  []string
 	Mentioned   []string
-	Guidance    []TraceHit
-	Rejected    []TraceHit
-	Facts       []TraceHit
 	Items       []string
-	Warnings    []string
-}
-
-// TraceHit is one chunk a lane considered, with the score that decided it.
-type TraceHit struct {
-	Title     string
-	Heading   string
-	URL       string
-	Role      string
-	Relevance float64
-	Score     float64
+	UseGuidance bool
 }
 
 // Result is one two-lane retrieval.
@@ -147,13 +128,6 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 		return result, fmt.Errorf("empty retrieval query")
 	}
 	trace := opts.trace
-	if trace != nil {
-		trace.Query = opts.query
-		trace.FactType = opts.factType
-		defer func() {
-			trace.Warnings = append([]string(nil), result.Warnings...)
-		}()
-	}
 	intent := detectQueryIntent(opts.query)
 	advice := isAdviceQuery(opts.query, opts.factType)
 	myth := e.Store.IsMyth(opts.query)
@@ -165,7 +139,6 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 	}
 	result.GuidanceSuggested = advice
 	if trace != nil {
-		trace.Myth = myth
 		trace.UseGuidance = advice
 	}
 	searchQuery := expandAcquisitionQuery(opts.query, intent)
@@ -208,9 +181,6 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 
 	if trace != nil {
 		trace.Mentioned = append([]string(nil), mentioned...)
-		for _, page := range result.Deprecated {
-			trace.Deprecated = append(trace.Deprecated, page.Title)
-		}
 	}
 
 	// Identity work does not retrieve, so it does not pay for an embedding.
@@ -270,27 +240,6 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 		for _, hit := range guidanceHits {
 			if hit.Relevance >= guidanceMinScore {
 				qualified = append(qualified, hit)
-			} else if trace != nil {
-				trace.Rejected = append(trace.Rejected, TraceHit{
-					Title:     hit.Title,
-					Heading:   hit.Heading,
-					URL:       hit.URL,
-					Role:      hit.Role,
-					Relevance: hit.Relevance,
-					Score:     hit.Score,
-				})
-			}
-		}
-		if trace != nil {
-			for _, hit := range qualified {
-				trace.Guidance = append(trace.Guidance, TraceHit{
-					Title:     hit.Title,
-					Heading:   hit.Heading,
-					URL:       hit.URL,
-					Role:      hit.Role,
-					Relevance: hit.Relevance,
-					Score:     hit.Score,
-				})
 			}
 		}
 		// Relevance decides first, because a guide that matches the question
@@ -310,19 +259,11 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 			}
 			result.Guidance = guidance
 		}
-		if trace != nil {
-			trace.FactQuery = searchQuery
-			trace.Embedded = len(queryVector) > 0
-		}
 		return result, nil
 	}
 
 	if opts.factType == "meta" || myth {
 		// A meta or myth question is answered from its guide, not the wiki.
-		if trace != nil {
-			trace.FactQuery = searchQuery
-			trace.Embedded = len(queryVector) > 0
-		}
 		return result, nil
 	}
 
@@ -364,20 +305,6 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 		result.Warnings = append(result.Warnings, warnings...)
 	}
 	result.Facts = dropInactiveFacts(facts)
-	if trace != nil {
-		for _, fact := range result.Facts {
-			trace.Facts = append(trace.Facts, TraceHit{
-				Title:     fact.Title,
-				Heading:   fact.Heading,
-				URL:       fact.URL,
-				Role:      fact.Role,
-				Relevance: fact.Relevance,
-				Score:     fact.Score,
-			})
-		}
-		trace.FactQuery = searchQuery
-		trace.Embedded = len(queryVector) > 0
-	}
 
 	return result, nil
 }

@@ -37,14 +37,7 @@ func TestTraceEmbedKeepsWithinLimits(t *testing.T) {
 		Query:    strings.Repeat("e", 600),
 		FactType: "items",
 		Subjects: subjects,
-		Trace: &retrieve.Trace{
-			Guidance: []retrieve.TraceHit{
-				{Title: strings.Repeat("g", 80), Heading: strings.Repeat("h", 80), Relevance: 0.02},
-			},
-			Facts: []retrieve.TraceHit{
-				{Title: strings.Repeat("f", 80), Heading: strings.Repeat("h", 80), Score: 0.03},
-			},
-		},
+		Trace:    &retrieve.Trace{},
 		Warnings: []string{strings.Repeat("w", 400)},
 		Verdict: diagnose.Verdict{
 			Sentence: "The corpus covers Serration.",
@@ -110,11 +103,10 @@ func TestTraceEmbedShowsSource(t *testing.T) {
 	}
 }
 
-func TestTraceEmbedShowsModelTools(t *testing.T) {
+func TestTraceEmbedShowsTools(t *testing.T) {
 	record := traceRecord{
 		Question: "What does Serration do?",
 		FactType: "items",
-		Model:    true,
 		Tools: []traceTool{{
 			Name:       "search_facts",
 			Round:      0,
@@ -139,7 +131,7 @@ func TestTraceEmbedShowsModelTools(t *testing.T) {
 	if !strings.Contains(tools, "search_facts") || !strings.Contains(tools, "Serration") {
 		t.Fatalf("tools field = %q", tools)
 	}
-	if !strings.Contains(run, "mode=model") {
+	if !strings.Contains(run, "fact_type=items") {
 		t.Fatalf("run field = %q", run)
 	}
 }
