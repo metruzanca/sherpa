@@ -2,7 +2,7 @@
 title: Prime Vault and Resurgence
 audience: new
 patch: current
-reviewed_at: 2026-12-07
+reviewed_at: 2026-12-08
 fact_type: builds
 priority: 9
 related_pages:
@@ -26,6 +26,16 @@ So a vaulted prime is not gone, it is out of circulation. The supply is whatever
 Varzia stands in Maroo's Bazaar. She sells relics for vaulted primes in exchange for Aya, and her stock rotates every 28 days at 18:00 UTC.
 
 Regal Aya is the premium version and buys the built Prime or its parts directly. Aya is the free one and buys relics, which still need a fissure run.
+
+## Primes release in roughly the base frame order
+
+Prime Warframes usually follow the base Warframe release order, in a cycle of two male frames and two female frames. That is why the Prime line reads like a delayed copy of the base frame list.
+
+It is a forecast, not a promise. Garuda Prime and Grendel Prime shipped before Khora Prime and Gauss Prime even though the base frames came earlier, and Sevagoth Prime skipped past Xaku and Lavos. Use the order to guess what is coming, then check the live list before you plan around it.
+
+## Vaulting retires the older Primes first
+
+As new Primes are released, older ones are retired to the Vault, so the next vaulting is usually among the oldest Primes still in rotation. Varzia's stock is the vaulted set, so the release order is a rough forecast for Resurgence as well. It tells you the sequence, not the dates, and the live stock decides what you can actually buy this month.
 
 ## Aya comes from bounties, the Void and relic packs
 

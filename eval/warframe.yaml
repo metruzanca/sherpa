@@ -1040,6 +1040,41 @@ questions:
     answer_terms: [relic]
     max_chars: 800
 
+  - id: prime-release-order
+    question: What order are Prime Warframes released in?
+    fact_type: mechanics
+    expect_sources: [Warframes]
+    expect_terms: [release date]
+    max_chars: 900
+
+  - id: mesa-prime-released
+    question: When was Mesa Prime released?
+    fact_type: items
+    expect_sources: [Mesa/Prime]
+    expect_terms: [2018]
+    max_chars: 500
+
+  - id: mesa-prime-vaulted
+    question: Is Mesa Prime vaulted?
+    fact_type: items
+    expect_sources: [Mesa/Prime, Prime Vault]
+    expect_terms: [vaulted]
+    max_chars: 500
+
+  - id: mesa-prime-last-resurgence
+    question: When was Mesa Prime last in Prime Resurgence?
+    fact_type: items
+    expect_sources: [Prime Vault]
+    expect_terms: [last resurgence]
+    max_chars: 600
+
+  - id: soma-prime-vaulted-when
+    question: When was Soma Prime vaulted?
+    fact_type: items
+    expect_sources: [Soma Prime]
+    expect_terms: [2016]
+    max_chars: 500
+
   - id: syndicate-pick-which
     question: Which syndicate should I pick?
     fact_type: builds
