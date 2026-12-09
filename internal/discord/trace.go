@@ -699,7 +699,18 @@ func (b *Bot) sendTraceText(s *discordgo.Session, r *discordgo.MessageReactionAd
 }
 
 func (b *Bot) sendTraceEmbed(s *discordgo.Session, r *discordgo.MessageReactionAdd, embed *discordgo.MessageEmbed) {
-	b.sendTrace(s, r, &discordgo.MessageSend{Embeds: []*discordgo.MessageEmbed{embed}})
+	b.sendTrace(s, r, &discordgo.MessageSend{
+		Embeds: []*discordgo.MessageEmbed{embed},
+		Components: []discordgo.MessageComponent{
+			discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+				discordgo.Button{
+					Label:    "Submit correct answer",
+					Style:    discordgo.SecondaryButton,
+					CustomID: suggestionButtonPrefix + r.MessageID,
+				},
+			}},
+		},
+	})
 }
 
 func (b *Bot) sendTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd, data *discordgo.MessageSend) {

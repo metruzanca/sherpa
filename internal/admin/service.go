@@ -78,15 +78,23 @@ type UsageData struct {
 
 // RatingView is one voted answer row.
 type RatingView struct {
-	MessageID string
-	Link      string
-	Question  string
-	Text      string
-	GuildID   string
-	GuildName string
-	VoterID   string
-	Vote      string
-	Rated     string
+	MessageID   string
+	Link        string
+	Question    string
+	Text        string
+	GuildID     string
+	GuildName   string
+	VoterID     string
+	Vote        string
+	Rated       string
+	Suggestions []SuggestionView
+}
+
+// SuggestionView is one user's proposed correction on a rated answer.
+type SuggestionView struct {
+	UserName   string
+	Suggestion string
+	Created    string
 }
 
 // RatingsData is everything the ratings page needs.
@@ -508,7 +516,16 @@ func (s *Server) loadRatings(ctx context.Context) (RatingsData, error) {
 			names[guild.ID] = guild.Name
 		}
 	}
-	return RatingsData{Ratings: ratingViews(ratings, names)}, nil
+	ids := make([]string, 0, len(ratings))
+	for _, rating := range ratings {
+		ids = append(ids, rating.MessageID)
+	}
+	suggestions, err := s.store.SuggestionsFor(ctx, ids)
+	if err != nil {
+		log.Error("admin suggestions failed", "err", err)
+		suggestions = nil
+	}
+	return RatingsData{Ratings: ratingViews(ratings, names, suggestions)}, nil
 }
 
 func (s *Server) dismissRating(ctx context.Context, messageID string) (RatingsData, error) {
@@ -527,7 +544,7 @@ func (s *Server) dismissRating(ctx context.Context, messageID string) (RatingsDa
 	return s.loadRatings(ctx)
 }
 
-func ratingViews(ratings []kb.ResponseRating, names map[string]string) []RatingView {
+func ratingViews(ratings []kb.ResponseRating, names map[string]string, suggestions map[string][]kb.AnswerSuggestion) []RatingView {
 	views := make([]RatingView, 0, len(ratings))
 	for _, rating := range ratings {
 		view := RatingView{
@@ -539,6 +556,25 @@ func ratingViews(ratings []kb.ResponseRating, names map[string]string) []RatingV
 			GuildName: names[rating.GuildID],
 			VoterID:   rating.VoterID,
 			Vote:      rating.Vote,
+		}
+		for _, suggestion := range suggestions[rating.MessageID] {
+			name := suggestion.UserName
+			if name == "" {
+				name = "unknown"
+			}
+			at := suggestion.UpdatedAt
+			if at.IsZero() {
+				at = suggestion.CreatedAt
+			}
+			created := ""
+			if !at.IsZero() {
+				created = at.UTC().Format("2006-01-02 15:04")
+			}
+			view.Suggestions = append(view.Suggestions, SuggestionView{
+				UserName:   name,
+				Suggestion: suggestion.Suggestion,
+				Created:    created,
+			})
 		}
 		if !rating.RatedAt.IsZero() {
 			view.Rated = rating.RatedAt.UTC().Format("2006-01-02 15:04")

@@ -50,6 +50,12 @@ func (b *Bot) registerCommands(s *discordgo.Session) {
 
 func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	switch i.Type {
+	case discordgo.InteractionMessageComponent:
+		b.onMessageComponent(s, i)
+		return
+	case discordgo.InteractionModalSubmit:
+		b.onModalSubmit(s, i)
+		return
 	case discordgo.InteractionApplicationCommand, discordgo.InteractionApplicationCommandAutocomplete:
 	default:
 		return

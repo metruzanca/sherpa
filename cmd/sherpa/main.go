@@ -1000,12 +1000,28 @@ func runRatings(args []string) {
 		fmt.Println("no rated answers")
 		return
 	}
+	ids := make([]string, 0, len(ratings))
+	for _, rating := range ratings {
+		ids = append(ids, rating.MessageID)
+	}
+	suggestions, err := store.SuggestionsFor(context.Background(), ids)
+	if err != nil {
+		log.Warn("cannot read suggestions", "err", err)
+	}
 	for _, rating := range ratings {
 		fmt.Printf("[%s] %s\n", rating.Vote, rating.RatedAt.UTC().Format(time.RFC3339))
 		if rating.Link != "" {
 			fmt.Printf("link: %s\n", rating.Link)
 		}
-		fmt.Printf("Q: %s\nA: %s\n\n", strings.TrimSpace(rating.Question), strings.TrimSpace(rating.Text))
+		fmt.Printf("Q: %s\nA: %s\n", strings.TrimSpace(rating.Question), strings.TrimSpace(rating.Text))
+		for _, suggestion := range suggestions[rating.MessageID] {
+			author := suggestion.UserName
+			if author == "" {
+				author = "unknown"
+			}
+			fmt.Printf("Suggestion (%s): %s\n", author, suggestion.Suggestion)
+		}
+		fmt.Println()
 	}
 }
 

@@ -2320,21 +2320,23 @@ export function mountRatingsPage(root, __gothicParentDispatch) {
     e11.appendChild(document.createComment("g:if:8:open"));
     e11.appendChild(document.createComment("g:if:8:close"));
     e0.appendChild(e11);
-    const e15 = document.createElement("div");
-    e15.setAttribute("class", "rating-meta");
-    const e16 = document.createElement("a");
-    e16.setAttribute("data-gothic-attr-1", "href");
-    e16.setAttribute("target", "_blank");
-    e16.setAttribute("rel", "noopener");
-    e16.appendChild(document.createTextNode("Open in Discord"));
-    e15.appendChild(e16);
-    const e17 = document.createElement("span");
-    e17.appendChild(document.createComment("g:if:9:open"));
-    e17.appendChild(document.createComment("g:if:9:close"));
-    e15.appendChild(e17);
-    e15.appendChild(document.createComment("g:if:11:open"));
-    e15.appendChild(document.createComment("g:if:11:close"));
-    e0.appendChild(e15);
+    e0.appendChild(document.createComment("g:if:9:open"));
+    e0.appendChild(document.createComment("g:if:9:close"));
+    const e17 = document.createElement("div");
+    e17.setAttribute("class", "rating-meta");
+    const e18 = document.createElement("a");
+    e18.setAttribute("data-gothic-attr-1", "href");
+    e18.setAttribute("target", "_blank");
+    e18.setAttribute("rel", "noopener");
+    e18.appendChild(document.createTextNode("Open in Discord"));
+    e17.appendChild(e18);
+    const e19 = document.createElement("span");
+    e19.appendChild(document.createComment("g:if:11:open"));
+    e19.appendChild(document.createComment("g:if:11:close"));
+    e17.appendChild(e19);
+    e17.appendChild(document.createComment("g:if:13:open"));
+    e17.appendChild(document.createComment("g:if:13:close"));
+    e0.appendChild(e17);
     ifBlockLocal(e0, "5",
       rating.Vote == "up",
       () => { const frag = document.createDocumentFragment();
@@ -2405,54 +2407,137 @@ export function mountRatingsPage(root, __gothicParentDispatch) {
       (region) => {   textLocal(region, "8", rating.Text);
    },
       (region) => {  });
-    attrLocal(e0, "1", rating.Link);
     ifBlockLocal(e0, "9",
-      rating.GuildName != "",
+      len(rating.Suggestions) > 0,
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:9:open"));
-    frag.appendChild(document.createTextNode(String(rating.GuildName)));
-    frag.appendChild(document.createComment("g:text:9:close"));
+      const e15 = document.createElement("div");
+      e15.setAttribute("class", "rating-block");
+      const e16 = document.createElement("span");
+      e16.setAttribute("class", "rating-label");
+      e16.appendChild(document.createComment("g:text:9:open"));
+      e16.appendChild(document.createTextNode(String("Suggested answers (")));
+      e16.appendChild(document.createComment("g:text:9:close"));
+      e16.appendChild(document.createComment("g:text:10:open"));
+      e16.appendChild(document.createTextNode(String(len(rating.Suggestions))));
+      e16.appendChild(document.createComment("g:text:10:close"));
+      e16.appendChild(document.createComment("g:text:11:open"));
+      e16.appendChild(document.createTextNode(String(")")));
+      e16.appendChild(document.createComment("g:text:11:close"));
+      e15.appendChild(e16);
+      e15.appendChild(document.createComment("g:each:1:open"));
+      e15.appendChild(document.createComment("g:each:1:close"));
+    frag.appendChild(e15);
     return frag; },
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:10:open"));
-    frag.appendChild(document.createComment("g:if:10:close"));
     return frag; },
-      (region) => {   textLocal(region, "9", rating.GuildName);
-   },
-      (region) => {   ifBlockLocal(region, "10",
-      rating.GuildID != "",
+      (region) => {   textLocal(region, "9", "Suggested answers (");
+    textLocal(region, "10", len(rating.Suggestions));
+    textLocal(region, "11", ")");
+    const renderList1 = listLocal(region, "1", (suggestion, __i1) => {
+    const e0 = document.createElement("p");
+    e0.setAttribute("class", "rating-text");
+    const e1 = document.createElement("strong");
+    e1.appendChild(document.createComment("g:text:12:open"));
+    e1.appendChild(document.createTextNode(String(suggestion.UserName)));
+    e1.appendChild(document.createComment("g:text:12:close"));
+    e0.appendChild(e1);
+    e0.appendChild(document.createComment("g:if:10:open"));
+    e0.appendChild(document.createComment("g:if:10:close"));
+    const e2 = document.createElement("br");
+    e0.appendChild(e2);
+    e0.appendChild(document.createComment("g:text:15:open"));
+    e0.appendChild(document.createTextNode(String(suggestion.Suggestion)));
+    e0.appendChild(document.createComment("g:text:15:close"));
+    textLocal(e0, "12", suggestion.UserName);
+    ifBlockLocal(e0, "10",
+      suggestion.Created != "",
       () => { const frag = document.createDocumentFragment();
-      const e18 = document.createElement("code");
-      e18.appendChild(document.createComment("g:text:10:open"));
-      e18.appendChild(document.createTextNode(String(rating.GuildID)));
-      e18.appendChild(document.createComment("g:text:10:close"));
-    frag.appendChild(e18);
+    frag.appendChild(document.createComment("g:text:13:open"));
+    frag.appendChild(document.createTextNode(String(" · ")));
+    frag.appendChild(document.createComment("g:text:13:close"));
+    frag.appendChild(document.createComment("g:text:14:open"));
+    frag.appendChild(document.createTextNode(String(suggestion.Created)));
+    frag.appendChild(document.createComment("g:text:14:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
-      const e19 = document.createElement("span");
-      e19.setAttribute("class", "muted");
-      e19.appendChild(document.createTextNode("unknown guild"));
-    frag.appendChild(e19);
     return frag; },
-      (region) => {   textLocal(region, "10", rating.GuildID);
+      (region) => {   textLocal(region, "13", " · ");
+    textLocal(region, "14", suggestion.Created);
    },
       (region) => {  });
-   });
-    ifBlockLocal(e0, "11",
-      rating.VoterID != "",
+    textLocal(e0, "15", suggestion.Suggestion);
+    return e0;
+  }, (node, suggestion, __i1) => {
+    textLocal(node, "12", suggestion.UserName);
+    ifBlockLocal(node, "10",
+      suggestion.Created != "",
       () => { const frag = document.createDocumentFragment();
-      const e20 = document.createElement("span");
-      e20.appendChild(document.createTextNode("Voter"));
-      const e21 = document.createElement("code");
-      e21.appendChild(document.createComment("g:text:11:open"));
-      e21.appendChild(document.createTextNode(String(rating.VoterID)));
-      e21.appendChild(document.createComment("g:text:11:close"));
-      e20.appendChild(e21);
+    frag.appendChild(document.createComment("g:text:13:open"));
+    frag.appendChild(document.createTextNode(String(" · ")));
+    frag.appendChild(document.createComment("g:text:13:close"));
+    frag.appendChild(document.createComment("g:text:14:open"));
+    frag.appendChild(document.createTextNode(String(suggestion.Created)));
+    frag.appendChild(document.createComment("g:text:14:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "13", " · ");
+    textLocal(region, "14", suggestion.Created);
+   },
+      (region) => {  });
+    textLocal(node, "15", suggestion.Suggestion);
+  });
+  renderList1(rating.Suggestions);
+   },
+      (region) => {  });
+    attrLocal(e0, "1", rating.Link);
+    ifBlockLocal(e0, "11",
+      rating.GuildName != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:16:open"));
+    frag.appendChild(document.createTextNode(String(rating.GuildName)));
+    frag.appendChild(document.createComment("g:text:16:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:12:open"));
+    frag.appendChild(document.createComment("g:if:12:close"));
+    return frag; },
+      (region) => {   textLocal(region, "16", rating.GuildName);
+   },
+      (region) => {   ifBlockLocal(region, "12",
+      rating.GuildID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e20 = document.createElement("code");
+      e20.appendChild(document.createComment("g:text:17:open"));
+      e20.appendChild(document.createTextNode(String(rating.GuildID)));
+      e20.appendChild(document.createComment("g:text:17:close"));
     frag.appendChild(e20);
     return frag; },
       () => { const frag = document.createDocumentFragment();
+      const e21 = document.createElement("span");
+      e21.setAttribute("class", "muted");
+      e21.appendChild(document.createTextNode("unknown guild"));
+    frag.appendChild(e21);
     return frag; },
-      (region) => {   textLocal(region, "11", rating.VoterID);
+      (region) => {   textLocal(region, "17", rating.GuildID);
+   },
+      (region) => {  });
+   });
+    ifBlockLocal(e0, "13",
+      rating.VoterID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e22 = document.createElement("span");
+      e22.appendChild(document.createTextNode("Voter"));
+      const e23 = document.createElement("code");
+      e23.appendChild(document.createComment("g:text:18:open"));
+      e23.appendChild(document.createTextNode(String(rating.VoterID)));
+      e23.appendChild(document.createComment("g:text:18:close"));
+      e22.appendChild(e23);
+    frag.appendChild(e22);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "18", rating.VoterID);
    },
       (region) => {  });
     return e0;
@@ -2527,54 +2612,137 @@ export function mountRatingsPage(root, __gothicParentDispatch) {
       (region) => {   textLocal(region, "8", rating.Text);
    },
       (region) => {  });
-    attrLocal(node, "1", rating.Link);
     ifBlockLocal(node, "9",
-      rating.GuildName != "",
+      len(rating.Suggestions) > 0,
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:9:open"));
-    frag.appendChild(document.createTextNode(String(rating.GuildName)));
-    frag.appendChild(document.createComment("g:text:9:close"));
+      const e15 = document.createElement("div");
+      e15.setAttribute("class", "rating-block");
+      const e16 = document.createElement("span");
+      e16.setAttribute("class", "rating-label");
+      e16.appendChild(document.createComment("g:text:9:open"));
+      e16.appendChild(document.createTextNode(String("Suggested answers (")));
+      e16.appendChild(document.createComment("g:text:9:close"));
+      e16.appendChild(document.createComment("g:text:10:open"));
+      e16.appendChild(document.createTextNode(String(len(rating.Suggestions))));
+      e16.appendChild(document.createComment("g:text:10:close"));
+      e16.appendChild(document.createComment("g:text:11:open"));
+      e16.appendChild(document.createTextNode(String(")")));
+      e16.appendChild(document.createComment("g:text:11:close"));
+      e15.appendChild(e16);
+      e15.appendChild(document.createComment("g:each:1:open"));
+      e15.appendChild(document.createComment("g:each:1:close"));
+    frag.appendChild(e15);
     return frag; },
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:10:open"));
-    frag.appendChild(document.createComment("g:if:10:close"));
     return frag; },
-      (region) => {   textLocal(region, "9", rating.GuildName);
-   },
-      (region) => {   ifBlockLocal(region, "10",
-      rating.GuildID != "",
+      (region) => {   textLocal(region, "9", "Suggested answers (");
+    textLocal(region, "10", len(rating.Suggestions));
+    textLocal(region, "11", ")");
+    const renderList1 = listLocal(region, "1", (suggestion, __i1) => {
+    const e0 = document.createElement("p");
+    e0.setAttribute("class", "rating-text");
+    const e1 = document.createElement("strong");
+    e1.appendChild(document.createComment("g:text:12:open"));
+    e1.appendChild(document.createTextNode(String(suggestion.UserName)));
+    e1.appendChild(document.createComment("g:text:12:close"));
+    e0.appendChild(e1);
+    e0.appendChild(document.createComment("g:if:10:open"));
+    e0.appendChild(document.createComment("g:if:10:close"));
+    const e2 = document.createElement("br");
+    e0.appendChild(e2);
+    e0.appendChild(document.createComment("g:text:15:open"));
+    e0.appendChild(document.createTextNode(String(suggestion.Suggestion)));
+    e0.appendChild(document.createComment("g:text:15:close"));
+    textLocal(e0, "12", suggestion.UserName);
+    ifBlockLocal(e0, "10",
+      suggestion.Created != "",
       () => { const frag = document.createDocumentFragment();
-      const e18 = document.createElement("code");
-      e18.appendChild(document.createComment("g:text:10:open"));
-      e18.appendChild(document.createTextNode(String(rating.GuildID)));
-      e18.appendChild(document.createComment("g:text:10:close"));
-    frag.appendChild(e18);
+    frag.appendChild(document.createComment("g:text:13:open"));
+    frag.appendChild(document.createTextNode(String(" · ")));
+    frag.appendChild(document.createComment("g:text:13:close"));
+    frag.appendChild(document.createComment("g:text:14:open"));
+    frag.appendChild(document.createTextNode(String(suggestion.Created)));
+    frag.appendChild(document.createComment("g:text:14:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
-      const e19 = document.createElement("span");
-      e19.setAttribute("class", "muted");
-      e19.appendChild(document.createTextNode("unknown guild"));
-    frag.appendChild(e19);
     return frag; },
-      (region) => {   textLocal(region, "10", rating.GuildID);
+      (region) => {   textLocal(region, "13", " · ");
+    textLocal(region, "14", suggestion.Created);
    },
       (region) => {  });
-   });
-    ifBlockLocal(node, "11",
-      rating.VoterID != "",
+    textLocal(e0, "15", suggestion.Suggestion);
+    return e0;
+  }, (node, suggestion, __i1) => {
+    textLocal(node, "12", suggestion.UserName);
+    ifBlockLocal(node, "10",
+      suggestion.Created != "",
       () => { const frag = document.createDocumentFragment();
-      const e20 = document.createElement("span");
-      e20.appendChild(document.createTextNode("Voter"));
-      const e21 = document.createElement("code");
-      e21.appendChild(document.createComment("g:text:11:open"));
-      e21.appendChild(document.createTextNode(String(rating.VoterID)));
-      e21.appendChild(document.createComment("g:text:11:close"));
-      e20.appendChild(e21);
+    frag.appendChild(document.createComment("g:text:13:open"));
+    frag.appendChild(document.createTextNode(String(" · ")));
+    frag.appendChild(document.createComment("g:text:13:close"));
+    frag.appendChild(document.createComment("g:text:14:open"));
+    frag.appendChild(document.createTextNode(String(suggestion.Created)));
+    frag.appendChild(document.createComment("g:text:14:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "13", " · ");
+    textLocal(region, "14", suggestion.Created);
+   },
+      (region) => {  });
+    textLocal(node, "15", suggestion.Suggestion);
+  });
+  renderList1(rating.Suggestions);
+   },
+      (region) => {  });
+    attrLocal(node, "1", rating.Link);
+    ifBlockLocal(node, "11",
+      rating.GuildName != "",
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:16:open"));
+    frag.appendChild(document.createTextNode(String(rating.GuildName)));
+    frag.appendChild(document.createComment("g:text:16:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:if:12:open"));
+    frag.appendChild(document.createComment("g:if:12:close"));
+    return frag; },
+      (region) => {   textLocal(region, "16", rating.GuildName);
+   },
+      (region) => {   ifBlockLocal(region, "12",
+      rating.GuildID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e20 = document.createElement("code");
+      e20.appendChild(document.createComment("g:text:17:open"));
+      e20.appendChild(document.createTextNode(String(rating.GuildID)));
+      e20.appendChild(document.createComment("g:text:17:close"));
     frag.appendChild(e20);
     return frag; },
       () => { const frag = document.createDocumentFragment();
+      const e21 = document.createElement("span");
+      e21.setAttribute("class", "muted");
+      e21.appendChild(document.createTextNode("unknown guild"));
+    frag.appendChild(e21);
     return frag; },
-      (region) => {   textLocal(region, "11", rating.VoterID);
+      (region) => {   textLocal(region, "17", rating.GuildID);
+   },
+      (region) => {  });
+   });
+    ifBlockLocal(node, "13",
+      rating.VoterID != "",
+      () => { const frag = document.createDocumentFragment();
+      const e22 = document.createElement("span");
+      e22.appendChild(document.createTextNode("Voter"));
+      const e23 = document.createElement("code");
+      e23.appendChild(document.createComment("g:text:18:open"));
+      e23.appendChild(document.createTextNode(String(rating.VoterID)));
+      e23.appendChild(document.createComment("g:text:18:close"));
+      e22.appendChild(e23);
+    frag.appendChild(e22);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "18", rating.VoterID);
    },
       (region) => {  });
   });

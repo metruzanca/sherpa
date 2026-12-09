@@ -811,12 +811,25 @@ func TestAdminRatingsPage(t *testing.T) {
 	if _, err := store.SetResponseRating(context.Background(), downID, "down", testUserTwo); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.SaveSuggestion(context.Background(), kb.AnswerSuggestion{
+		MessageID:  downID,
+		GuildID:    testGuildID,
+		ChannelID:  channelID,
+		UserID:     testUserID,
+		UserName:   "tester",
+		Question:   questions[downID],
+		Answer:     texts[downID],
+		Suggestion: "It should mention Galvanized Chamber.",
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	_, body := client.get("/admin/ratings")
 	for _, want := range []string{
 		"Helpful", "Not helpful", "Rated messages", "Test Server", upLink, downLink,
 		"What mods should I put on my rifle first?", "Why does my build not work?",
 		"Use Serration and Split Chamber first.", "This answer missed the point.",
+		"Suggested answers", "It should mention Galvanized Chamber.", "tester",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("ratings page missing %q:\n%s", want, body)

@@ -122,6 +122,7 @@ type Bot struct {
 	autocomplete *rateLimiter
 	explain      *rateLimiter
 	traceMessage *rateLimiter
+	suggest      *rateLimiter
 	sem          chan struct{}
 	health       *http.Server
 	commandMu    sync.Mutex
@@ -217,6 +218,7 @@ func New(token string, store *kb.Store, retriever *retrieve.Engine, ai *agent.Ag
 		autocomplete: newRateLimiter(250 * time.Millisecond),
 		explain:      newRateLimiter(10 * time.Second),
 		traceMessage: newRateLimiter(5 * time.Minute),
+		suggest:      newRateLimiter(10 * time.Second),
 		sem:          make(chan struct{}, cfg.MaxConcurrent),
 	}, nil
 }

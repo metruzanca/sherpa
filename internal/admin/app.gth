@@ -1207,6 +1207,21 @@ view RatingsPage(model RatingsModel) {
 										<p class="rating-text muted">(no text)</p>
 									}
 								</div>
+								if len(rating.Suggestions) > 0 {
+									<div class="rating-block">
+										<span class="rating-label">{ "Suggested answers (" }{ len(rating.Suggestions) }{ ")" }</span>
+										for _, suggestion := range rating.Suggestions {
+											<p class="rating-text">
+												<strong>{ suggestion.UserName }</strong>
+												if suggestion.Created != "" {
+													{ " · " }{ suggestion.Created }
+												}
+												<br />
+												{ suggestion.Suggestion }
+											</p>
+										}
+									</div>
+								}
 								<div class="rating-meta">
 									<a href={ rating.Link } target="_blank" rel="noopener">Open in Discord</a>
 									<span>

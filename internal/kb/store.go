@@ -222,6 +222,7 @@ func (s *Store) migrate() error {
 		{sql: schemaDocumentBuildSQL},
 		{sql: schemaDocumentCreditSQL},
 		{sql: schemaDebugTracesSQL},
+		{sql: schemaAnswerSuggestionsSQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -551,6 +552,27 @@ ALTER TABLE documents ADD COLUMN build INTEGER NOT NULL DEFAULT 0;
 
 const schemaDocumentCreditSQL = `
 ALTER TABLE documents ADD COLUMN credit TEXT NOT NULL DEFAULT '';
+`
+
+// schemaAnswerSuggestionsSQL stores one suggested correction per user and
+// answer. A resubmit replaces that user's text so the admin sees one row per
+// person, while every submission still posts to the channel.
+const schemaAnswerSuggestionsSQL = `
+CREATE TABLE answer_suggestions (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	message_id TEXT NOT NULL,
+	guild_id TEXT NOT NULL DEFAULT '',
+	channel_id TEXT NOT NULL DEFAULT '',
+	user_id TEXT NOT NULL,
+	user_name TEXT NOT NULL DEFAULT '',
+	question TEXT NOT NULL DEFAULT '',
+	answer TEXT NOT NULL DEFAULT '',
+	suggestion TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL,
+	UNIQUE(message_id, user_id)
+);
+CREATE INDEX idx_answer_suggestions_message ON answer_suggestions(message_id);
 `
 
 // schemaDebugTracesSQL stores one debugging record per answer message so a
