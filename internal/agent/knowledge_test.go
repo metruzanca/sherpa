@@ -101,6 +101,18 @@ func TestModelRetrievalSearchesBeforeAnswering(t *testing.T) {
 	if len(resp.Retrieved) == 0 {
 		t.Fatal("response did not record retrieved text")
 	}
+	var event *ToolEvent
+	for i := range resp.ToolEvents {
+		if resp.ToolEvents[i].Name == "search_facts" {
+			event = &resp.ToolEvents[i]
+		}
+	}
+	if event == nil {
+		t.Fatal("response did not record the search tool event")
+	}
+	if event.Query != "Serration" || event.Facts != 1 || len(event.Sources) != 1 || event.Sources[0].Title != "Serration" {
+		t.Fatalf("tool event = %+v", event)
+	}
 }
 
 func TestModelRetrievalNudgesForGuidance(t *testing.T) {

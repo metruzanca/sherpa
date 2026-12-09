@@ -66,6 +66,29 @@ type SearchResult struct {
 	Deprecated []kb.DeprecatedPage
 }
 
+// SourceRef is one source a tool retrieved. Tracing keeps these so a
+// model-mode answer can be explained without re-running the search.
+type SourceRef struct {
+	Title   string
+	Heading string
+	URL     string
+	Lane    string
+}
+
+// ToolEvent is one tool call made during an answer. It carries only what a
+// trace needs; memory arguments are never recorded.
+type ToolEvent struct {
+	Name     string
+	Round    int
+	Duration time.Duration
+	Query    string
+	Lane     string
+	Facts    int
+	Guidance int
+	Sources  []SourceRef
+	Error    bool
+}
+
 // Searcher runs one retrieval lane on demand and reads a page by title. It is
 // the model-driven path: the agent asks for what it needs instead of receiving
 // a fixed pack chosen before it saw the question.
@@ -165,6 +188,7 @@ type Response struct {
 	GuidanceTitles []string
 	Retrieved      []string
 	ToolNames      []string
+	ToolEvents     []ToolEvent
 	Searched       bool
 }
 
@@ -239,6 +263,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	}
 
 	var sources, guidanceTitles, retrieved, toolNames []string
+	var toolEvents []ToolEvent
 	if req.CollectSources {
 		for _, chunk := range req.Facts {
 			sources = append(sources, chunk.Title)
@@ -297,19 +322,33 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 					ToolCallID: call.ID,
 				})
 				toolCalls++
+				toolEvents = append(toolEvents, ToolEvent{Name: call.Function.Name, Round: round, Error: true})
 				continue
 			}
 			toolNames = append(toolNames, call.Function.Name)
+			started := time.Now()
 			content, allowedURLs, meta := a.runToolMeta(ctx, req, call)
+			event := ToolEvent{
+				Name:     call.Function.Name,
+				Round:    round,
+				Duration: time.Since(started),
+				Error:    toolFailed(content),
+			}
 			if isSearchTool(call.Function.Name) {
 				searched = true
+				event.Query = meta.query
+				event.Lane = meta.lane
+				event.Facts = meta.factCount
+				event.Guidance = meta.guidanceCount
+				event.Sources = meta.refs
 			}
+			toolEvents = append(toolEvents, event)
 			if call.Function.Name == "search_guidance" {
 				guidanceSearched = true
 			}
 			if req.CollectSources {
 				sources = append(sources, meta.titles...)
-				guidanceTitles = append(guidanceTitles, meta.guidance...)
+				guidanceTitles = append(guidanceTitles, meta.guidanceTitles...)
 				retrieved = append(retrieved, meta.texts...)
 			}
 			if isMemoryTool(call.Function.Name) && !toolFailed(content) {
@@ -376,6 +415,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			GuidanceTitles: uniqueStrings(guidanceTitles),
 			Retrieved:      retrieved,
 			ToolNames:      toolNames,
+			ToolEvents:     toolEvents,
 		}, nil
 	}
 
@@ -431,6 +471,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 					GuidanceTitles: uniqueStrings(guidanceTitles),
 					Retrieved:      retrieved,
 					ToolNames:      toolNames,
+					ToolEvents:     toolEvents,
 					Searched:       searched,
 				}, nil
 			}
@@ -462,6 +503,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 		GuidanceTitles: uniqueStrings(guidanceTitles),
 		Retrieved:      retrieved,
 		ToolNames:      toolNames,
+		ToolEvents:     toolEvents,
 		Searched:       searched,
 	}, nil
 }

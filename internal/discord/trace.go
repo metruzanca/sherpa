@@ -39,7 +39,23 @@ type traceRecord struct {
 	Weak       bool               `json:"weak"`
 	Myth       bool               `json:"myth"`
 	Warnings   []string           `json:"warnings,omitempty"`
+	Model      bool               `json:"model,omitempty"`
+	Tools      []traceTool        `json:"tools,omitempty"`
 	Response   traceResponse      `json:"response"`
+}
+
+// traceTool is one tool call the agent made. Model mode does its retrieval
+// inside the tool loop, so this is where its sources appear in a trace.
+type traceTool struct {
+	Name       string   `json:"name"`
+	Round      int      `json:"round"`
+	DurationMS int64    `json:"duration_ms,omitempty"`
+	Query      string   `json:"query,omitempty"`
+	Lane       string   `json:"lane,omitempty"`
+	Facts      int      `json:"facts,omitempty"`
+	Guidance   int      `json:"guidance,omitempty"`
+	Sources    []string `json:"sources,omitempty"`
+	Error      bool     `json:"error,omitempty"`
 }
 
 type traceFact struct {
@@ -149,6 +165,11 @@ func (b *Bot) serveTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd) 
 		return
 	}
 
+	if b.modelRetrieval() {
+		b.sendTraceText(s, r, "No stored trace for that answer. Model-mode searches cannot be replayed; ask again and react to the new answer.")
+		return
+	}
+
 	question, _ := b.questionBehind(ctx, s, r.ChannelID, message)
 	if strings.TrimSpace(question) == "" {
 		b.sendTraceText(s, r, "I can't reconstruct the question behind that answer.")
@@ -180,7 +201,7 @@ func (b *Bot) serveTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd) 
 	subjects := b.replaySubjects(ctx, trace, result)
 	answer := normalizeChatLinks(message.Content)
 	verdict := classifyResult(answer, agent.IsRefusal(message.Content), result, subjects)
-	record := buildTraceRecord(prompt, query, factType, result, trace, nil, subjects, verdict)
+	record := buildTraceRecord(prompt, query, factType, result, trace, nil, subjects, verdict, false)
 	b.sendTraceEmbed(s, r, traceEmbed(record, false))
 	log.Info("answer traced",
 		"guild", r.GuildID,
@@ -224,8 +245,15 @@ func (b *Bot) saveTrace(guildID, channelID, question, query, factType string, re
 	}
 	answer := strings.TrimSpace(response.Text)
 	subjects := subjectsFromRetrieval(trace, result)
-	verdict := classifyResult(answer, response.Refused, result, subjects)
-	record := buildTraceRecord(question, query, factType, result, trace, response, subjects, verdict)
+	verdict := diagnose.Verdict{}
+	if b.modelRetrieval() {
+		facts, guidance, urls := modelToolCounts(response)
+		markRetrieved(subjects, response)
+		verdict = classifyCounts(answer, response.Refused, facts, guidance, len(result.Items), urls, subjects)
+	} else {
+		verdict = classifyResult(answer, response.Refused, result, subjects)
+	}
+	record := buildTraceRecord(question, query, factType, result, trace, response, subjects, verdict, b.modelRetrieval())
 	payload, err := json.Marshal(record)
 	if err != nil {
 		log.Warn("cannot encode debug trace", "err", err, "guild", guildID, "message", message.ID)
@@ -265,7 +293,7 @@ func (b *Bot) storedTrace(ctx context.Context, messageID string) (traceRecord, b
 	return record, true, nil
 }
 
-func buildTraceRecord(question, query, factType string, result retrieve.Result, trace *retrieve.Trace, response *agent.Response, subjects []diagnose.Subject, verdict diagnose.Verdict) traceRecord {
+func buildTraceRecord(question, query, factType string, result retrieve.Result, trace *retrieve.Trace, response *agent.Response, subjects []diagnose.Subject, verdict diagnose.Verdict, model bool) traceRecord {
 	record := traceRecord{
 		Question:   question,
 		Query:      query,
@@ -276,6 +304,7 @@ func buildTraceRecord(question, query, factType string, result retrieve.Result, 
 		Trace:      trace,
 		Weak:       result.Weak,
 		Myth:       result.Myth,
+		Model:      model,
 		Warnings:   append([]string(nil), result.Warnings...),
 	}
 	for _, fact := range result.Facts {
@@ -294,6 +323,22 @@ func buildTraceRecord(question, query, factType string, result retrieve.Result, 
 		record.Deprecated = append(record.Deprecated, tracePage{Title: page.Title, SupersededBy: page.SupersededBy})
 	}
 	if response != nil {
+		for _, event := range response.ToolEvents {
+			tool := traceTool{
+				Name:       event.Name,
+				Round:      event.Round,
+				DurationMS: event.Duration.Milliseconds(),
+				Query:      event.Query,
+				Lane:       event.Lane,
+				Facts:      event.Facts,
+				Guidance:   event.Guidance,
+				Error:      event.Error,
+			}
+			for _, source := range event.Sources {
+				tool.Sources = append(tool.Sources, source.Title)
+			}
+			record.Tools = append(record.Tools, tool)
+		}
 		record.Response = traceResponse{
 			Links:            response.Links,
 			InvalidLinks:     response.InvalidLinks,
@@ -316,15 +361,63 @@ func classifyResult(answer string, refused bool, result retrieve.Result, subject
 			sourceURLs = append(sourceURLs, fact.URL)
 		}
 	}
+	return classifyCounts(answer, refused, len(result.Facts), len(result.Guidance), len(result.Items), sourceURLs, subjects)
+}
+
+// classifyCounts is classifyResult with counts supplied by the caller. Model
+// mode has no pre-retrieved result, so its counts come from the tool events.
+func classifyCounts(answer string, refused bool, facts, guidance, items int, sourceURLs []string, subjects []diagnose.Subject) diagnose.Verdict {
 	return diagnose.Classify(diagnose.Input{
 		Answer:     answer,
 		Refused:    refused,
-		Facts:      len(result.Facts),
-		Guidance:   len(result.Guidance),
-		Items:      len(result.Items),
+		Facts:      facts,
+		Guidance:   guidance,
+		Items:      items,
 		SourceURLs: sourceURLs,
 		Subjects:   subjects,
 	})
+}
+
+// modelToolCounts sums what the agent's searches returned, so a model-mode
+// trace classifies from the same evidence an auto trace uses.
+func modelToolCounts(response *agent.Response) (int, int, []string) {
+	if response == nil {
+		return 0, 0, nil
+	}
+	facts, guidance := 0, 0
+	var urls []string
+	for _, event := range response.ToolEvents {
+		for _, source := range event.Sources {
+			if source.Lane == "guidance" {
+				guidance++
+			} else {
+				facts++
+			}
+			if source.URL != "" {
+				urls = append(urls, source.URL)
+			}
+		}
+	}
+	return facts, guidance, urls
+}
+
+// markRetrieved flags subjects the agent actually searched. In model mode the
+// pre-model result is identity-only, so retrieval lives in the tool events.
+func markRetrieved(subjects []diagnose.Subject, response *agent.Response) {
+	if response == nil {
+		return
+	}
+	retrieved := make(map[string]bool)
+	for _, event := range response.ToolEvents {
+		for _, source := range event.Sources {
+			retrieved[strings.ToLower(strings.TrimSpace(source.Title))] = true
+		}
+	}
+	for i := range subjects {
+		if retrieved[strings.ToLower(strings.TrimSpace(subjects[i].Name))] {
+			subjects[i].Retrieved = true
+		}
+	}
 }
 
 // subjectsFromRetrieval builds the classifier input at answer time. It does no
@@ -507,6 +600,9 @@ func traceEmbed(record traceRecord, captured bool) *discordgo.MessageEmbed {
 		Name:  "Run",
 		Value: embedList([]string{traceRunLine(record)}),
 	})
+	if field := traceToolField(record); field != nil {
+		embed.Fields = append(embed.Fields, field)
+	}
 	if field := traceSourceField(verdict.Source); field != nil {
 		embed.Fields = append(embed.Fields, field)
 	}
@@ -557,7 +653,11 @@ func traceQueryField(record traceRecord) *discordgo.MessageEmbedField {
 }
 
 func traceRunLine(record traceRecord) string {
-	parts := []string{"fact_type=" + record.FactType}
+	mode := "auto"
+	if record.Model {
+		mode = "model"
+	}
+	parts := []string{"mode=" + mode, "fact_type=" + record.FactType}
 	parts = append(parts, "guidance="+onOff(record.Trace != nil && record.Trace.UseGuidance))
 	parts = append(parts, "vector="+onOff(record.Trace != nil && record.Trace.Embedded))
 	parts = append(parts, "weak="+onOff(record.Weak))
@@ -572,6 +672,41 @@ func traceRunLine(record traceRecord) string {
 		parts = append(parts, fmt.Sprintf("tokens=%d", record.Response.TotalTokens))
 	}
 	return strings.Join(parts, "  ")
+}
+
+// traceToolField lists the agent's tool calls. In model mode this is the only
+// place the searches show up, because no retrieval ran before the model.
+func traceToolField(record traceRecord) *discordgo.MessageEmbedField {
+	if len(record.Tools) == 0 {
+		return nil
+	}
+	rows := make([]string, 0, len(record.Tools))
+	for _, tool := range record.Tools {
+		line := fmt.Sprintf("r%d  %s", tool.Round+1, tool.Name)
+		if tool.Lane != "" {
+			line += "  " + tool.Lane
+		}
+		if tool.Facts > 0 || tool.Guidance > 0 {
+			line += fmt.Sprintf("  %df/%dg", tool.Facts, tool.Guidance)
+		}
+		if tool.DurationMS > 0 {
+			line += fmt.Sprintf("  %dms", tool.DurationMS)
+		}
+		if tool.Error {
+			line += "  error"
+		}
+		if tool.Query != "" {
+			line += "\n  q: " + truncateText(tool.Query, 120)
+		}
+		if len(tool.Sources) > 0 {
+			line += "\n  " + truncateText(strings.Join(tool.Sources, "; "), 200)
+		}
+		rows = append(rows, line)
+	}
+	if len(rows) > 6 {
+		rows = rows[:6]
+	}
+	return &discordgo.MessageEmbedField{Name: "Tools", Value: codeBlock(rows)}
 }
 
 func traceGuideField(record traceRecord) *discordgo.MessageEmbedField {

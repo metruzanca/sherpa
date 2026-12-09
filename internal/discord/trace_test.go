@@ -112,6 +112,40 @@ func TestTraceEmbedShowsSource(t *testing.T) {
 	}
 }
 
+func TestTraceEmbedShowsModelTools(t *testing.T) {
+	record := traceRecord{
+		Question: "What does Serration do?",
+		FactType: "items",
+		Model:    true,
+		Tools: []traceTool{{
+			Name:       "search_facts",
+			Round:      0,
+			DurationMS: 120,
+			Query:      "Serration",
+			Lane:       "facts",
+			Facts:      1,
+			Sources:    []string{"Serration"},
+		}},
+		Verdict: diagnose.Verdict{Sentence: "The corpus covers Serration."},
+	}
+	embed := traceEmbed(record, true)
+	var tools, run string
+	for _, field := range embed.Fields {
+		switch field.Name {
+		case "Tools":
+			tools = field.Value
+		case "Run":
+			run = field.Value
+		}
+	}
+	if !strings.Contains(tools, "search_facts") || !strings.Contains(tools, "Serration") {
+		t.Fatalf("tools field = %q", tools)
+	}
+	if !strings.Contains(run, "mode=model") {
+		t.Fatalf("run field = %q", run)
+	}
+}
+
 func TestReplaySubjects(t *testing.T) {
 	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
 	if err != nil {

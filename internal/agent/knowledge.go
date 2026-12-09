@@ -38,9 +38,14 @@ type pageArgs struct {
 // model actually retrieved. It costs nothing on the Discord path, which leaves
 // CollectSources off.
 type searchMeta struct {
-	titles   []string
-	guidance []string
-	texts    []string
+	query          string
+	lane           string
+	factCount      int
+	guidanceCount  int
+	titles         []string
+	guidanceTitles []string
+	texts          []string
+	refs           []SourceRef
 }
 
 // runSearch runs one knowledge lane for the model. The URLs it returns join
@@ -101,6 +106,10 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 			result.Facts = mergeFacts(result.Facts, baseline.Facts, maxMergedFacts)
 		}
 	}
+	meta.query = args.Query
+	meta.lane = lane
+	meta.factCount = len(result.Facts)
+	meta.guidanceCount = len(result.Guidance)
 	log.Debug("knowledge search", "lane", lane, "fact_type", factType, "facts", len(result.Facts), "guidance", len(result.Guidance))
 
 	urls := make([]string, 0, len(result.Facts)+len(result.Guidance))
@@ -119,8 +128,9 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 				"text":      escapePrompt(truncateText(guide.Text, guidanceTextChars)),
 			})
 			meta.titles = append(meta.titles, guide.Title)
-			meta.guidance = append(meta.guidance, guide.Title)
+			meta.guidanceTitles = append(meta.guidanceTitles, guide.Title)
 			meta.texts = append(meta.texts, guide.Text)
+			meta.refs = append(meta.refs, SourceRef{Title: guide.Title, URL: guide.URL, Lane: "guidance"})
 			if cite && guide.URL != "" {
 				urls = append(urls, guide.URL)
 			}
@@ -138,6 +148,7 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 			})
 			meta.titles = append(meta.titles, chunk.Title)
 			meta.texts = append(meta.texts, chunk.Text)
+			meta.refs = append(meta.refs, SourceRef{Title: chunk.Title, Heading: chunk.Heading, URL: chunk.URL, Lane: "facts"})
 			if cite && chunk.URL != "" {
 				urls = append(urls, chunk.URL)
 			}
