@@ -183,13 +183,18 @@ func TestRivenRulesPresent(t *testing.T) {
 		"grade_riven",
 		"22 October 2026",
 		"every option",
-		"lock a stat as soon as it is good",
+		"keep it and stop there",
+		"Only discuss locking",
+		"Rolls & Resources sheet in full",
 		"more than one opinion",
 		"compensate",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q", want)
 		}
+	}
+	if strings.Contains(prompt, "lock a stat as soon as it is good") {
+		t.Fatal("prompt still tells the model to lock a finished roll")
 	}
 }
 
