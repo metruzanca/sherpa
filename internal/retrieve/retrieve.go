@@ -23,7 +23,6 @@ type Config struct {
 	PerDocument      int
 	GuidanceMinScore float64
 	GuidanceMaxChars int
-	WeakScore        float64
 	EmbeddingTimeout time.Duration
 	DisableVector    bool
 }
@@ -76,7 +75,6 @@ type Trace struct {
 	Facts       []TraceHit
 	Items       []string
 	Warnings    []string
-	Weak        bool
 }
 
 // TraceHit is one chunk a lane considered, with the score that decided it.
@@ -98,7 +96,6 @@ type Result struct {
 	// only the title and replacement are carried, so the answer can say the
 	// page is retired without quoting it.
 	Deprecated []kb.DeprecatedPage
-	Weak       bool
 	// Myth marks a question about one of the in-world jokes. The answer
 	// comes from its fact_type: myth guide only, never from facts or item data.
 	Myth     bool
@@ -133,9 +130,6 @@ func New(store *kb.Store, embedder llm.Embedder, cfg Config) *Engine {
 	if cfg.GuidanceMaxChars <= 0 {
 		cfg.GuidanceMaxChars = 5000
 	}
-	if cfg.WeakScore <= 0 {
-		cfg.WeakScore = 0.008
-	}
 	if cfg.EmbeddingTimeout <= 0 {
 		cfg.EmbeddingTimeout = 3 * time.Second
 	}
@@ -158,7 +152,6 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 		trace.FactType = opts.factType
 		defer func() {
 			trace.Warnings = append([]string(nil), result.Warnings...)
-			trace.Weak = result.Weak
 		}()
 	}
 	intent := detectQueryIntent(opts.query)
@@ -386,7 +379,6 @@ func (e *Engine) search(ctx context.Context, opts searchOptions) (Result, error)
 		trace.Embedded = len(queryVector) > 0
 	}
 
-	result.Weak = len(result.Facts) == 0 || kb.TopRelevance(result.Facts) < e.Config.WeakScore
 	return result, nil
 }
 

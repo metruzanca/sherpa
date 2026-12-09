@@ -188,9 +188,6 @@ func TestRetrieveGuidanceDrivesFacts(t *testing.T) {
 			t.Fatalf("guidance leaked into facts: %#v", fact)
 		}
 	}
-	if result.Weak {
-		t.Fatal("expected a confident result")
-	}
 }
 
 func TestRetrieveMetaKeepsGuidanceOnly(t *testing.T) {
@@ -226,9 +223,6 @@ func TestRetrieveMetaKeepsGuidanceOnly(t *testing.T) {
 	}
 	if len(result.Facts) != 0 {
 		t.Fatalf("meta questions must not carry facts, got %#v", result.Facts)
-	}
-	if result.Weak {
-		t.Fatal("expected a confident result")
 	}
 }
 

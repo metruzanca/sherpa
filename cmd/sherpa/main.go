@@ -1374,7 +1374,6 @@ func newRetriever(store *kb.Store, key string) *retrieve.Engine {
 		PerDocument:      config.Int("RETRIEVAL_PER_DOCUMENT"),
 		GuidanceMinScore: config.Float64("GUIDANCE_MIN_SCORE"),
 		GuidanceMaxChars: config.Int("GUIDANCE_MAX_CHARS"),
-		WeakScore:        config.Float64("RETRIEVAL_WEAK_SCORE"),
 		EmbeddingTimeout: time.Duration(config.Int("EMBEDDING_TIMEOUT_SECONDS")) * time.Second,
 		DisableVector:    !config.Bool("RETRIEVAL_VECTOR"),
 	})
