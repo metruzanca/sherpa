@@ -62,9 +62,9 @@ Watch for this with damage buffs that add an element. A large Viral bonus can sk
 
 ## Beam weapons turn multishot into status damage
 
-Continuous weapons do not fire extra pellets. Additional beams merge into one damage tick whose damage and status chance are the sum of the beams, so multishot multiplies status chance and then multiplies every damage-over-time proc again. Critical chance stays at a single beam's value.
+Continuous weapons do not fire extra pellets. Additional beams merge into one tick whose damage and status chance are the sum of the beams, so multishot multiplies status chance and then multiplies every damage-over-time proc again. Crit chance stays at one beam's value.
 
-That is why multishot is worth more on a beam than on a rifle, and why status damage mods scale the same tick a third time. Forced procs are applied after the merge, so they do not get the double benefit.
+That is why multishot is worth more on a beam than on a rifle, and why status damage mods scale the same tick a third time. Forced procs apply after the merge, so they miss the double benefit. A low status chance on the card is not disqualifying on a beam; multishot raises the merged tick's status chance.
 
 ## Faction mods double dip on damage over time
 A faction damage mod, like Bane of Grineer, multiplies the hit and multiplies the proc again. On a 100 damage weapon with +30% Bane, the hit deals 130, and the Slash proc deals 130 x 0.35 x 1.3 per tick.

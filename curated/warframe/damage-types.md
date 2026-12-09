@@ -17,7 +17,7 @@ related_pages:
 
 ## Physical damage cannot be added, only boosted
 
-Impact, Puncture and Slash are the physical types, called IPS. A weapon that does not already deal one of them cannot gain it from a mod. A physical mod only raises the share the weapon already has, so on a weapon that is 60% Puncture a 90% Puncture mod adds much less than 90%.
+Impact, Puncture and Slash are the physical types, called IPS. A weapon cannot gain one from a mod. A physical mod only raises the share the weapon already has, so a 90% Puncture mod on a 60% Puncture weapon adds much less than 90%.
 
 Elemental mods are the opposite. A primary element applies at full value even when the weapon has none of it. That is why elemental mods are the flexible choice for raw damage.
 
@@ -42,13 +42,13 @@ The first two primary elements in slot order combine, then the next two. Slot or
 
 To get Viral plus Heat, put Cold and Toxin in the earliest slots and Heat after them. Put Heat first and you get Blast plus Toxin instead.
 
-A third mod of an element already in a combo boosts that combo rather than making a new instance of the primary.
+A third mod of an element already in a combo boosts that combo, not a new instance.
 
 ## A weapon's innate element sits at the end of the order
 
-Innate elemental damage counts as a slot after every mod, so by default it combines with the last uncombined element. An equipped mod of the same element pulls the innate element earlier.
+Innate elemental damage counts as a slot after every mod, so it combines with the last uncombined element. An equipped mod of the same element pulls the innate element earlier.
 
-A weapon that already has a secondary element, like an Ogris with Blast, keeps it. Basic elemental mods combine independently and never merge into that innate secondary.
+A weapon with an innate secondary element, like an Ogris with Blast, keeps it. Basic elemental mods never merge into that innate secondary.
 
 ## Slash, Impact and Puncture status
 
@@ -60,7 +60,9 @@ Puncture weakens the target: 40% less damage dealt and +5% crit chance received 
 
 ## Heat burns and strips armor, Toxin bypasses shields
 
-Heat procs Ignite: 50% of base damage per second for 6 seconds after a 1 second delay, panics the target for 4 seconds, and strips up to 50% of its armor. It has no stack limit.
+Heat procs Ignite: 50% of base damage per second for 6 seconds after a 1 second delay, panics the target for 4 seconds, and strips up to 50% of its armor.
+
+Heat procs combine into one damage tick. Each new proc adds damage and refreshes every stack already on the target, so the burn has no stack limit while you reapply inside its 6 second duration. One Heat mod is worth a slot beside Corrosive.
 
 Toxin procs Poison, a damage over time that bypasses shields and hits health directly. That is why Toxin is the Corpus answer.
 
@@ -86,4 +88,4 @@ Radiation makes enemies attack their allies with +100% damage, up to +550% at 10
 
 Viral plus Heat is the fallback on almost any gun. Viral multiplies health damage and Heat strips armor and adds a DoT, so the pair works across factions.
 
-Switch when the enemy has an obvious answer. Corrosive plus Heat for armored Grineer at high level, Toxin or Magnetic for Corpus shields and Overguard, and Slash procs when the weapon already deals mostly Slash.
+Switch when the enemy has an obvious answer: Corrosive plus Heat for armored Grineer at high level, Toxin or Magnetic for Corpus shields and Overguard, and Slash when the weapon already deals mostly Slash.

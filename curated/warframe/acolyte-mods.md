@@ -49,6 +49,8 @@ It gives +120% crit damage, which is exactly what Vital Sense gives, so it is no
 
 Critical Delay for rifles, Creeping Bullseye for pistols, Critical Deceleration for shotguns. Each gives a flat +200% crit chance at the cost of 20% fire rate.
 
+Critical Deceleration is the crit chance mod on any shotgun that clears the crit bar. Blunderbuss gives +90% and cannot be equipped with it, so the two are a straight choice, and the 200% wins. At 20% base crit chance and 2x crit damage, the +200% takes the weapon from 20% to 60% crit, and the 20% fire rate loss is smaller than that gain. The penalty is the price of the crit chance, not a reason to leave the mod off. If the shotgun is not a crit weapon, skip it.
+
 You cannot equip Critical Delay alongside Point Strike, but compare the choice anyway. A flat +200% beats +135% that only turns on after a weak point hit while aiming. On a crit weapon the Corrupted mod is the straightforward answer, and the plain unconditional mod is the no-penalty answer.
 
 ## Do not throw out the rest of the Acolyte pool

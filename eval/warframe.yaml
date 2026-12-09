@@ -74,6 +74,13 @@ questions:
     expect_terms: [critical chance]
     max_chars: 500
 
+  - id: critical-deceleration-crit-shotgun
+    question: Should I use Critical Deceleration on a crit shotgun?
+    fact_type: builds
+    expect_guidance: [Acolyte Mods, Modding Weapons]
+    answer_terms: [200]
+    max_chars: 700
+
   - id: reinforcing-stomp
     question: What does Reinforcing Stomp do?
     fact_type: items
@@ -294,6 +301,20 @@ questions:
     expect_sources: [Arcane Energize]
     expect_terms: [energy]
     max_chars: 500
+
+  - id: primary-crux-stats
+    question: Is Primary Crux good on a beam shotgun?
+    fact_type: builds
+    expect_guidance: [Primary Crux]
+    answer_terms: [status chance]
+    max_chars: 800
+
+  - id: primary-crux-stacking
+    question: How hard is it to keep Primary Crux stacked?
+    fact_type: builds
+    expect_guidance: [Primary Crux]
+    answer_terms: [refresh]
+    max_chars: 700
 
   - id: smeeta-kavat
     question: What is a Smeeta Kavat?
@@ -894,6 +915,19 @@ questions:
     answer_terms: [armor]
     max_chars: 700
 
+  - id: damage-heat-stack-refresh
+    question: Do multiple Heat procs stack and refresh each other?
+    fact_type: mechanics
+    answer_terms: [refresh]
+    max_chars: 700
+
+  - id: damage-heat-single-element
+    question: Why is one Heat mod worth a slot on a Corrosive build?
+    fact_type: builds
+    expect_guidance: [Modding Weapons, Damage Types and Status Effects]
+    answer_terms: [armor]
+    max_chars: 800
+
   - id: damage-element-order
     question: How should I order elemental mods on a weapon?
     fact_type: mechanics
@@ -921,6 +955,13 @@ questions:
     expect_guidance: [Damage Scaling]
     answer_terms: [tier]
     max_chars: 800
+
+  - id: beam-low-status-chance
+    question: Is a low status chance bad on a beam weapon?
+    fact_type: builds
+    expect_guidance: [Damage Scaling]
+    answer_terms: [multishot]
+    max_chars: 700
 
   - id: damage-faction-double-dip
     question: Should I use faction mods on a slash build?
@@ -1135,6 +1176,14 @@ questions:
     answer_terms: [crux, ammo efficiency]
     max_chars: 900
 
+  - id: riven-finished-roll-keep
+    question: My riven already has Multishot and Crit Damage. Should I keep it or lock those stats?
+    fact_type: builds
+    expect_guidance: [Rivens, Riven Rolling]
+    answer_terms: [keep]
+    forbid_terms: [as soon as it lands, splice one]
+    max_chars: 700
+
   - id: riven-lock-shape
     question: Does locking a stat on a riven lock its shape?
     fact_type: builds
@@ -1152,7 +1201,7 @@ questions:
   - id: riven-ammo-crux
     question: Does an ammo efficiency roll on a riven matter with Primary Crux?
     fact_type: builds
-    expect_guidance: [Riven Breakpoints]
+    expect_guidance: [Riven Breakpoints, Primary Crux]
     answer_terms: [cap]
     max_chars: 600
 
