@@ -117,6 +117,7 @@ func TestRunKeepsOrderAcrossConcurrency(t *testing.T) {
 	}
 	// Timing differs by definition; compare everything else.
 	sequential.DurationMS, parallel.DurationMS = 0, 0
+	sequential.WallMS, parallel.WallMS = 0, 0
 	for i := range sequential.Results {
 		sequential.Results[i].DurationMS = 0
 		parallel.Results[i].DurationMS = 0
