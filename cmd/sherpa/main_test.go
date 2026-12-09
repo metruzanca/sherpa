@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -31,6 +33,43 @@ func TestRefreshInterval(t *testing.T) {
 		if got := refreshInterval(tc.hours); got != tc.want {
 			t.Fatalf("refreshInterval(%d) = %s, want %s", tc.hours, got, tc.want)
 		}
+	}
+}
+
+func TestKnowledgeSearcherPageHidesNewswire(t *testing.T) {
+	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	for _, source := range []kb.SourceRecord{
+		{ID: "wiki", Name: "Wiki", Kind: "mediawiki", Role: "facts"},
+		{ID: "news", Name: "News", Kind: "mediawiki", Role: "news"},
+	} {
+		if err := store.UpsertSource(ctx, source); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert := func(sourceID, title, role string) {
+		doc := kb.Document{SourceID: sourceID, ExternalID: title, Title: title, ContentHash: title, FactType: role, Role: role}
+		chunks := []kb.ChunkInput{{Heading: title + " > Overview", Text: title + " text", ContentHash: title}}
+		if _, err := store.UpsertDocument(ctx, doc, chunks, [][]float32{{1, 0, 0}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert("wiki", "Serration", "facts")
+	insert("news", "Update 33", "news")
+
+	searcher := &knowledgeSearcher{store: store}
+	if chunks, err := searcher.Page(ctx, "Update 33", ""); err != nil || len(chunks) != 0 {
+		t.Fatalf("news page should be hidden, got %d chunks err=%v", len(chunks), err)
+	}
+	if chunks, err := searcher.Page(ctx, "Update 33", "news"); err != nil || len(chunks) != 0 {
+		t.Fatalf("news role should still be hidden from read_page, got %d chunks err=%v", len(chunks), err)
+	}
+	if chunks, err := searcher.Page(ctx, "Serration", ""); err != nil || len(chunks) != 1 {
+		t.Fatalf("facts page should be readable, got %d chunks err=%v", len(chunks), err)
 	}
 }
 
