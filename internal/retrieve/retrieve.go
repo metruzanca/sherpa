@@ -67,7 +67,7 @@ type searchOptions struct {
 }
 
 // Trace records one retrieval for diagnosis. It is filled only when the caller
-// passes Options.Trace, so the answer path pays no cost.
+// passes a Trace, so the answer path pays no cost.
 type Trace struct {
 	Query         string
 	FactQuery     string

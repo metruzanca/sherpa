@@ -172,10 +172,9 @@ type Response struct {
 	MemoryWrites  int
 	Refused       bool
 	RefusalReason string
-	// Sources and GuidanceTitles list what the answer actually retrieved. In
-	// auto mode they mirror the pre-retrieved pack; in model mode they come
-	// from the search tools. Retrieved holds the text behind them so eval can
-	// check whether a term was available, not only present in the answer.
+	// Sources and GuidanceTitles list what the answer actually retrieved
+	// through its search tools. Retrieved holds the text behind them so eval
+	// can check whether a term was available, not only present in the answer.
 	Sources        []string
 	GuidanceTitles []string
 	Retrieved      []string

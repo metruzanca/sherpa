@@ -316,8 +316,8 @@ func modelToolCounts(response *agent.Response) (int, int, []string) {
 	return facts, guidance, urls
 }
 
-// markRetrieved flags subjects the agent actually searched. In model mode the
-// pre-model result is identity-only, so retrieval lives in the tool events.
+// markRetrieved flags subjects the agent actually searched. The pre-model
+// result is identity-only, so retrieval lives in the tool events.
 func markRetrieved(subjects []diagnose.Subject, response *agent.Response) {
 	if response == nil {
 		return
@@ -536,8 +536,8 @@ func traceRunLine(record traceRecord) string {
 	return strings.Join(parts, "  ")
 }
 
-// traceToolField lists the agent's tool calls. In model mode this is the only
-// place the searches show up, because no retrieval ran before the model.
+// traceToolField lists the agent's tool calls. This is the only place the
+// searches show up, because no retrieval runs before the model.
 func traceToolField(record traceRecord) *discordgo.MessageEmbedField {
 	if len(record.Tools) == 0 {
 		return nil
