@@ -175,6 +175,108 @@ func TestPicksNoFamily(t *testing.T) {
 	}
 }
 
+func TestStatWeaponsWeakpointDamage(t *testing.T) {
+	svc := testService(t)
+	report, err := svc.StatWeapons(StatWeaponsRequest{Stat: "WPD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.StatID != "weakpointDamage" {
+		t.Errorf("stat id = %s", report.StatID)
+	}
+	if report.Total != 3 || report.Count != 3 {
+		t.Fatalf("total = %d, count = %d; want 3", report.Total, report.Count)
+	}
+	want := []string{"Perigale", "Vadarya Prime", "Vectis"}
+	for i, family := range want {
+		if report.Weapons[i].Family != family {
+			t.Errorf("weapon %d = %s; want %s", i, report.Weapons[i].Family, family)
+		}
+		if report.Weapons[i].Side != "positive" {
+			t.Errorf("%s side = %s", family, report.Weapons[i].Side)
+		}
+	}
+	if report.Note == "" {
+		t.Error("expected the priority note")
+	}
+}
+
+func TestStatWeaponsClassFilter(t *testing.T) {
+	svc := testService(t)
+	report, err := svc.StatWeapons(StatWeaponsRequest{Stat: "WPD", Class: Rifle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Total != 3 {
+		t.Fatalf("rifle total = %d; want 3", report.Total)
+	}
+	for _, weapon := range report.Weapons {
+		if weapon.Class != Rifle {
+			t.Errorf("%s class = %s; want rifle", weapon.Family, weapon.Class)
+		}
+	}
+	pistols, err := svc.StatWeapons(StatWeaponsRequest{Stat: "WPD", Class: Pistol})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pistols.Total != 0 {
+		t.Fatalf("pistol total = %d; want 0", pistols.Total)
+	}
+}
+
+func TestStatWeaponsNegative(t *testing.T) {
+	svc := testService(t)
+	report, err := svc.StatWeapons(StatWeaponsRequest{Stat: "Zoom", Side: "negative"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Total == 0 {
+		t.Fatal("expected negative zoom picks")
+	}
+	for _, weapon := range report.Weapons {
+		if weapon.Side != "negative" || weapon.Slot != 0 {
+			t.Errorf("negative hit = %+v", weapon)
+		}
+	}
+}
+
+func TestStatWeaponsMeleeName(t *testing.T) {
+	svc := testService(t)
+	report, err := svc.StatWeapons(StatWeaponsRequest{Stat: "Initial Combo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Total == 0 {
+		t.Fatal("expected melee initial combo picks")
+	}
+	for _, weapon := range report.Weapons {
+		if weapon.Class != Melee || weapon.Stat != "Initial Combo" {
+			t.Errorf("melee hit = %+v", weapon)
+		}
+	}
+}
+
+func TestStatWeaponsEfficiencyNeedsClass(t *testing.T) {
+	svc := testService(t)
+	if _, err := svc.StatWeapons(StatWeaponsRequest{Stat: "eff"}); err == nil {
+		t.Fatal("eff without a class should be ambiguous")
+	}
+	report, err := svc.StatWeapons(StatWeaponsRequest{Stat: "eff", Class: Melee})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.StatID != "heavyEfficiency" {
+		t.Fatalf("melee eff = %s", report.StatID)
+	}
+}
+
+func TestStatWeaponsUnknownStat(t *testing.T) {
+	svc := testService(t)
+	if _, err := svc.StatWeapons(StatWeaponsRequest{Stat: "nonsense"}); err == nil {
+		t.Fatal("expected an unknown-stat error")
+	}
+}
+
 func TestLoaderRefreshesAndKeepsOldOnFailure(t *testing.T) {
 	first := `Name,Positives (P),,,,,Negatives,,NOTES,,
 ,,,,,,,,,,

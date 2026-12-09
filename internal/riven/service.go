@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 )
@@ -204,6 +205,42 @@ type PicksReport struct {
 	Warnings  []string      `json:"warnings,omitempty"`
 	Note      string        `json:"note"`
 }
+
+// StatWeaponsRequest asks which families the sheet recommends a stat for.
+type StatWeaponsRequest struct {
+	Stat  string
+	Class Class
+	Side  string
+	Limit int
+}
+
+// StatWeaponReport is one family's best listing of a stat.
+type StatWeaponReport struct {
+	Family string   `json:"family"`
+	Class  Class    `json:"class"`
+	Stat   string   `json:"stat"`
+	Side   string   `json:"side"`
+	Row    int      `json:"row"`
+	Slot   int      `json:"slot,omitempty"`
+	Tier   int      `json:"tier"`
+	Note   string   `json:"note,omitempty"`
+	Notes  []string `json:"notes,omitempty"`
+}
+
+// StatWeaponsReport is the reverse lookup answer.
+type StatWeaponsReport struct {
+	Stat     string             `json:"stat"`
+	StatID   string             `json:"stat_id"`
+	Side     string             `json:"side"`
+	Count    int                `json:"count"`
+	Total    int                `json:"total"`
+	Weapons  []StatWeaponReport `json:"weapons"`
+	Source   SourceReport       `json:"source"`
+	Warnings []string           `json:"warnings,omitempty"`
+	Note     string             `json:"note"`
+}
+
+const statWeaponsNote = "These are the weapon families the Rolls & Resources sheet lists this stat for, ordered by the sheet's pick priority. The sheet does not measure how much damage the stat adds, so this is not a damage ranking."
 
 const gradeAssumption = "Ranges assume a riven rolled after Hotfix 44.1.3 (22 October 2026), when Riven Disposition was removed and every weapon became 1.2x."
 
@@ -773,6 +810,152 @@ func (s *Service) Picks(req PicksRequest) (PicksReport, error) {
 		report.Warnings = append(report.Warnings, "Recommended rolls are the embedded copy from "+FallbackSheetDate+".")
 	}
 	return report, nil
+}
+
+// StatWeapons returns the families the sheet recommends a stat for.
+func (s *Service) StatWeapons(req StatWeaponsRequest) (StatWeaponsReport, error) {
+	side := strings.ToLower(strings.TrimSpace(req.Side))
+	if side == "" {
+		side = "positive"
+	}
+	if side != "positive" && side != "negative" && side != "any" {
+		return StatWeaponsReport{}, fmt.Errorf("side must be positive, negative, or any")
+	}
+	if req.Class == "" {
+		switch cleanStatInput(req.Stat) {
+		case "eff", "efficiency":
+			return StatWeaponsReport{}, fmt.Errorf("efficiency is ambiguous; pass weapon_class to choose ammo efficiency or heavy attack efficiency")
+		}
+	}
+	stat, suggestions, err := ResolveStat(req.Stat, req.Class)
+	if err != nil {
+		if len(suggestions) > 0 {
+			return StatWeaponsReport{}, fmt.Errorf("%v; did you mean %s", err, strings.Join(suggestions, ", "))
+		}
+		return StatWeaponsReport{}, err
+	}
+	if req.Class != "" {
+		if _, ok := stat.Base[req.Class]; !ok {
+			return StatWeaponsReport{}, fmt.Errorf("%s is not a %s stat", StatName(stat, req.Class), req.Class)
+		}
+	}
+	report := StatWeaponsReport{
+		Stat:   StatName(stat, req.Class),
+		StatID: stat.ID,
+		Side:   side,
+		Note:   statWeaponsNote,
+	}
+	ds := s.loader.Current()
+	if ds == nil {
+		report.Warnings = append(report.Warnings, "Recommended rolls are not available.")
+		return report, nil
+	}
+	report.Source = sourceReport(ds.Source, s.now())
+
+	families := make([]string, 0, len(ds.Families))
+	for family := range ds.Families {
+		families = append(families, family)
+	}
+	sort.Strings(families)
+
+	wantPositive := side != "negative"
+	wantNegative := side != "positive"
+	var hits []StatWeaponReport
+	skipped := 0
+	for _, family := range families {
+		entry := ds.Families[family]
+		if entry == nil || len(entry.Rows) == 0 {
+			continue
+		}
+		class, ok := FamilyClass(family)
+		if !ok {
+			if req.Class == "" {
+				skipped++
+				continue
+			}
+			class = req.Class
+		}
+		if req.Class != "" && class != req.Class {
+			continue
+		}
+		if _, ok := stat.Base[class]; !ok {
+			continue
+		}
+		rows := make([]Row, 0, len(entry.Rows))
+		for _, raw := range entry.Rows {
+			rows = append(rows, ParseRow(raw, class))
+		}
+		if wantPositive {
+			if hit, ok := BestStatHit(family, class, rows, stat.ID, false); ok {
+				hits = append(hits, statWeaponReport(stat, hit))
+			}
+		}
+		if wantNegative {
+			if hit, ok := BestStatHit(family, class, rows, stat.ID, true); ok {
+				hits = append(hits, statWeaponReport(stat, hit))
+			}
+		}
+	}
+	sort.SliceStable(hits, func(i, j int) bool {
+		return statWeaponLess(hits[i], hits[j])
+	})
+
+	report.Total = len(hits)
+	limit := req.Limit
+	if limit <= 0 {
+		limit = 15
+	}
+	if limit > 25 {
+		limit = 25
+	}
+	if len(hits) > limit {
+		hits = hits[:limit]
+	}
+	report.Weapons = hits
+	report.Count = len(hits)
+	if report.Weapons == nil {
+		report.Weapons = []StatWeaponReport{}
+	}
+	if skipped > 0 {
+		report.Warnings = append(report.Warnings, fmt.Sprintf("%d families were skipped because their weapon class is unknown.", skipped))
+	}
+	if len(report.Source.UnknownCodes) > 0 {
+		report.Warnings = append(report.Warnings, "The sheet uses codes I do not know: "+strings.Join(report.Source.UnknownCodes, ", "))
+	}
+	if report.Source.Fallback {
+		report.Warnings = append(report.Warnings, "Recommended rolls are the embedded copy from "+FallbackSheetDate+".")
+	}
+	return report, nil
+}
+
+func statWeaponReport(stat *Stat, hit StatHit) StatWeaponReport {
+	return StatWeaponReport{
+		Family: hit.Family,
+		Class:  hit.Class,
+		Stat:   StatName(stat, hit.Class),
+		Side:   sideText(hit.Side),
+		Row:    hit.Row,
+		Slot:   hit.Slot,
+		Tier:   hit.Tier,
+		Note:   hit.Note,
+		Notes:  hit.Notes,
+	}
+}
+
+func statWeaponLess(a, b StatWeaponReport) bool {
+	if a.Row != b.Row {
+		return a.Row < b.Row
+	}
+	if a.Tier != b.Tier {
+		return a.Tier < b.Tier
+	}
+	if a.Slot != b.Slot {
+		return a.Slot < b.Slot
+	}
+	if a.Family != b.Family {
+		return a.Family < b.Family
+	}
+	return a.Side < b.Side
 }
 
 func rowReport(row Row, cls Class) RowReport {

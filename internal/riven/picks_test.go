@@ -96,6 +96,54 @@ func TestFamilyResolution(t *testing.T) {
 	}
 }
 
+func TestFamilyClass(t *testing.T) {
+	cases := map[string]Class{
+		"Felarx":            Shotgun,
+		"Vadarya Prime":     Rifle,
+		"Vectis":            Rifle,
+		"Vinquibus (melee)": Melee,
+		"Bubonico":          Shotgun,
+	}
+	for family, want := range cases {
+		got, ok := FamilyClass(family)
+		if !ok || got != want {
+			t.Errorf("FamilyClass(%q) = %q, %v; want %q", family, got, ok, want)
+		}
+	}
+	if _, ok := FamilyClass("Definitely Not A Family"); ok {
+		t.Error("unknown family should not resolve")
+	}
+}
+
+func TestBestStatHitPriority(t *testing.T) {
+	rows := []Row{
+		{Positives: [3]Slot{
+			ParseSlot("MS", Rifle),
+			ParseSlot("CC", Rifle),
+			ParseSlot("CD / WPD > FR", Rifle),
+		}, Negative: ParseSlot("Z", Rifle)},
+		{Positives: [3]Slot{
+			ParseSlot("WPD", Rifle),
+			ParseSlot("", Rifle),
+			ParseSlot("", Rifle),
+		}},
+	}
+	hit, ok := BestStatHit("Test", Rifle, rows, "weakpointDamage", false)
+	if !ok {
+		t.Fatal("expected a WPD hit")
+	}
+	if hit.Row != 1 || hit.Tier != 1 || hit.Slot != 3 {
+		t.Errorf("best hit should be the first row: %+v", hit)
+	}
+	neg, ok := BestStatHit("Test", Rifle, rows, "zoom", true)
+	if !ok || neg.Side != Negative || neg.Slot != 0 {
+		t.Errorf("negative hit = %+v, %v", neg, ok)
+	}
+	if _, ok := BestStatHit("Test", Rifle, rows, "zoom", false); ok {
+		t.Error("zoom should not be a positive hit")
+	}
+}
+
 func TestTopRollFelarxAndAcceltra(t *testing.T) {
 	ds, err := ParseSheet(fallbackSheet, time.Time{}, true)
 	if err != nil {

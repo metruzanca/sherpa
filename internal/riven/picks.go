@@ -558,6 +558,70 @@ func CommunityFit(rows []Row, statID string, negative bool, weapon string) *Fit 
 	return nil
 }
 
+// StatHit is one family's best listing of a stat in the sheet. Row, slot, and
+// tier are 1-based. A negative hit has no positive slot.
+type StatHit struct {
+	Family string
+	Class  Class
+	Side   Sign
+	Row    int
+	Slot   int
+	Tier   int
+	Note   string
+	Notes  []string
+}
+
+// BestStatHit returns the highest-priority listing of a stat in one family's
+// rows. Earlier rows and tiers win; the slot only breaks ties.
+func BestStatHit(family string, cls Class, rows []Row, statID string, negative bool) (StatHit, bool) {
+	var best StatHit
+	found := false
+	for rowIndex, row := range rows {
+		slots := row.Positives
+		slotOffset := 1
+		side := Positive
+		if negative {
+			slots = [3]Slot{row.Negative}
+			slotOffset = 0
+			side = Negative
+		}
+		for slotIndex, slot := range slots {
+			for tierIndex, tier := range slot {
+				for _, pick := range tier {
+					if pick.Stat != statID {
+						continue
+					}
+					hit := StatHit{
+						Family: family,
+						Class:  cls,
+						Side:   side,
+						Row:    rowIndex + 1,
+						Slot:   slotIndex + slotOffset,
+						Tier:   tierIndex + 1,
+						Note:   pick.Note,
+						Notes:  row.Notes,
+					}
+					if !found || betterStatHit(hit, best) {
+						best = hit
+						found = true
+					}
+				}
+			}
+		}
+	}
+	return best, found
+}
+
+func betterStatHit(a, b StatHit) bool {
+	if a.Row != b.Row {
+		return a.Row < b.Row
+	}
+	if a.Tier != b.Tier {
+		return a.Tier < b.Tier
+	}
+	return a.Slot < b.Slot
+}
+
 // NoteText turns a sheet note into words.
 func NoteText(note string) string {
 	switch strings.ToLower(note) {

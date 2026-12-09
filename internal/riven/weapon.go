@@ -38,6 +38,7 @@ var (
 	weaponNorm    = map[string][]int{}
 	familyOf      = map[string]string{}
 	familyOfNorm  = map[string]string{}
+	familyClass   = map[string]Class{}
 )
 
 func init() {
@@ -55,6 +56,23 @@ func init() {
 	for weapon, family := range familyOf {
 		familyOfNorm[normalizeFamilyKey(weapon)] = family
 	}
+	for _, weapon := range staticWeapons {
+		family := familyForName(weapon.Name)
+		if family == "" {
+			family = weapon.Name
+		}
+		// A variant can be classed differently from its base weapon. Prefer the
+		// weapon whose name is the family, so Bubonico stays a shotgun.
+		if _, ok := familyClass[family]; !ok || weapon.Name == family {
+			familyClass[family] = weapon.Class
+		}
+	}
+}
+
+// FamilyClass returns the riven class for a sheet family name.
+func FamilyClass(name string) (Class, bool) {
+	cls, ok := familyClass[name]
+	return cls, ok
 }
 
 var nonWordPattern = regexp.MustCompile(`[^a-z0-9&() ]+`)
