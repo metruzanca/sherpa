@@ -117,10 +117,10 @@ func TestPromptTreatsDevshortsAsAnnouncements(t *testing.T) {
 	}
 	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
 	for _, want := range []string{
-		"Sources titled Devshort or Devstream are dated announcements",
+		"Sources from the newswire (updates, Devstreams, Devshorts) are dated developer material",
 		"not current game state",
 		"leaked",
-		"Never give a future or leaked item a drop source, price, or recommendation",
+		"Never give a future or leaked item a drop source, price, build, or recommendation",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)
@@ -907,11 +907,12 @@ func TestRunForgetTool(t *testing.T) {
 	}
 }
 
-type fakeDevstreams struct{}
+type fakeNewswire struct{}
 
-func (fakeDevstreams) SearchDevstreams(_ context.Context, _ string, _ int) ([]kb.DevstreamHit, error) {
-	return []kb.DevstreamHit{{
-		Stream:  "Devstream 186",
+func (fakeNewswire) SearchNewswire(_ context.Context, _, _ string, _ int) ([]kb.NewswireHit, error) {
+	return []kb.NewswireHit{{
+		Title:   "Devstream 186",
+		Kind:    "devstream",
 		Number:  186,
 		Date:    "March 28, 2025",
 		Heading: "Devstream 186 > Vor Rework",
@@ -920,12 +921,12 @@ func (fakeDevstreams) SearchDevstreams(_ context.Context, _ string, _ int) ([]kb
 	}}, nil
 }
 
-func TestRunDevstreamTool(t *testing.T) {
-	a := &Agent{Devstreams: fakeDevstreams{}}
+func TestRunNewswireTool(t *testing.T) {
+	a := &Agent{Newswire: fakeNewswire{}}
 	content, urls := a.runTool(context.Background(), Request{}, llm.ToolCall{
-		Function: llm.ToolCallFunction{Name: "search_devstreams", Arguments: `{"topic":"vor rework"}`},
+		Function: llm.ToolCallFunction{Name: "search_newswire", Arguments: `{"query":"vor rework","kind":"devstreams"}`},
 	})
-	for _, want := range []string{`"stream":"Devstream 186"`, `"date":"March 28, 2025"`, `"number":186`} {
+	for _, want := range []string{`"title":"Devstream 186"`, `"kind":"devstream"`, `"date":"March 28, 2025"`, `"number":186`} {
 		if !strings.Contains(content, want) {
 			t.Fatalf("tool result missing %s: %q", want, content)
 		}
@@ -933,21 +934,21 @@ func TestRunDevstreamTool(t *testing.T) {
 	if len(urls) != 1 || urls[0] != "https://wiki.warframe.com/w/Devstream_186" {
 		t.Fatalf("unexpected allowed URLs %q", urls)
 	}
-	if devstreamTool().Function == nil || devstreamTool().Function.Name != "search_devstreams" {
-		t.Fatal("devstream tool schema is missing")
+	if newswireTool().Function == nil || newswireTool().Function.Name != "search_newswire" {
+		t.Fatal("newswire tool schema is missing")
 	}
 }
 
-func TestDevstreamRulesPresent(t *testing.T) {
+func TestNewswireRulesPresent(t *testing.T) {
 	a := &Agent{
-		MaxChars:   2000,
-		Profile:    &config.Profile{Game: config.GameConfig{Name: "warframe"}},
-		Devstreams: fakeDevstreams{},
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+		Newswire: fakeNewswire{},
 	}
-	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	prompt := a.systemPrompt(Request{Prompt: "When was the Vor rework mentioned in a Devstream?", Now: time.Now()})
 	for _, want := range []string{
-		"call search_devstreams with the topic",
-		"The tool returns the earliest matching streams in order, with air dates",
+		"call search_newswire with kind devstreams",
+		"The tool returns the earliest matching streams in order",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q: %q", want, prompt)

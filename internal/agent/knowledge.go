@@ -309,7 +309,7 @@ func searchFactsTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "search_facts",
-			Description: "Search the Warframe knowledge base for sourced facts. The knowledge base is not preloaded, so call this before answering any game question about an item, mod, weapon, warframe, ability, mechanic, drop, vendor, or patch. You may call it more than once with different wording.",
+			Description: "Search the Warframe knowledge base for current sourced facts. The knowledge base is not preloaded, so call this before answering any game question about an item, mod, weapon, warframe, ability, mechanic, drop, or vendor. For updates, Devstreams, and Devshorts, use search_newswire instead. You may call it more than once with different wording.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -319,7 +319,7 @@ func searchFactsTool() llm.Tool {
 					},
 					"fact_type": {
 						"type": "string",
-						"description": "Optional lane hint: items, mechanics, builds, prices, meta, patches, or myth. Leave empty to use the question's fact type."
+						"description": "Optional lane hint: items, mechanics, builds, prices, meta, or myth. Leave empty to use the question's fact type."
 					},
 					"limit": {
 						"type": "integer",

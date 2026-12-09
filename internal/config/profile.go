@@ -130,7 +130,7 @@ func (p *Profile) Validate() error {
 		if s.Role == "" {
 			s.Role = "facts"
 		}
-		if s.Role != "facts" && s.Role != "guidance" {
+		if s.Role != "facts" && s.Role != "guidance" && s.Role != "news" {
 			return fmt.Errorf("source %q has unknown role %q", s.ID, s.Role)
 		}
 		for _, page := range s.TablePages {

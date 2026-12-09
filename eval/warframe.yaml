@@ -281,6 +281,7 @@ questions:
     fact_type: mechanics
     expect_sources: [Trading]
     expect_terms: [trading]
+    forbid_sources: [Devstream 27]
     max_chars: 500
 
   - id: warframes
@@ -288,7 +289,16 @@ questions:
     fact_type: mechanics
     expect_sources: [Warframes]
     expect_terms: [warframe]
+    forbid_sources: ["Update 45: Warframe: Tau"]
     max_chars: 500
+
+  - id: new-player-start
+    question: Can new players start Warframe with The Duviri Paradox?
+    fact_type: mechanics
+    expect_sources: [Awakening, "Vor's Prize", The Duviri Paradox]
+    answer_terms: [no, awakening, "vor's prize", uranus]
+    forbid_terms: [two starting paths, choose duviri, start with duviri, start in duviri, can start with duviri]
+    max_chars: 700
 
   - id: mods
     question: What are mods?
@@ -350,6 +360,7 @@ questions:
     corpus_only: true
     expect_sources: [The Steel Path]
     expect_terms: [steel]
+    forbid_sources: [Update 28]
     max_chars: 500
 
   - id: steel-path-unlock-sp
@@ -398,6 +409,7 @@ questions:
     corpus_only: true
     expect_sources: [Star Chart]
     expect_terms: [planet]
+    forbid_sources: [Devstream 67]
     max_chars: 500
 
   - id: junction
@@ -558,10 +570,10 @@ questions:
   - id: update-36
     question: "What changed in Update 36: Jade Shadows?"
     fact_type: mechanics
-    corpus_only: true
-    expect_sources: ["Update 36: Jade Shadows"]
-    expect_terms: [jade]
-    max_chars: 600
+    expect_tool: true
+    forbid_sources: ["Update 36: Jade Shadows"]
+    answer_terms: [jade]
+    max_chars: 700
 
   - id: arbitrations-prebuff
     question: How do you prebuff in Arbitrations?
@@ -777,22 +789,24 @@ questions:
   - id: devstream-first-mention
     question: When was Vor's rework first mentioned in a Devstream?
     fact_type: mechanics
+    expect_tool: true
+    forbid_sources: [Devstream 186]
     answer_terms: [186, march 28]
     max_chars: 600
 
   - id: devshort-kuva
     question: What did Devshort 123 say about Kuva?
     fact_type: mechanics
-    expect_sources: [Devshort 123]
-    expect_terms: [kuva, tau]
+    expect_tool: true
+    forbid_sources: [Devshort 123]
     answer_terms: [kuva]
     max_chars: 700
 
   - id: devshort-latest
     question: What did the latest Devshort reveal?
     fact_type: mechanics
-    expect_sources: [Devshort 123]
-    expect_terms: [devshort]
+    expect_tool: true
+    forbid_sources: [Devshort 123]
     answer_terms: [tau, laika, kuva]
     max_chars: 800
 

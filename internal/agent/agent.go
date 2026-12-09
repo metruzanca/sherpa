@@ -32,9 +32,10 @@ type ItemNamer interface {
 	ItemNames(ctx context.Context) ([]kb.ItemName, error)
 }
 
-// DevstreamQuerier finds Devstream recap chunks by topic.
-type DevstreamQuerier interface {
-	SearchDevstreams(ctx context.Context, topic string, limit int) ([]kb.DevstreamHit, error)
+// NewswireQuerier finds dated update, Devstream, and Devshort material by
+// topic. It is separate from the facts lanes on purpose.
+type NewswireQuerier interface {
+	SearchNewswire(ctx context.Context, topic, kind string, limit int) ([]kb.NewswireHit, error)
 }
 
 // VendorQuerier looks up vendor catalogs and live stock.
@@ -114,7 +115,7 @@ type Agent struct {
 	MaxToolChars int
 	Prices       price.Client
 	Items        ItemQuerier
-	Devstreams   DevstreamQuerier
+	Newswire     NewswireQuerier
 	Vendors      VendorQuerier
 	Worldstate   WorldStateQuerier
 	Rivens       RivenService
@@ -675,28 +676,29 @@ func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (st
 			return toolError("invalid riven picks arguments"), nil
 		}
 		return a.runRivenPicks(ctx, args)
-	case "search_devstreams":
-		var args devstreamArgs
+	case "search_newswire":
+		var args newswireArgs
 		if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
-			return toolError("invalid devstream arguments"), nil
+			return toolError("invalid newswire arguments"), nil
 		}
-		if strings.TrimSpace(args.Topic) == "" {
-			return toolError("topic is required"), nil
+		if strings.TrimSpace(args.Query) == "" {
+			return toolError("query is required"), nil
 		}
-		if a.Devstreams == nil {
-			return toolError("devstream search is not available"), nil
+		if a.Newswire == nil {
+			return toolError("newswire search is not available"), nil
 		}
-		hits, err := a.Devstreams.SearchDevstreams(ctx, args.Topic, args.Limit)
+		hits, err := a.Newswire.SearchNewswire(ctx, args.Query, args.Kind, args.Limit)
 		if err != nil {
 			return toolError(err.Error()), nil
 		}
 		data, err := json.Marshal(map[string]any{
-			"topic":   args.Topic,
+			"query":   args.Query,
+			"kind":    args.Kind,
 			"count":   len(hits),
 			"matches": hits,
 		})
 		if err != nil {
-			return toolError("cannot encode devstream result"), nil
+			return toolError("cannot encode newswire result"), nil
 		}
 		urls := make([]string, 0, len(hits))
 		for _, hit := range hits {
@@ -786,8 +788,9 @@ func uniqueStrings(values []string) []string {
 	return out
 }
 
-type devstreamArgs struct {
-	Topic string `json:"topic"`
+type newswireArgs struct {
+	Query string `json:"query"`
+	Kind  string `json:"kind"`
 	Limit int    `json:"limit"`
 }
 
@@ -877,25 +880,46 @@ func (a *Agent) runItemTool(ctx context.Context, args itemArgs) (string, []strin
 	return string(data), urls
 }
 
-func devstreamTool() llm.Tool {
+// isNewswirePrompt gates the newswire tool. A current-state question must not
+// be able to reach dated update or developer-stream material, even when it
+// names a subject that also has an update page.
+func isNewswirePrompt(text string) bool {
+	lower := strings.ToLower(text)
+	for _, marker := range []string{
+		"update", "hotfix", "patch notes", "devstream", "devshort",
+		"what changed in", "announced",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func newswireTool() llm.Tool {
 	return llm.Tool{
 		Type: "function",
 		Function: &llm.ToolFunction{
-			Name:        "search_devstreams",
-			Description: "Search Warframe Devstream recaps for a topic and return the earliest streams that mention it, with air dates. Use this for questions about when something was first mentioned, revealed, or discussed in a Devstream, or which Devstream covered a topic.",
+			Name:        "search_newswire",
+			Description: "Search dated Warframe newswire material: updates, Devstreams, and Devshorts. Use only when the question asks about a named update, a developer stream, or what was announced. This is not current game state; treat everything it returns as dated and, for streams and future updates, unconfirmed.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
-					"topic": {
+					"query": {
 						"type": "string",
-						"description": "The feature, item, or topic to look for, for example Vor rework or Tau."
+						"description": "The update, stream, or topic to look for, for example Update 36 Jade Shadows, Vor rework, or latest Devshort."
+					},
+					"kind": {
+						"type": "string",
+						"enum": ["updates", "devstreams", "devshorts"],
+						"description": "Optional. Limit the search to one kind of newswire page."
 					},
 					"limit": {
 						"type": "integer",
 						"description": "How many matches to return, default 3, capped at 5."
 					}
 				},
-				"required": ["topic"]
+				"required": ["query"]
 			}`),
 		},
 	}
@@ -1368,8 +1392,8 @@ func (a *Agent) tools(req Request) []llm.Tool {
 	if a.Items != nil && !req.Myth {
 		tools = append(tools, itemTool())
 	}
-	if a.Devstreams != nil {
-		tools = append(tools, devstreamTool())
+	if a.Newswire != nil && isNewswirePrompt(req.Prompt) {
+		tools = append(tools, newswireTool())
 	}
 	if a.Vendors != nil {
 		tools = append(tools, vendorTool())
@@ -1579,8 +1603,8 @@ Grounding rules:
 - If a search result is a per-weapon table row, use the row for the weapon and attack named in the question. A row whose weapon name adds a variant still covers that variant: for Exalted Blade, the Exalted Umbra Blade row is the Umbra case, so use it and name Umbra. Do not apply a variant row to a different base weapon. When the source says unlisted attacks use the default behavior, say that explicitly.
 - When a source is a closed list such as valid objects or valid targets, and the named subject is absent, say the source does not list it. Do not claim the list proves it impossible, and do not say you have no sourced answer when the list itself answers the question.
 - If the user asks how to proc an arcane on a named frame and the frame is not in the valid objects list, say that frame has no listed way to proc it. For example, if the valid objects table has no Gauss entry, say Gauss is not on the list.
-- Sources titled Devshort or Devstream are dated announcements, not current game state. Treat anything described as upcoming, planned, leaked, or coming as not yet in the game.
-- When a fact comes from a Devshort or Devstream, name the stream. Never give a future or leaked item a drop source, price, or recommendation, and say plainly when the source calls it a leak or unconfirmed.
+- Sources from the newswire (updates, Devstreams, Devshorts) are dated developer material, not current game state. Treat anything described as upcoming, planned, leaked, or coming as not yet in the game.
+- When an answer comes from the newswire, name the update or stream. Never give a future or leaked item a drop source, price, build, or recommendation, and say plainly when the source calls it a leak or unconfirmed.
 - Farming Locations sections are community advice, often marked as opinion on the page. Present them as player advice for finding an enemy, not as confirmed spawn or drop data.
 - If the fact match is weak, say you do not have a strong source and ask for details. Do not guess.
 %s%s%s%s%s%s%s
@@ -1622,12 +1646,15 @@ Images:
 	if rules := a.rivenRules(); rules != "" {
 		prompt += rules
 	}
-	if a.Devstreams != nil {
+	if a.Newswire != nil && isNewswirePrompt(req.Prompt) {
 		prompt += `
-Devstream rules:
-- For questions about when something was first mentioned, revealed, or discussed in a Devstream, call search_devstreams with the topic. The tool returns the earliest matching streams in order, with air dates.
-- Use the earliest result when the user asks when something was first mentioned. Name the stream and date, and do not claim an earlier mention than the tool returns.
-- Devstream content is a dated announcement. Treat upcoming or leaked items as not yet in the game.`
+Newswire rules:
+- The facts corpus is current game state. Updates, Devstreams, and Devshorts are not in it.
+- Call search_newswire only when the question asks about a named update, a Devstream, a Devshort, or what was announced. Do not call it for current mechanics, drops, prices, builds, or recommendations.
+- A shipped update is a dated record. Use it only to answer what changed in that update.
+- Devstreams and Devshorts are developer process, not shipped state. Treat everything they describe as unconfirmed. A named future update is unconfirmed until its page says it shipped.
+- For when something was first mentioned, call search_newswire with kind devstreams. The tool returns the earliest matching streams in order. Use the earliest result and do not claim an earlier mention than the tool returns.
+- Never give a newswire item a drop source, price, build, or recommendation.`
 	}
 	if strings.TrimSpace(req.ReplyToText) != "" {
 		prompt += "\n\nThe user is replying to this message"

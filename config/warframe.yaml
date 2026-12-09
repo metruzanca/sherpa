@@ -143,7 +143,6 @@ sources:
       - Damage
       - Riven Mod
       - Incarnon
-      - Updates
       - Mods
       # Acquisition, economy, and progression systems the first pass missed.
       - Resources
@@ -175,10 +174,6 @@ sources:
       - Prime
       - Vendor
       - Commercial
-      # Developer announcements. New Devshorts join this category, so the
-      # refresh loop picks them up without a config change.
-      - Devshorts
-      - Devstreams
       # Weapons and where they come from. Prime Weapons is separate above, but
       # the class categories catch the non-prime pages.
       - Weapons
@@ -225,7 +220,6 @@ sources:
       - Zaw Stats
       - Void Relic/By
       - /Gallery
-      - Devstream 99
     # Pages the wiki has retired. The archived category covers most of them;
     # these entries also name the replacement so an answer can point at the
     # current page. A title also retires its subpages.
@@ -292,6 +286,32 @@ sources:
         cite: true
       builds:
         rank: 3
+        cite: true
+
+  # Newswire is dated developer material, not current game state. It lives in a
+  # separate role so the facts lanes cannot see it, and the agent reaches it
+  # only through search_newswire. New updates and streams enter through these
+  # categories, so nothing here needs changing per release.
+  - id: warframe-newswire
+    name: WARFRAME Newswire
+    kind: mediawiki
+    role: news
+    base_url: https://wiki.warframe.com
+    user_agent: SherpaBot/0.1 (Discord game guide; contact the server owner)
+    categories:
+      - Updates
+      - Devstreams
+      - Devshorts
+    max_pages: 0
+    exclude_patterns:
+      - /Quotes
+      - /Gallery
+      - /Transcript
+      - Devstream 99
+    default_fact_type: news
+    authority:
+      news:
+        rank: 1
         cite: true
 
   - id: clan-curated

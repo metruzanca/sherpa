@@ -143,6 +143,23 @@ func TestNilProfileIsNotMyth(t *testing.T) {
 	}
 }
 
+func TestProfileAcceptsNewswireRole(t *testing.T) {
+	profile := `
+game:
+  name: warframe
+sources:
+  - id: news
+    name: Newswire
+    kind: mediawiki
+    role: news
+    base_url: https://wiki.warframe.com
+    categories: [Updates]
+`
+	if _, err := ParseProfile([]byte(profile)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRejectsEmptyTabTable(t *testing.T) {
 	bad := strings.Replace(testProfile, "      Warframes: [Prime]", "      Warframes: []", 1)
 	if _, err := ParseProfile([]byte(bad)); err == nil {

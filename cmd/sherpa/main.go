@@ -98,7 +98,7 @@ func runBot() {
 	// context. Do not fall back to a global key here.
 	ai := newAgent(profile, "", true)
 	ai.Items = store
-	ai.Devstreams = store
+	ai.Newswire = store
 	retriever := newRetriever(store, "")
 	ai.Searcher = &knowledgeSearcher{engine: retriever, store: store}
 	if config.Bool("MEMORY_ENABLED") {
@@ -742,7 +742,7 @@ func runEval(args []string) {
 	if *answers {
 		ai = newAgent(profile, key, false)
 		ai.Items = store
-		ai.Devstreams = store
+		ai.Newswire = store
 		ai.Searcher = &knowledgeSearcher{engine: retriever, store: store}
 	}
 	summary, err := eval.Run(context.Background(), retriever, profile, set, eval.RunOptions{
@@ -860,7 +860,7 @@ func runAsk(args []string) {
 	agentStart := time.Now()
 	ai := newAgent(profile, key, true)
 	ai.Items = store
-	ai.Devstreams = store
+	ai.Newswire = store
 	ai.Searcher = &knowledgeSearcher{engine: retriever, store: store}
 	answer, err := ai.Ask(ctx, agent.Request{
 		Prompt:            query,
@@ -1347,7 +1347,22 @@ func (s *knowledgeSearcher) Page(ctx context.Context, title, role string) ([]kb.
 	if role != "facts" && role != "guidance" {
 		role = ""
 	}
-	return s.store.DocumentChunksByTitle(ctx, title, role)
+	chunks, err := s.store.DocumentChunksByTitle(ctx, title, role)
+	if err != nil {
+		return nil, err
+	}
+	if role == "" {
+		// News is reachable only through search_newswire, never by reading a
+		// page by title.
+		kept := chunks[:0]
+		for _, chunk := range chunks {
+			if chunk.Role != "news" {
+				kept = append(kept, chunk)
+			}
+		}
+		chunks = kept
+	}
+	return chunks, nil
 }
 
 func newRetriever(store *kb.Store, key string) *retrieve.Engine {
