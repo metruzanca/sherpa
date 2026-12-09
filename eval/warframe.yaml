@@ -1373,6 +1373,13 @@ questions:
     answer_terms: [multishot, viral, critical]
     max_chars: 1400
 
+  - id: riven-stat-reverse
+    question: Which weapons benefit most from weakpoint damage on a riven?
+    fact_type: builds
+    expect_tool: true
+    answer_terms: [weakpoint]
+    max_chars: 900
+
   - id: riven-stats-what-to-want
     question: What stats should I look for on a riven?
     fact_type: builds

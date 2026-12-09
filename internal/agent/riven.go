@@ -22,7 +22,10 @@ type gradeRivenArgs struct {
 
 type rivenPicksArgs struct {
 	Weapon      string `json:"weapon"`
+	Stat        string `json:"stat"`
 	WeaponClass string `json:"weapon_class"`
+	Side        string `json:"side"`
+	Limit       int    `json:"limit"`
 }
 
 func gradeRivenTool() llm.Tool {
@@ -90,21 +93,35 @@ func rivenPicksTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "riven_picks",
-			Description: "List the community's recommended riven rolls for a Warframe weapon: the stat slots to look for, the preferred negative, and the sheet's notes. The source is the Rolls & Resources sheet, refreshed from the live sheet. Use this for what stats to want on a weapon's riven. Each slot lists tiers of acceptable stats, where every stat in a tier is an equal choice, and each later row is an alternative to the first. Present all of them. These are community recommendations, not game facts.",
+			Description: "List the community's recommended riven rolls from the Rolls & Resources sheet, refreshed from the live sheet. Pass a weapon to get its recommended stat slots, preferred negative, and the sheet's notes. Pass a stat instead to get the weapon families the sheet recommends that stat for, best priority first. Use the weapon mode for what stats to want on a weapon's riven, and the stat mode for which weapons a stat is for. In weapon mode each slot lists tiers of acceptable stats, where every stat in a tier is an equal choice, and each later row is an alternative to the first. Present all of them. These are community recommendations, not game facts, and stat mode is sheet priority, not a damage ranking.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
 					"weapon": {
 						"type": "string",
-						"description": "Weapon name as the player says it, for example Felarx, Kuva Sobek, or Braton Prime."
+						"description": "Weapon name as the player says it, for example Felarx, Kuva Sobek, or Braton Prime. Pass this or stat, not both."
+					},
+					"stat": {
+						"type": "string",
+						"description": "A riven stat instead of a weapon, for example Weakpoint Damage, WPD, Critical Chance, or Zoom. Returns the families the sheet recommends it for. Pass this or weapon, not both."
 					},
 					"weapon_class": {
 						"type": "string",
 						"enum": ["rifle", "shotgun", "pistol", "archgun", "melee"],
-						"description": "Optional. Pass only when the weapon name is ambiguous, for example the melee Vinquibus."
+						"description": "Optional. Pass only when the weapon name is ambiguous, for example the melee Vinquibus, or to narrow a stat search to one class."
+					},
+					"side": {
+						"type": "string",
+						"enum": ["positive", "negative", "any"],
+						"description": "Stat mode only. Which side of the riven to search. Default positive."
+					},
+					"limit": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 25,
+						"description": "Stat mode only. Maximum families to return, default 15."
 					}
-				},
-				"required": ["weapon"]
+				}
 			}`),
 		},
 	}
@@ -153,11 +170,16 @@ func (a *Agent) runGradeRiven(ctx context.Context, args gradeRivenArgs) (string,
 }
 
 func (a *Agent) runRivenPicks(ctx context.Context, args rivenPicksArgs) (string, []string) {
-	if strings.TrimSpace(args.Weapon) == "" {
-		return toolError("weapon is required"), nil
+	hasWeapon := strings.TrimSpace(args.Weapon) != ""
+	hasStat := strings.TrimSpace(args.Stat) != ""
+	if hasWeapon == hasStat {
+		return toolError("pass exactly one of weapon or stat"), nil
 	}
 	if a.Rivens == nil {
 		return toolError("riven recommendations are not available"), nil
+	}
+	if hasStat {
+		return a.runRivenStatWeapons(args)
 	}
 	weapon, candidates, err := a.resolveRivenWeapon(ctx, args.Weapon, args.WeaponClass)
 	if err != nil {
@@ -179,6 +201,31 @@ func (a *Agent) runRivenPicks(ctx context.Context, args rivenPicksArgs) (string,
 		url = weapon.WikiURL
 	}
 	return string(data), wikiURLs(url)
+}
+
+func (a *Agent) runRivenStatWeapons(args rivenPicksArgs) (string, []string) {
+	var class riven.Class
+	if strings.TrimSpace(args.WeaponClass) != "" {
+		parsed, ok := riven.ParseClass(args.WeaponClass)
+		if !ok {
+			return toolError("unknown weapon class " + args.WeaponClass), nil
+		}
+		class = parsed
+	}
+	report, err := a.Rivens.StatWeapons(riven.StatWeaponsRequest{
+		Stat:  args.Stat,
+		Class: class,
+		Side:  args.Side,
+		Limit: args.Limit,
+	})
+	if err != nil {
+		return toolError(err.Error()), nil
+	}
+	data, err := json.Marshal(report)
+	if err != nil {
+		return toolError("cannot encode riven recommendations"), nil
+	}
+	return string(data), nil
 }
 
 func (a *Agent) resolveRivenWeapon(ctx context.Context, name, classRaw string) (riven.Weapon, []string, error) {
@@ -333,6 +380,7 @@ Riven rules:
 - Grade only rivens rolled after 22 October 2026. A riven rolled before Hotfix 44.1.3 kept its old disposition values and cannot be graded against current ranges. If the user says it is older, or a value is outside the range, say it cannot be graded accurately instead of guessing.
 - A grade says only where each stat landed in its range. It says nothing about whether the stats suit the weapon. A perfect roll of Zoom and Recoil is still a bad riven. Correct the user when they treat a high grade as a good riven.
 - For what stats to want on a weapon, call riven_picks and lay out every option it gives. Every stat in a slot tier is an equal choice, not a ranking, and every later row is an alternative to the first. Do not present the first row or the first stat as the only answer.
+- To find which weapons the sheet recommends a stat for, call riven_picks with stat and an optional side. Present the result as the sheet's priority order, never as a damage ranking, and say when only a few families list it.
 - The sheet is community advice, not a rule. Call it the Rolls & Resources sheet in full, never just "the sheet", and never link it or use its name as the label for another link. Add one short line that riven advice has a lot of nuance, so it is worth hearing more than one opinion.
 - When a roll is already good, tell the player to keep it and stop there. Only discuss locking when the player is rolling the riven or you are recommending a reroll. A lock freezes the shape and one stat, cuts the Kuva and time spent, lasts only while the cycle screen is open, and reduces how much of the roll is left to chance. Never tell someone to lock stats on a roll they are keeping, because there is nothing left to cycle.
 - A negative that is not the sheet's pick is not automatically bad. If the player's build can compensate, say it may be fine and name the compensation. Example: negative magazine capacity with Primary Crux, because ammo efficiency makes each shot cost less ammo. Back the compensation with a source, not memory.

@@ -52,6 +52,7 @@ type WorldStateQuerier interface {
 type RivenService interface {
 	Grade(req riven.GradeRequest) (riven.GradeReport, error)
 	Picks(req riven.PicksRequest) (riven.PicksReport, error)
+	StatWeapons(req riven.StatWeaponsRequest) (riven.StatWeaponsReport, error)
 }
 
 // MemoryStore stores durable personal facts about a user.

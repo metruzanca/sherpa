@@ -14,8 +14,9 @@ import (
 )
 
 type fakeRivens struct {
-	grade riven.GradeRequest
-	picks riven.PicksRequest
+	grade       riven.GradeRequest
+	picks       riven.PicksRequest
+	statWeapons riven.StatWeaponsRequest
 }
 
 func (f *fakeRivens) Grade(req riven.GradeRequest) (riven.GradeReport, error) {
@@ -41,6 +42,21 @@ func (f *fakeRivens) Picks(req riven.PicksRequest) (riven.PicksReport, error) {
 			Positives: []string{"Multishot", "Viral", "Toxin"},
 			Negative:  "Critical Chance",
 		},
+	}, nil
+}
+
+func (f *fakeRivens) StatWeapons(req riven.StatWeaponsRequest) (riven.StatWeaponsReport, error) {
+	f.statWeapons = req
+	return riven.StatWeaponsReport{
+		Stat:   "Weakpoint Damage",
+		StatID: "weakpointDamage",
+		Side:   "positive",
+		Count:  1,
+		Total:  1,
+		Weapons: []riven.StatWeaponReport{{
+			Family: "Vadarya Prime", Class: riven.Rifle, Stat: "Weakpoint Damage",
+			Side: "positive", Row: 1, Slot: 3, Tier: 1,
+		}},
 	}, nil
 }
 
@@ -143,6 +159,39 @@ func TestRivenPicksToolDispatch(t *testing.T) {
 	}
 }
 
+func TestRivenStatWeaponsDispatch(t *testing.T) {
+	fake := &fakeRivens{}
+	a := &Agent{Rivens: fake}
+	content, urls := a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "riven_picks",
+			Arguments: `{"stat":"WPD","side":"positive","weapon_class":"rifle","limit":5}`,
+		},
+	})
+	if !strings.Contains(content, "Vadarya Prime") {
+		t.Fatalf("unexpected stat result %q", content)
+	}
+	if len(urls) != 0 {
+		t.Fatalf("stat mode should not emit URLs, got %q", urls)
+	}
+	if fake.statWeapons.Stat != "WPD" || fake.statWeapons.Class != riven.Rifle ||
+		fake.statWeapons.Side != "positive" || fake.statWeapons.Limit != 5 {
+		t.Fatalf("stat request was not passed through: %+v", fake.statWeapons)
+	}
+}
+
+func TestRivenPicksNeedsExactlyOneMode(t *testing.T) {
+	a := &Agent{Rivens: &fakeRivens{}}
+	for _, args := range []string{`{}`, `{"weapon":"Soma Prime","stat":"WPD"}`} {
+		content, _ := a.runTool(context.Background(), Request{}, llm.ToolCall{
+			Function: llm.ToolCallFunction{Name: "riven_picks", Arguments: args},
+		})
+		if !strings.Contains(content, "exactly one") {
+			t.Fatalf("args %s should be rejected, got %q", args, content)
+		}
+	}
+}
+
 func TestRivenToolUnknownWeapon(t *testing.T) {
 	a := &Agent{Rivens: &fakeRivens{}}
 	content, _ := a.runTool(context.Background(), Request{}, llm.ToolCall{
@@ -188,6 +237,7 @@ func TestRivenRulesPresent(t *testing.T) {
 		"Rolls & Resources sheet in full",
 		"more than one opinion",
 		"compensate",
+		"priority order",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt is missing %q", want)
