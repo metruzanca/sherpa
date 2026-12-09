@@ -32,7 +32,6 @@ var suppressedMarkdownLink = regexp.MustCompile(`\]\(<(https?://[^<>\s]+)>\)`)
 // Config controls Discord behavior.
 type Config struct {
 	ContextMessages int // maximum replies followed up a reply chain
-	RetrievalMode   string
 	MaxConcurrent   int
 	RateLimit       time.Duration
 	QueueWait       time.Duration
@@ -58,11 +57,6 @@ type Config struct {
 	MemoryTurnMessages     int
 	MemoryTurnChars        int
 	MemoryTurnMessageChars int
-}
-
-// modelRetrieval reports whether the agent owns retrieval for this bot.
-func (b *Bot) modelRetrieval() bool {
-	return strings.EqualFold(strings.TrimSpace(b.Config.RetrievalMode), "model")
 }
 
 // GuildAuthorizer resolves the access data for an authorized guild.
@@ -785,13 +779,10 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	}
 
 	trace := &retrieve.Trace{}
-	retrievalOptions := retrieve.Options{Query: query, FactType: factType, Context: retrievalContext, Trace: trace}
-	if b.modelRetrieval() {
-		// The agent asks for what it needs through the search tools. Only
-		// identity is resolved here, so the item, myth, and retired-page
-		// handling still runs before the model.
-		retrievalOptions.IdentifyOnly = true
-	}
+	// The agent asks for what it needs through the search tools. Only identity
+	// is resolved here, so the item, myth, and retired-page handling still runs
+	// before the model.
+	retrievalOptions := retrieve.Options{Query: query, FactType: factType, Context: retrievalContext, Trace: trace, IdentifyOnly: true}
 	result, err := b.Retriever.Retrieve(ctx, retrievalOptions)
 	if err != nil {
 		b.errors.Add(1)
@@ -842,7 +833,6 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		Items:             result.Items,
 		Weak:              result.Weak,
 		Myth:              result.Myth,
-		ModelRetrieval:    b.modelRetrieval(),
 		GuidanceSuggested: result.GuidanceSuggested,
 		FactType:          factType,
 		AllowPrice:        factType == "prices",

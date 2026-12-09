@@ -71,7 +71,6 @@ func setDefaults() {
 	viper.SetDefault("MEMORY_TURN_CHARS", 1500)
 	viper.SetDefault("MEMORY_TURN_MESSAGE_CHARS", 800)
 
-	viper.SetDefault("RETRIEVAL_MODE", "auto")
 	viper.SetDefault("RETRIEVAL_CANDIDATES", 20)
 	viper.SetDefault("RETRIEVAL_PER_DOCUMENT", 2)
 	viper.SetDefault("RETRIEVAL_WEAK_SCORE", 0.008)

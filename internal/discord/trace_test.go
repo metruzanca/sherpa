@@ -1,8 +1,6 @@
 package discord
 
 import (
-	"context"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -143,64 +141,6 @@ func TestTraceEmbedShowsModelTools(t *testing.T) {
 	}
 	if !strings.Contains(run, "mode=model") {
 		t.Fatalf("run field = %q", run)
-	}
-}
-
-func TestReplaySubjects(t *testing.T) {
-	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	ctx := context.Background()
-	if err := store.UpsertSource(ctx, kb.SourceRecord{ID: "wiki", Name: "Wiki", Kind: "mediawiki"}); err != nil {
-		t.Fatal(err)
-	}
-	doc := kb.Document{
-		SourceID: "wiki", ExternalID: "serration", Title: "Serration",
-		URL: "https://wiki.warframe.com/w/Serration", ContentHash: "hash", FactType: "items",
-	}
-	chunks := []kb.ChunkInput{{Heading: "Serration > Stats", Text: "Serration adds base damage.", ContentHash: "c"}}
-	if _, err := store.UpsertDocument(ctx, doc, chunks, [][]float32{{1, 0, 0}}); err != nil {
-		t.Fatal(err)
-	}
-
-	bot := &Bot{Store: store}
-	trace := &retrieve.Trace{
-		Mentioned: []string{"Serration", "Vinquibus"},
-		Items:     []string{"Soma Prime"},
-	}
-	result := retrieve.Result{
-		Facts: []kb.Chunk{{
-			Title:   "Serration",
-			Heading: "Serration > Stats",
-			Text:    "Serration adds base damage.",
-			URL:     "https://wiki.warframe.com/w/Serration",
-		}},
-		Items: []kb.Item{{
-			Name:    "Soma Prime",
-			WikiURL: "https://wiki.warframe.com/w/Soma_Prime",
-		}},
-	}
-	subjects := bot.replaySubjects(ctx, trace, result)
-	if len(subjects) != 3 {
-		t.Fatalf("subjects = %#v", subjects)
-	}
-	byName := make(map[string]diagnose.Subject, len(subjects))
-	for _, subject := range subjects {
-		byName[subject.Name] = subject
-	}
-	if !byName["Serration"].InCorpus || !byName["Serration"].Retrieved {
-		t.Fatalf("Serration = %#v", byName["Serration"])
-	}
-	if byName["Serration"].Excerpt == "" {
-		t.Fatalf("expected a source excerpt, got %#v", byName["Serration"])
-	}
-	if byName["Vinquibus"].InCorpus {
-		t.Fatalf("Vinquibus = %#v", byName["Vinquibus"])
-	}
-	if !byName["Soma Prime"].InCorpus || !byName["Soma Prime"].Retrieved {
-		t.Fatalf("Soma Prime = %#v", byName["Soma Prime"])
 	}
 }
 

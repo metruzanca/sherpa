@@ -84,7 +84,6 @@ type Summary struct {
 	ToolHits          int      `json:"tool_hits"`
 	Refusals          int      `json:"refusals"`
 	InvalidLinks      int      `json:"invalid_links"`
-	Model             bool     `json:"model,omitempty"`
 	Results           []Result `json:"results"`
 }
 
@@ -110,9 +109,6 @@ type RunOptions struct {
 	Limit int
 	// Concurrency is the number of questions evaluated at once. Zero runs one.
 	Concurrency int
-	// ModelRetrieval grades the model path: the agent owns retrieval, so source
-	// hits come from what it searched, not from a pre-retrieved pack.
-	ModelRetrieval bool
 }
 
 // Run evaluates every question. When ai is non-nil it also generates answers.
@@ -123,9 +119,6 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 	}
 	if len(questions) == 0 {
 		return Summary{}, nil
-	}
-	if opts.ModelRetrieval && ai == nil {
-		return Summary{}, fmt.Errorf("model retrieval needs an agent to answer")
 	}
 	// Ask writes the default back into the agent, so settle it before workers
 	// share the agent.
@@ -156,7 +149,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
-				result, err := evaluate(runCtx, retriever, profile, questions[i], opts, ai)
+				result, err := evaluate(runCtx, retriever, profile, questions[i], ai)
 				results[i] = result
 				if err != nil {
 					// Keep the first failure in time, not the first by index.
@@ -189,7 +182,6 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 	}
 
 	var summary Summary
-	summary.Model = opts.ModelRetrieval
 	for i, question := range questions {
 		aggregate(&summary, question, results[i], ai != nil)
 	}
@@ -198,7 +190,7 @@ func Run(ctx context.Context, retriever *retrieve.Engine, profile *config.Profil
 
 // evaluate retrieves and optionally answers one question. It owns no shared
 // state, so workers can run it concurrently.
-func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, question Question, opts RunOptions, ai *agent.Agent) (Result, error) {
+func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.Profile, question Question, ai *agent.Agent) (Result, error) {
 	query := question.Question
 	if profile != nil {
 		query = profile.ExpandAbbreviations(query)
@@ -213,7 +205,7 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 		FactType: factType,
 		Context:  question.Context,
 	}
-	if opts.ModelRetrieval {
+	if ai != nil {
 		// The agent owns retrieval, so only resolve identity here.
 		retrieveOptions.IdentifyOnly = true
 	}
@@ -283,7 +275,6 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 			Myth:              retrieved.Myth,
 			FactType:          factType,
 			AllowPrice:        factType == "prices",
-			ModelRetrieval:    opts.ModelRetrieval,
 			GuidanceSuggested: retrieved.GuidanceSuggested,
 			CollectSources:    true,
 		})
@@ -293,48 +284,46 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 		result.Answer = response.Text
 		result.InvalidLinks = response.InvalidLinks
 		result.Refused = response.Refused
-		if opts.ModelRetrieval {
-			// The agent retrieved inside the tool loop, so grade what it
-			// actually searched rather than the identity-only pack.
-			result.SourceHit = len(question.ExpectSources) == 0
-			for _, want := range question.ExpectSources {
-				if matchesTitle(response.Sources, want) {
-					result.SourceHit = true
+		// The agent retrieved inside the tool loop, so grade what it actually
+		// searched rather than the identity-only pack.
+		result.SourceHit = len(question.ExpectSources) == 0
+		for _, want := range question.ExpectSources {
+			if matchesTitle(response.Sources, want) {
+				result.SourceHit = true
+				break
+			}
+		}
+		result.GuidanceHit = false
+		for _, want := range question.ExpectGuidance {
+			if matchesTitle(response.GuidanceTitles, want) {
+				result.GuidanceHit = true
+				break
+			}
+		}
+		result.ForbiddenSources = nil
+		for _, banned := range question.ForbidSources {
+			if matchesTitle(response.Sources, banned) {
+				result.ForbiddenSources = append(result.ForbiddenSources, banned)
+			}
+		}
+		result.GuidanceTitles = response.GuidanceTitles
+		result.TopTitles = response.Sources
+		if len(result.TopTitles) > 3 {
+			result.TopTitles = result.TopTitles[:3]
+		}
+		result.TermsHit = 0
+		modelCorpus := strings.ToLower(strings.Join(response.Retrieved, "\n"))
+		for _, term := range question.ExpectTerms {
+			if strings.Contains(modelCorpus, strings.ToLower(term)) {
+				result.TermsHit++
+			}
+		}
+		result.ToolHit = false
+		if question.ExpectTool {
+			for _, name := range response.ToolNames {
+				if !isKnowledgeTool(name) {
+					result.ToolHit = true
 					break
-				}
-			}
-			result.GuidanceHit = false
-			for _, want := range question.ExpectGuidance {
-				if matchesTitle(response.GuidanceTitles, want) {
-					result.GuidanceHit = true
-					break
-				}
-			}
-			result.ForbiddenSources = nil
-			for _, banned := range question.ForbidSources {
-				if matchesTitle(response.Sources, banned) {
-					result.ForbiddenSources = append(result.ForbiddenSources, banned)
-				}
-			}
-			result.GuidanceTitles = response.GuidanceTitles
-			result.TopTitles = response.Sources
-			if len(result.TopTitles) > 3 {
-				result.TopTitles = result.TopTitles[:3]
-			}
-			result.TermsHit = 0
-			modelCorpus := strings.ToLower(strings.Join(response.Retrieved, "\n"))
-			for _, term := range question.ExpectTerms {
-				if strings.Contains(modelCorpus, strings.ToLower(term)) {
-					result.TermsHit++
-				}
-			}
-			result.ToolHit = false
-			if question.ExpectTool {
-				for _, name := range response.ToolNames {
-					if !isKnowledgeTool(name) {
-						result.ToolHit = true
-						break
-					}
 				}
 			}
 		}
@@ -367,9 +356,6 @@ func evaluate(ctx context.Context, retriever *retrieve.Engine, profile *config.P
 			if strings.Contains(answerText, strings.ToLower(name)) {
 				result.ItemHits++
 			}
-		}
-		if !opts.ModelRetrieval && question.ExpectTool && response.ToolCalls > 0 {
-			result.ToolHit = true
 		}
 	}
 
@@ -513,9 +499,9 @@ func (s Summary) Print() {
 			fmt.Printf("  guidance: %s\n", strings.Join(result.GuidanceTitles, ", "))
 		}
 	}
-	mode := "auto"
-	if s.Model {
-		mode = "model"
+	mode := "corpus"
+	if s.Answers > 0 {
+		mode = "answers"
 	}
 	fmt.Printf("\nSummary (%s): sources %d/%d, terms %d/%d", mode, s.SourceHits, s.Questions, s.TermsHit, s.TermsTotal)
 	if s.GuidanceQuestions > 0 {

@@ -138,13 +138,6 @@ func TestRunEmptySet(t *testing.T) {
 	}
 }
 
-func TestModelRetrievalNeedsAgent(t *testing.T) {
-	set := &GoldenSet{Questions: []Question{{ID: "q", Question: "what is Serration"}}}
-	if _, err := Run(context.Background(), nil, nil, set, RunOptions{ModelRetrieval: true}, nil); err == nil {
-		t.Fatal("expected model retrieval without an agent to fail")
-	}
-}
-
 func TestMatchesTitleAndKnowledgeTool(t *testing.T) {
 	if !matchesTitle([]string{"Serration", "Primed Streamline"}, "serration") {
 		t.Fatal("title match should ignore case")

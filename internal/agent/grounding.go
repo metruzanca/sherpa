@@ -83,48 +83,10 @@ func searchExempt(req Request) bool {
 		isFashionPrompt(req.Prompt)
 }
 
-// refuseBeforeModel returns a canned no-source reply when the request has no
-// usable source at all. Social, fashion, meta, myth, screenshot, and price
-// requests are handled by the model instead.
-func (a *Agent) refuseBeforeModel(req Request) (string, bool) {
-	if a.groundingExempt(req) {
-		return "", false
-	}
-	// Model-driven retrieval has not happened yet, so an empty pack is not a
-	// missing source. The search tools decide that.
-	if req.ModelRetrieval {
-		return "", false
-	}
-	if len(req.Facts)+len(req.Guidance)+len(req.Items)+len(req.Deprecated) > 0 {
-		return "", false
-	}
-	if a.Items != nil && looksLikeItemLookup(req.Prompt) {
-		return "", false
-	}
-	return noSourceReply, true
-}
-
-// looksLikeItemLookup keeps the no-source gate from blocking a question the
-// item tool can answer, such as a ranking or a stat filter.
-func looksLikeItemLookup(prompt string) bool {
-	lower := strings.ToLower(prompt)
-	for _, term := range []string{
-		"which", "highest", "lowest", "most", "least", "rank", "stats", "stat",
-		"armor", "health", "shield", "energy", "damage", "crit", "status",
-		"multishot", "fire rate", "range", "duration", "efficiency", "strength",
-		"speed", "mastery rank", "magazine", "reload",
-	} {
-		if strings.Contains(lower, term) {
-			return true
-		}
-	}
-	return false
-}
-
 // groundingIssues compares an answer against the source text that produced it.
 // A specific loadout needs a guide for that item. Every named item and every
 // stat number needs to appear in a source.
-func (a *Agent) groundingIssues(req Request, text, toolText string, names *NameSet, allowed map[string]bool) groundingIssue {
+func (a *Agent) groundingIssues(req Request, text, toolText string, guidance []kb.Guidance, names *NameSet, allowed map[string]bool) groundingIssue {
 	var issue groundingIssue
 	if names == nil || strings.TrimSpace(text) == "" {
 		return issue
@@ -147,7 +109,7 @@ func (a *Agent) groundingIssues(req Request, text, toolText string, names *NameS
 
 	if item, ok := buildItem(req); ok && hasBuildIntent(req.Prompt) {
 		mods := modNames(detected)
-		if len(mods) >= 3 && !loadoutSupported(item, mods, req.Guidance) {
+		if len(mods) >= 3 && !loadoutSupported(item, mods, guidance) {
 			issue.untestedLoadout = true
 			issue.buildItem = item.Name
 		}

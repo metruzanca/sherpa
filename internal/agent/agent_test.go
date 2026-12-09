@@ -1067,30 +1067,6 @@ func (fakeNamedItems) ItemNames(context.Context) ([]kb.ItemName, error) {
 	}, nil
 }
 
-func TestAskRefusesWithoutSource(t *testing.T) {
-	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Glorp Rifle has 40% crit."},"finish_reason":"stop"}]}`)
-	}))
-	defer server.Close()
-
-	a := &Agent{
-		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
-		MaxChars: 4000,
-	}
-	resp, err := a.Ask(context.Background(), Request{Prompt: "What is the Glorp Rifle?", Now: time.Now()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !resp.Refused || resp.RefusalReason != "no-source" {
-		t.Fatalf("expected a no-source refusal, got %#v", resp)
-	}
-	if calls != 0 {
-		t.Fatalf("refused before the model call, but made %d calls", calls)
-	}
-}
-
 func TestAskAnswersSocialWithoutSource(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1115,10 +1091,34 @@ func TestAskAnswersSocialWithoutSource(t *testing.T) {
 	}
 }
 
+type fixedSearcher struct {
+	facts    []kb.Chunk
+	guidance []kb.Guidance
+}
+
+func (f fixedSearcher) Search(_ context.Context, _, _, lane string, _ int) (SearchResult, error) {
+	if lane == "guidance" {
+		return SearchResult{Guidance: f.guidance}, nil
+	}
+	return SearchResult{Facts: f.facts}, nil
+}
+
+func (f fixedSearcher) Page(context.Context, string, string) ([]kb.Chunk, error) {
+	return nil, nil
+}
+
+func searchFirst(calls int) string {
+	return fmt.Sprintf(`{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"search","type":"function","function":{"name":"search_facts","arguments":"{\"query\":\"burston prime\"}"}},{"id":"guide","type":"function","function":{"name":"search_guidance","arguments":"{\"query\":\"modding weapons\"}"}}]},"finish_reason":"tool_calls"}]}`)
+}
+
 func TestAskRetriesUntestedLoadoutThenRefuses(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
+		if calls == 1 {
+			fmt.Fprint(w, searchFirst(calls))
+			return
+		}
 		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Serration, Galvanized Chamber, Point Strike, Vital Sense, Galvanized Aptitude, Hunter Munitions."},"finish_reason":"stop"}]}`)
 	}))
 	defer server.Close()
@@ -1127,16 +1127,18 @@ func TestAskRetriesUntestedLoadoutThenRefuses(t *testing.T) {
 		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
 		MaxChars: 4000,
 		Items:    fakeNamedItems{},
+		Searcher: fixedSearcher{
+			facts: []kb.Chunk{{Title: "Burston Prime", Text: "Crit Chance: 18.00%."}},
+			guidance: []kb.Guidance{{
+				Title: "Modding Weapons",
+				Text:  "Serration, Galvanized Chamber, and Galvanized Aptitude are strong.",
+			}},
+		},
 	}
 	resp, err := a.Ask(context.Background(), Request{
 		Prompt: "whats a good general use build for a burston prime?",
 		Items:  []kb.Item{{Name: "Burston Prime", Category: "Primary"}},
-		Guidance: []kb.Guidance{{
-			Title: "Modding Weapons",
-			Text:  "Serration, Galvanized Chamber, and Galvanized Aptitude are strong.",
-		}},
-		Facts: []kb.Chunk{{Title: "Burston Prime", Text: "Crit Chance: 18.00%."}},
-		Now:   time.Now(),
+		Now:    time.Now(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1147,8 +1149,8 @@ func TestAskRetriesUntestedLoadoutThenRefuses(t *testing.T) {
 	if strings.Contains(resp.Text, "Hunter Munitions") {
 		t.Fatalf("refusal leaked an unsourced name: %q", resp.Text)
 	}
-	if calls != 2 {
-		t.Fatalf("expected one retry, got %d calls", calls)
+	if calls != 3 {
+		t.Fatalf("expected a search and one retry, got %d calls", calls)
 	}
 }
 
@@ -1157,6 +1159,10 @@ func TestAskAcceptsFixedAnswerAfterRetry(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		if calls == 1 {
+			fmt.Fprint(w, searchFirst(calls))
+			return
+		}
+		if calls == 2 {
 			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Use Point Strike instead."},"finish_reason":"stop"}]}`)
 			return
 		}
@@ -1168,11 +1174,13 @@ func TestAskAcceptsFixedAnswerAfterRetry(t *testing.T) {
 		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
 		MaxChars: 4000,
 		Items:    fakeNamedItems{},
+		Searcher: fixedSearcher{
+			facts: []kb.Chunk{{Title: "Burston Prime", Text: "Crit Chance: 18.00%."}},
+		},
 	}
 	resp, err := a.Ask(context.Background(), Request{
 		Prompt: "is hunter munitions good on burston prime?",
 		Items:  []kb.Item{{Name: "Burston Prime", Category: "Primary"}},
-		Facts:  []kb.Chunk{{Title: "Burston Prime", Text: "Crit Chance: 18.00%."}},
 		Now:    time.Now(),
 	})
 	if err != nil {
@@ -1184,8 +1192,8 @@ func TestAskAcceptsFixedAnswerAfterRetry(t *testing.T) {
 	if !strings.Contains(resp.Text, "sourced answer") {
 		t.Fatalf("unexpected answer %q", resp.Text)
 	}
-	if calls != 2 {
-		t.Fatalf("expected one retry, got %d calls", calls)
+	if calls != 3 {
+		t.Fatalf("expected a search and one retry, got %d calls", calls)
 	}
 }
 
@@ -1194,6 +1202,10 @@ func TestAskRetriesUncitedStat(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		if calls == 1 {
+			fmt.Fprint(w, searchFirst(calls))
+			return
+		}
+		if calls == 2 {
 			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"The Burston Prime has 30% status chance."},"finish_reason":"stop"}]}`)
 			return
 		}
@@ -1205,15 +1217,15 @@ func TestAskRetriesUncitedStat(t *testing.T) {
 		Client:   &llm.ChatClient{APIKey: "test", Model: "test", BaseURL: server.URL},
 		MaxChars: 4000,
 		Items:    fakeNamedItems{},
-	}
-	resp, err := a.Ask(context.Background(), Request{
-		Prompt: "what is the burston prime status chance?",
-		Facts: []kb.Chunk{{
+		Searcher: fixedSearcher{facts: []kb.Chunk{{
 			Title: "Burston Prime",
 			URL:   "https://wiki.warframe.com/w/Burston_Prime",
 			Text:  "Status Chance: 30.00%.",
-		}},
-		Now: time.Now(),
+		}}},
+	}
+	resp, err := a.Ask(context.Background(), Request{
+		Prompt: "what is the burston prime status chance?",
+		Now:    time.Now(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1221,7 +1233,7 @@ func TestAskRetriesUncitedStat(t *testing.T) {
 	if resp.Refused || resp.Links != 1 {
 		t.Fatalf("expected a cited answer, got %#v", resp)
 	}
-	if calls != 2 {
-		t.Fatalf("expected one retry, got %d calls", calls)
+	if calls != 3 {
+		t.Fatalf("expected a search and one retry, got %d calls", calls)
 	}
 }

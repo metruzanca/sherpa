@@ -152,12 +152,8 @@ type Request struct {
 	Myth       bool
 	FactType   string
 	AllowPrice bool
-	// ModelRetrieval means the agent owns retrieval: the request carries no
-	// pre-retrieved facts or guidance, and the answer must search before it
-	// speaks.
-	ModelRetrieval bool
-	// GuidanceSuggested marks an advice question. Model mode uses it to require
-	// a guidance search before answering.
+	// GuidanceSuggested marks an advice question. It requires a guidance
+	// search before answering.
 	GuidanceSuggested bool
 	ReplyToAuthor     string
 	ReplyToText       string
@@ -209,10 +205,6 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	if a.MaxChars <= 0 {
 		a.MaxChars = 16000
 	}
-	if reply, refuse := a.refuseBeforeModel(req); refuse {
-		return Response{Text: reply, Refused: true, RefusalReason: "no-source"}, nil
-	}
-
 	system := a.systemPrompt(req)
 	messages := make([]llm.Message, 0, len(req.History)+1)
 	for _, turn := range req.History {
@@ -238,7 +230,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 	tools := a.tools(req)
 
 	maxTokens := a.MaxTokens
-	if (len(req.Guidance) > 0 || req.FactType == "builds" || req.FactType == "meta") && a.BuildMaxTokens > 0 {
+	if (req.FactType == "builds" || req.FactType == "meta") && a.BuildMaxTokens > 0 {
 		maxTokens = a.BuildMaxTokens
 	}
 
@@ -264,6 +256,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 
 	var sources, guidanceTitles, retrieved, toolNames []string
 	var toolEvents []ToolEvent
+	var retrievedGuidance []kb.Guidance
 	if req.CollectSources {
 		for _, chunk := range req.Facts {
 			sources = append(sources, chunk.Title)
@@ -285,7 +278,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			// Model-driven retrieval must look before it speaks. Nudge it
 			// back to the tools; if it still will not search, the answer is
 			// refused below.
-			if req.ModelRetrieval && !searchExempt(req) && round < maxRounds-1 {
+			if !searchExempt(req) && round < maxRounds-1 {
 				nudge := ""
 				switch {
 				case !searched:
@@ -350,6 +343,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				sources = append(sources, meta.titles...)
 				guidanceTitles = append(guidanceTitles, meta.guidanceTitles...)
 				retrieved = append(retrieved, meta.texts...)
+				retrievedGuidance = append(retrievedGuidance, meta.guidanceDocs...)
 			}
 			if isMemoryTool(call.Function.Name) && !toolFailed(content) {
 				memoryWrites++
@@ -402,7 +396,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 
 	// A model-driven answer that never searched has no source behind it. Refuse
 	// rather than let model memory become a game fact.
-	if req.ModelRetrieval && !searched && !searchExempt(req) {
+	if !searched && !searchExempt(req) {
 		log.Info("refused answer without a knowledge search", "tool_calls", toolCalls)
 		return Response{
 			Text:           noSourceReply,
@@ -441,7 +435,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 
 	if !a.groundingExempt(req) {
 		names := a.nameSet()
-		issues := a.groundingIssues(req, message.Content, toolText.String(), names, allowed)
+		issues := a.groundingIssues(req, message.Content, toolText.String(), retrievedGuidance, names, allowed)
 		if issues.any() {
 			messages = append(messages, message, llm.Message{
 				Role:    "user",
@@ -455,7 +449,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 			usage.CompletionTokens += nextUsage.CompletionTokens
 			usage.TotalTokens += nextUsage.TotalTokens
 			message = next
-			issues = a.groundingIssues(req, message.Content, toolText.String(), names, allowed)
+			issues = a.groundingIssues(req, message.Content, toolText.String(), retrievedGuidance, names, allowed)
 			if issues.any() {
 				log.Info("grounding check refused answer", "reason", issues.reason())
 				return Response{
@@ -1383,7 +1377,7 @@ func (a *Agent) citationEnabledSource(sourceID, factType string) bool {
 // tool, because the subject is not in WFCD and a miss would become a refusal.
 func (a *Agent) tools(req Request) []llm.Tool {
 	var tools []llm.Tool
-	if a.Searcher != nil && req.ModelRetrieval {
+	if a.Searcher != nil {
 		tools = append(tools, searchFactsTool(), searchGuidanceTool(), readPageTool())
 	}
 	if a.Prices != nil && req.AllowPrice {
@@ -1533,7 +1527,7 @@ Screenshot rules:
 	}
 
 	guidanceRules := ""
-	if len(req.Guidance) > 0 || (req.ModelRetrieval && a.Searcher != nil) {
+	if len(req.Guidance) > 0 || a.Searcher != nil {
 		guidanceRules = `
 Guidance rules:
 - The GUIDANCE block (or a search_guidance result) is your own advice for this question. Follow its approach, order, and recommendation, and give it in first person.
@@ -1772,7 +1766,7 @@ User memory rules:
 // knowledgeRules describes the model-driven retrieval contract. It replaces the
 // pre-retrieved pack, so the model must look before it speaks.
 func (a *Agent) knowledgeRules(req Request) string {
-	if !req.ModelRetrieval || a.Searcher == nil {
+	if a.Searcher == nil {
 		return ""
 	}
 	guidance := ""
@@ -1895,11 +1889,7 @@ func (a *Agent) factsBlock(req Request, maxChars int) string {
 	var b strings.Builder
 	b.WriteString("<facts>\n")
 	if len(req.Facts) == 0 {
-		if req.ModelRetrieval {
-			b.WriteString("No facts are preloaded. Call search_facts before answering.\n")
-		} else {
-			b.WriteString("No facts matched this question.\n")
-		}
+		b.WriteString("No facts are preloaded. Call search_facts before answering.\n")
 	} else {
 		used := 0
 		for index, chunk := range req.Facts {

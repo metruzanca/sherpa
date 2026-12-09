@@ -24,7 +24,7 @@ func TestGroundingBlocksUntestedLoadout(t *testing.T) {
 	answer := "Serration, Galvanized Chamber, Point Strike, Vital Sense, Galvanized Aptitude, Hunter Munitions."
 	allowed := map[string]bool{"https://wiki.warframe.com/w/Burston_Prime": true}
 
-	issue := a.groundingIssues(req, answer, "", testNames(), allowed)
+	issue := a.groundingIssues(req, answer, "", req.Guidance, testNames(), allowed)
 	if !issue.untestedLoadout {
 		t.Fatalf("untested loadout was allowed: %#v", issue)
 	}
@@ -63,7 +63,7 @@ func TestGroundingAllowsGuidedLoadout(t *testing.T) {
 		Facts: []kb.Chunk{{Title: "Vitrica", Text: "Vitrica has 23% crit chance."}},
 	}
 	answer := "Build it hybrid with Condition Overload, Blood Rush, Weeping Wounds, and Melee Influence."
-	issue := a.groundingIssues(req, answer, "", testNames(), nil)
+	issue := a.groundingIssues(req, answer, "", req.Guidance, testNames(), nil)
 	if issue.any() {
 		t.Fatalf("guided loadout was blocked: %#v", issue)
 	}
@@ -81,7 +81,7 @@ func TestGroundingAllowsTestedBuild(t *testing.T) {
 		}},
 	}
 	answer := "Serration, Galvanized Chamber, Point Strike, Vital Sense."
-	issue := a.groundingIssues(req, answer, "", testNames(), nil)
+	issue := a.groundingIssues(req, answer, "", req.Guidance, testNames(), nil)
 	if issue.any() {
 		t.Fatalf("tested build was blocked: %#v", issue)
 	}
@@ -99,13 +99,13 @@ func TestGroundingRequiresLinkForStat(t *testing.T) {
 	}
 	allowed := map[string]bool{"https://wiki.warframe.com/w/Burston_Prime": true}
 	answer := "The Burston Prime has 30% status chance."
-	issue := a.groundingIssues(req, answer, "", testNames(), allowed)
+	issue := a.groundingIssues(req, answer, "", req.Guidance, testNames(), allowed)
 	if !issue.uncitedStat {
 		t.Fatalf("uncited stat was allowed: %#v", issue)
 	}
 
 	linked := "The Burston Prime has [30% status chance](https://wiki.warframe.com/w/Burston_Prime)."
-	issue = a.groundingIssues(req, linked, "", testNames(), allowed)
+	issue = a.groundingIssues(req, linked, "", req.Guidance, testNames(), allowed)
 	if issue.uncitedStat {
 		t.Fatalf("cited stat was blocked: %#v", issue)
 	}
@@ -123,7 +123,7 @@ func TestGroundingIgnoresAssistantHistory(t *testing.T) {
 		}},
 	}
 	answer := "Hunter Munitions is fine on it."
-	issue := a.groundingIssues(req, answer, "", testNames(), nil)
+	issue := a.groundingIssues(req, answer, "", req.Guidance, testNames(), nil)
 	if len(issue.unsourced) == 0 {
 		t.Fatalf("an assistant turn was treated as a source: %#v", issue)
 	}
@@ -136,27 +136,8 @@ func TestGroundingSkipsRefusal(t *testing.T) {
 		Items:  []kb.Item{{Name: "Burston Prime", Category: "Primary"}},
 	}
 	answer := "I don't have a tested Burston Prime build, so I won't guess one. Its base crit is 18%."
-	issue := a.groundingIssues(req, answer, "", testNames(), nil)
+	issue := a.groundingIssues(req, answer, "", req.Guidance, testNames(), nil)
 	if issue.any() {
 		t.Fatalf("refusal was blocked: %#v", issue)
-	}
-}
-
-func TestRefuseBeforeModel(t *testing.T) {
-	a := &Agent{}
-	if _, refuse := a.refuseBeforeModel(Request{Prompt: "What is the Glorp Rifle?"}); !refuse {
-		t.Fatal("unsourceable game question was not refused")
-	}
-	if _, refuse := a.refuseBeforeModel(Request{Prompt: "hello"}); refuse {
-		t.Fatal("social prompt was refused")
-	}
-	if _, refuse := a.refuseBeforeModel(Request{Prompt: "what colour should i paint my frame"}); refuse {
-		t.Fatal("fashion prompt was refused")
-	}
-	if _, refuse := a.refuseBeforeModel(Request{Prompt: "what is armor", Facts: []kb.Chunk{{Title: "Armor"}}}); refuse {
-		t.Fatal("sourced question was refused")
-	}
-	if _, refuse := a.refuseBeforeModel(Request{Prompt: "what is the Glorp Rifle?", AllowPrice: true}); refuse {
-		t.Fatal("price request was refused")
 	}
 }

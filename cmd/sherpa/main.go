@@ -122,7 +122,6 @@ func runBot() {
 
 	bot, err := discord.New(token, store, retriever, ai, profile, discord.Config{
 		ContextMessages: config.Int("CHAT_CONTEXT_MESSAGES"),
-		RetrievalMode:   config.String("RETRIEVAL_MODE"),
 		MaxConcurrent:   config.Int("CHAT_MAX_CONCURRENT"),
 		RateLimit:       time.Duration(config.Int("CHAT_RATE_LIMIT_SECONDS")) * time.Second,
 		QueueWait:       time.Duration(config.Int("CHAT_QUEUE_WAIT_SECONDS")) * time.Second,
@@ -613,10 +612,10 @@ omitted. The full key is never printed.`)
 // limited run stays cheap; a full one can spend real credits.
 const answeredEvalThreshold = 25
 
-// defaultEvalOutput keeps the two modes from overwriting each other's report.
-func defaultEvalOutput(model bool) string {
-	if model {
-		return "./eval/results-model.json"
+// defaultEvalOutput keeps the corpus check and the answered run apart.
+func defaultEvalOutput(answers bool) string {
+	if answers {
+		return "./eval/results-answers.json"
 	}
 	return "./eval/results.json"
 }
@@ -641,7 +640,6 @@ func runEval(args []string) {
 	goldenPath := fs.String("golden", "./eval/warframe.yaml", "golden question set")
 	answers := fs.Bool("answers", false, "also generate answers and check them")
 	full := fs.Bool("full", false, "confirm a full answered eval")
-	model := fs.Bool("model", false, "grade the model-driven retrieval path (requires -answers)")
 	strict := fs.Bool("strict", false, "exit non-zero when a source expectation fails")
 	limit := fs.Int("limit", 0, "maximum questions")
 	concurrency := fs.Int("concurrency", 4, "questions to evaluate at once")
@@ -651,9 +649,6 @@ func runEval(args []string) {
 	changed := fs.String("changed", "", "limit to questions affected by changes since this git ref")
 	output := fs.String("output", "", "write a JSON report to this path (empty to skip)")
 	_ = fs.Parse(args)
-	if *model && !*answers {
-		log.Fatal("-model requires -answers")
-	}
 	outputSet := false
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "output" {
@@ -661,7 +656,7 @@ func runEval(args []string) {
 		}
 	})
 	if !outputSet {
-		*output = defaultEvalOutput(*model)
+		*output = defaultEvalOutput(*answers)
 	}
 
 	profile := mustProfile(*profilePath)
@@ -733,9 +728,8 @@ func runEval(args []string) {
 		ai.Searcher = &knowledgeSearcher{engine: retriever, store: store}
 	}
 	summary, err := eval.Run(context.Background(), retriever, profile, set, eval.RunOptions{
-		Limit:          *limit,
-		Concurrency:    *concurrency,
-		ModelRetrieval: *model,
+		Limit:       *limit,
+		Concurrency: *concurrency,
 	}, ai)
 	if err != nil {
 		log.Fatal("eval failed", "err", err)
@@ -838,13 +832,8 @@ func runAsk(args []string) {
 
 	start := time.Now()
 	retriever := newRetriever(store, key)
-	modelRetrieval := config.String("RETRIEVAL_MODE") == "model"
-	options := retrieve.Options{Query: query, FactType: factType}
-	if modelRetrieval {
-		// The agent owns retrieval, so only resolve identity here.
-		options.IdentifyOnly = true
-	}
-	retrieval, err := retriever.Retrieve(ctx, options)
+	// The agent owns retrieval, so only resolve identity here.
+	retrieval, err := retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType, IdentifyOnly: true})
 	if err != nil {
 		log.Fatal("retrieval failed", "err", err)
 	}
@@ -864,7 +853,6 @@ func runAsk(args []string) {
 		Items:             retrieval.Items,
 		Weak:              retrieval.Weak,
 		Myth:              retrieval.Myth,
-		ModelRetrieval:    modelRetrieval,
 		GuidanceSuggested: retrieval.GuidanceSuggested,
 		FactType:          factType,
 		AllowPrice:        factType == "prices",
@@ -1384,8 +1372,7 @@ Eval flags:
   -golden path           golden set (default ./eval/warframe.yaml)
   -answers               generate answers too
   -full                  confirm a full answered eval
-  -model                 grade the model-driven retrieval path (requires -answers)
-  -output path           JSON report (default eval/results.json, or eval/results-model.json with -model; empty to skip)
+  -output path           JSON report (default eval/results.json, or eval/results-answers.json with -answers; empty to skip)
   -strict                fail when a source or guidance expectation fails
   -changed ref           only questions affected by changes since this git ref
   -id a,b                only these question ids

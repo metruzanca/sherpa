@@ -165,76 +165,8 @@ func (b *Bot) serveTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd) 
 		return
 	}
 
-	if b.modelRetrieval() {
-		b.sendTraceText(s, r, "No stored trace for that answer. Model-mode searches cannot be replayed; ask again and react to the new answer.")
-		return
-	}
-
-	question, _ := b.questionBehind(ctx, s, r.ChannelID, message)
-	if strings.TrimSpace(question) == "" {
-		b.sendTraceText(s, r, "I can't reconstruct the question behind that answer.")
-		return
-	}
-
-	prompt := normalizeChatLinks(cleanPrompt(question, botID))
-	if strings.TrimSpace(prompt) == "" {
-		b.sendTraceText(s, r, "I can't reconstruct the question behind that answer.")
-		return
-	}
-	query := prompt
-	if b.Profile != nil {
-		query = b.Profile.ExpandAbbreviations(query)
-	}
-	factType := "mechanics"
-	if b.Profile != nil {
-		factType = b.Profile.DetectFactType(query)
-	}
-
-	trace := &retrieve.Trace{}
-	result, err := b.Retriever.Retrieve(ctx, retrieve.Options{Query: query, FactType: factType, Trace: trace})
-	if err != nil {
-		log.Warn("trace retrieval failed", "err", err, "guild", r.GuildID, "channel", r.ChannelID, "message", r.MessageID)
-		b.sendTraceText(s, r, "I couldn't rebuild the retrieval for that answer.")
-		return
-	}
-
-	subjects := b.replaySubjects(ctx, trace, result)
-	answer := normalizeChatLinks(message.Content)
-	verdict := classifyResult(answer, agent.IsRefusal(message.Content), result, subjects)
-	record := buildTraceRecord(prompt, query, factType, result, trace, nil, subjects, verdict, false)
-	b.sendTraceEmbed(s, r, traceEmbed(record, false))
-	log.Info("answer traced",
-		"guild", r.GuildID,
-		"channel", r.ChannelID,
-		"message", r.MessageID,
-		"user", r.UserID,
-		"stage", string(verdict.Stage),
-		"source", "replay",
-		"facts", len(result.Facts),
-		"guidance", len(result.Guidance),
-	)
-}
-
-// questionBehind recovers the question an answer replied to. The reply
-// reference covers single-message answers; the ratings row covers a later chunk
-// of a multi-message answer, which carries no reference of its own.
-func (b *Bot) questionBehind(ctx context.Context, s *discordgo.Session, channelID string, message *discordgo.Message) (string, string) {
-	if message.ReferencedMessage != nil && strings.TrimSpace(message.ReferencedMessage.Content) != "" {
-		return message.ReferencedMessage.Content, "reference"
-	}
-	if message.MessageReference != nil && message.MessageReference.MessageID != "" {
-		ref, err := s.ChannelMessage(channelID, message.MessageReference.MessageID)
-		if err == nil && ref != nil && strings.TrimSpace(ref.Content) != "" {
-			return ref.Content, "reference"
-		}
-	}
-	if b.Ratings != nil {
-		rating, ok, err := b.Ratings.ResponseRatingFor(ctx, message.ID)
-		if err == nil && ok && strings.TrimSpace(rating.Question) != "" {
-			return rating.Question, "rating"
-		}
-	}
-	return "", ""
+	b.sendTraceText(s, r, "No stored trace for that answer. Ask again so the search path is captured.")
+	return
 }
 
 // saveTrace stores the trace for an answer message. It runs after the reply and
@@ -245,15 +177,10 @@ func (b *Bot) saveTrace(guildID, channelID, question, query, factType string, re
 	}
 	answer := strings.TrimSpace(response.Text)
 	subjects := subjectsFromRetrieval(trace, result)
-	verdict := diagnose.Verdict{}
-	if b.modelRetrieval() {
-		facts, guidance, urls := modelToolCounts(response)
-		markRetrieved(subjects, response)
-		verdict = classifyCounts(answer, response.Refused, facts, guidance, len(result.Items), urls, subjects)
-	} else {
-		verdict = classifyResult(answer, response.Refused, result, subjects)
-	}
-	record := buildTraceRecord(question, query, factType, result, trace, response, subjects, verdict, b.modelRetrieval())
+	facts, guidance, urls := modelToolCounts(response)
+	markRetrieved(subjects, response)
+	verdict := classifyCounts(answer, response.Refused, facts, guidance, len(result.Items), urls, subjects)
+	record := buildTraceRecord(question, query, factType, result, trace, response, subjects, verdict, true)
 	payload, err := json.Marshal(record)
 	if err != nil {
 		log.Warn("cannot encode debug trace", "err", err, "guild", guildID, "message", message.ID)
@@ -354,16 +281,6 @@ func buildTraceRecord(question, query, factType string, result retrieve.Result, 
 	return record
 }
 
-func classifyResult(answer string, refused bool, result retrieve.Result, subjects []diagnose.Subject) diagnose.Verdict {
-	sourceURLs := make([]string, 0, len(result.Facts))
-	for _, fact := range result.Facts {
-		if fact.URL != "" {
-			sourceURLs = append(sourceURLs, fact.URL)
-		}
-	}
-	return classifyCounts(answer, refused, len(result.Facts), len(result.Guidance), len(result.Items), sourceURLs, subjects)
-}
-
 // classifyCounts is classifyResult with counts supplied by the caller. Model
 // mode has no pre-retrieved result, so its counts come from the tool events.
 func classifyCounts(answer string, refused bool, facts, guidance, items int, sourceURLs []string, subjects []diagnose.Subject) diagnose.Verdict {
@@ -459,58 +376,6 @@ func subjectsFromRetrieval(trace *retrieve.Trace, result retrieve.Result) []diag
 			Retrieved: retrieved,
 			URL:       url,
 		})
-	}
-	for _, guide := range result.Guidance {
-		_, url, excerpt, _ := guideDetails(result.Guidance, guide.Title)
-		add(diagnose.Subject{
-			Name:      guide.Title,
-			InCorpus:  true,
-			Retrieved: true,
-			Guide:     true,
-			URL:       url,
-			Excerpt:   excerpt,
-		})
-	}
-	return subjects
-}
-
-// replaySubjects builds the classifier input from a fresh retrieval. Unlike
-// the answer-time path it probes coverage, because the recorded subjects are
-// not available.
-func (b *Bot) replaySubjects(ctx context.Context, trace *retrieve.Trace, result retrieve.Result) []diagnose.Subject {
-	if b.Store == nil || trace == nil {
-		return nil
-	}
-	seen := make(map[string]bool)
-	subjects := make([]diagnose.Subject, 0, len(trace.Mentioned)+len(trace.Items)+len(result.Guidance))
-	add := func(subject diagnose.Subject) {
-		key := strings.ToLower(strings.TrimSpace(subject.Name))
-		if key == "" || seen[key] {
-			return
-		}
-		seen[key] = true
-		subjects = append(subjects, subject)
-	}
-
-	titles := append(append([]string{}, trace.Mentioned...), trace.ContextTitles...)
-	for _, title := range titles {
-		covered, err := b.Store.CorpusCovers(ctx, title)
-		if err != nil {
-			continue
-		}
-		heading, url, excerpt, inFacts := factDetails(result.Facts, title)
-		add(diagnose.Subject{
-			Name:      title,
-			InCorpus:  covered,
-			Retrieved: inFacts || hasGuideTitle(result.Guidance, title),
-			URL:       url,
-			Heading:   heading,
-			Excerpt:   excerpt,
-		})
-	}
-	for _, name := range trace.Items {
-		url, retrieved := itemURL(result.Items, name)
-		add(diagnose.Subject{Name: name, InCorpus: true, Retrieved: retrieved, URL: url})
 	}
 	for _, guide := range result.Guidance {
 		_, url, excerpt, _ := guideDetails(result.Guidance, guide.Title)

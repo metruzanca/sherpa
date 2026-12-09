@@ -79,7 +79,6 @@ func TestModelRetrievalSearchesBeforeAnswering(t *testing.T) {
 	resp, err := a.Ask(context.Background(), Request{
 		Prompt:         "What does Serration do?",
 		FactType:       "items",
-		ModelRetrieval: true,
 		CollectSources: true,
 		Now:            time.Now(),
 	})
@@ -145,7 +144,6 @@ func TestModelRetrievalNudgesForGuidance(t *testing.T) {
 	_, err := a.Ask(context.Background(), Request{
 		Prompt:            "How should I mod a rifle?",
 		FactType:          "builds",
-		ModelRetrieval:    true,
 		GuidanceSuggested: true,
 		Now:               time.Now(),
 	})
@@ -177,10 +175,9 @@ func TestModelRetrievalAllowsGuidanceSearch(t *testing.T) {
 		Searcher: searcher,
 	}
 	resp, err := a.Ask(context.Background(), Request{
-		Prompt:         "How should I mod a rifle?",
-		FactType:       "builds",
-		ModelRetrieval: true,
-		Now:            time.Now(),
+		Prompt:   "How should I mod a rifle?",
+		FactType: "builds",
+		Now:      time.Now(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -216,10 +213,9 @@ func TestReadPageToolReturnsPage(t *testing.T) {
 		Searcher: searcher,
 	}
 	resp, err := a.Ask(context.Background(), Request{
-		Prompt:         "Tell me about Serration.",
-		FactType:       "items",
-		ModelRetrieval: true,
-		Now:            time.Now(),
+		Prompt:   "Tell me about Serration.",
+		FactType: "items",
+		Now:      time.Now(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -246,10 +242,9 @@ func TestModelRetrievalRefusesWithoutSearch(t *testing.T) {
 		Searcher:  &fakeSearcher{},
 	}
 	resp, err := a.Ask(context.Background(), Request{
-		Prompt:         "What does Serration do?",
-		FactType:       "items",
-		ModelRetrieval: true,
-		Now:            time.Now(),
+		Prompt:   "What does Serration do?",
+		FactType: "items",
+		Now:      time.Now(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -259,14 +254,11 @@ func TestModelRetrievalRefusesWithoutSearch(t *testing.T) {
 	}
 }
 
-func TestSearchToolsOnlyInModelMode(t *testing.T) {
+func TestSearchToolsAreAlwaysAvailable(t *testing.T) {
 	searcher := &fakeSearcher{}
 	a := &Agent{Searcher: searcher, MaxChars: 4000}
-	if tools := a.tools(Request{}); containsTool(tools, "search_facts") {
-		t.Fatal("auto mode should not expose search tools")
-	}
-	if tools := a.tools(Request{ModelRetrieval: true}); !containsTool(tools, "search_facts") {
-		t.Fatal("model mode should expose search_facts")
+	if tools := a.tools(Request{}); !containsTool(tools, "search_facts") {
+		t.Fatal("search_facts should always be offered")
 	}
 }
 
@@ -276,7 +268,7 @@ func TestModelRetrievalPromptTellsTheModelToSearch(t *testing.T) {
 		MaxChars: 4000,
 		Profile:  nil,
 	}
-	prompt := a.systemPrompt(Request{Prompt: "What does Serration do?", ModelRetrieval: true, Now: time.Now()})
+	prompt := a.systemPrompt(Request{Prompt: "What does Serration do?", Now: time.Now()})
 	for _, want := range []string{
 		"knowledge base is not preloaded",
 		"call search_facts",

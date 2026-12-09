@@ -44,6 +44,7 @@ type searchMeta struct {
 	guidanceCount  int
 	titles         []string
 	guidanceTitles []string
+	guidanceDocs   []kb.Guidance
 	texts          []string
 	refs           []SourceRef
 }
@@ -129,6 +130,7 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 			})
 			meta.titles = append(meta.titles, guide.Title)
 			meta.guidanceTitles = append(meta.guidanceTitles, guide.Title)
+			meta.guidanceDocs = append(meta.guidanceDocs, guide)
 			meta.texts = append(meta.texts, guide.Text)
 			meta.refs = append(meta.refs, SourceRef{Title: guide.Title, URL: guide.URL, Lane: "guidance"})
 			if cite && guide.URL != "" {

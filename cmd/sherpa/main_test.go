@@ -68,8 +68,8 @@ func TestDefaultEvalOutput(t *testing.T) {
 	if got := defaultEvalOutput(false); got != "./eval/results.json" {
 		t.Fatalf("auto report = %q", got)
 	}
-	if got := defaultEvalOutput(true); got != "./eval/results-model.json" {
-		t.Fatalf("model report = %q", got)
+	if got := defaultEvalOutput(true); got != "./eval/results-answers.json" {
+		t.Fatalf("answered report = %q", got)
 	}
 }
 
