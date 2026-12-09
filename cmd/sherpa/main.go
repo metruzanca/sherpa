@@ -643,7 +643,7 @@ func runEval(args []string) {
 	allFlag := fs.Bool("all", false, "include corpus-only questions in an answered run")
 	strict := fs.Bool("strict", false, "exit non-zero when a source expectation fails")
 	limit := fs.Int("limit", 0, "maximum questions")
-	concurrency := fs.Int("concurrency", 4, "questions to evaluate at once")
+	concurrency := fs.Int("concurrency", 1, "questions to evaluate at once; keep at 1 when other eval runs may share the account")
 	ids := fs.String("id", "", "comma separated question ids")
 	factTypes := fs.String("fact-type", "", "comma separated fact types")
 	guidance := fs.String("guidance", "", "comma separated guide titles")
@@ -1418,7 +1418,7 @@ Eval flags:
   -id a,b                only these question ids
   -fact-type a,b         only these fact types
   -guidance a,b          only questions expecting these guide titles
-  -concurrency n         questions evaluated at once (default 4)
+  -concurrency n         questions evaluated at once (default 1)
 
 Ratings flags:
   -vote up|down          only ratings with this vote

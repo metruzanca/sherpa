@@ -25,10 +25,12 @@ Recent bad answers are the best spec for the next change. Read them with `go run
 Before a release, and after any change to the model, the prompt, or the tools, run the full set with answers and review the report:
 
 ```sh
-go run ./cmd/sherpa eval -answers -full -strict -concurrency 8
+go run ./cmd/sherpa eval -answers -full -strict
 ```
 
 `-full` confirms the spend. An answered run over 25 questions refuses without it, because a full set can make hundreds of model calls.
+
+Eval defaults to one question at a time. Raise `-concurrency` only when no other run is using the same OpenRouter account; overlapping runs can trip a 402 as easily as a depleted balance.
 
 Without `-answers`, eval is a cheap corpus check: it runs `SearchFacts` and `SearchGuidance` and grades what those lanes return. With `-answers`, it runs the agent and grades the sources it actually searched. The answered run selects core questions by default; `-all` adds the corpus-only ones. Use the corpus check per change and the answered run before a release.
 
