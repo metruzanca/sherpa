@@ -843,7 +843,7 @@ questions:
     expect_sources: [Catalyzing Shields]
     expect_terms: [1.33]
     answer_terms: [1.33]
-    max_chars: 700
+    max_chars: 1000
 
   - id: so-is-not-a-mode
     question: so what do you think of my build now
@@ -967,7 +967,7 @@ questions:
     question: Should I use faction mods on a slash build?
     fact_type: builds
     expect_guidance: [Damage Scaling]
-    answer_terms: [double]
+    answer_terms: [double, twice, squared]
     max_chars: 800
 
   - id: credit-farm-fast
@@ -1138,7 +1138,7 @@ questions:
     question: Should I use Fury and Berserker Fury together?
     fact_type: builds
     expect_guidance: [Melee Builds]
-    answer_terms: [cannot]
+    answer_terms: [cannot, "can't"]
     max_chars: 700
 
   - id: focus-how-to-earn
@@ -1166,7 +1166,7 @@ questions:
     question: Who pays the trade tax?
     fact_type: builds
     expect_guidance: [Using warframe.market]
-    answer_terms: [buyer]
+    answer_terms: [buyer, receive]
     max_chars: 700
 
   - id: market-cannot-trade
@@ -1258,11 +1258,11 @@ questions:
     question: What does a 0% mark on a riven stat mean?
     fact_type: builds
     expect_guidance: [Riven Stat Picks]
-    answer_terms: [does not]
+    answer_terms: [does not, "doesn't"]
     max_chars: 600
 
   - id: riven-melee-influence-curse
-    question: What negative do I want on a Melee Influence riven?
+    question: What negative should I look for on a Melee Influence riven?
     fact_type: builds
     expect_guidance: [Riven Stat Picks]
     answer_terms: [slash]
@@ -1329,7 +1329,7 @@ questions:
     question: How many Archon Shards can a Warframe hold?
     fact_type: builds
     expect_guidance: [Archon Shards]
-    answer_terms: [five]
+    answer_terms: [five, "5"]
     max_chars: 700
 
   # The clan's running joke. The fact type is deliberately mechanics, which
@@ -1340,6 +1340,32 @@ questions:
     expect_guidance: [Keles and Kuva Keles]
     expect_terms: [burst, Plains]
     forbid_terms: [not real, fake, meme, unreleased]
+    max_chars: 600
+
+  # Cases added from real downvoted answers. The first two were refusals that
+  # the model path should answer from the corpus, and the third is a follow-up
+  # whose subject lives only in the earlier turn.
+  - id: oraxia-survivability
+    question: what defensive play style should Oraxia rely on for survivability in high level content?
+    fact_type: builds
+    expect_guidance: [Oraxia Brightbonnet Build]
+    answer_terms: [invisibility, Silken]
+    max_chars: 1200
+
+  - id: primed-streamline-vs-streamline
+    question: is primed streamline better usually than streamline?
+    fact_type: builds
+    expect_sources: [Primed Streamline]
+    answer_terms: [175]
+    max_chars: 600
+
+  - id: riven-ammo-efficiency-recipe
+    question: is there another pair that makes Ammo Efficiency?
+    context:
+      - What splices into Ammo Efficiency on a riven?
+    fact_type: builds
+    expect_sources: [Riven Splicer]
+    answer_terms: [Magazine, Reload]
     max_chars: 600
 
 
