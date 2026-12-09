@@ -11,3 +11,5 @@ The gothic dependency is pinned to a published pseudo-version after `v0.5.0`. Th
 Two gothic limits shape the code. Route links are only supported in the App view, so page-to-page links inside components are ordinary anchors and perform a full page load. A selector named `Error` is lowered to JavaScript `.message`, so admin models use `Failure` for user-visible errors.
 
 The cost is a larger client bundle and a framework pin that must be regenerated when upgraded. The benefit is one source file for the UI, typed procedures instead of form handlers, server-rendered deep links, and no more template duplication.
+
+Renumbered from ADR 0011 so every decision has a unique number.
