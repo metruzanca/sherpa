@@ -1626,6 +1626,13 @@ questions:
   - id: best-railjack-pilot
     question: What is the best Warframe for piloting a Railjack?
     fact_type: builds
-    expect_guidance: [Best Railjack Pilot]
-    answer_terms: [lavos, hildryn]
+    expect_guidance: [Railjack Pilot]
+    answer_terms: [brightbonnet, styanax]
+    max_chars: 800
+
+  - id: railjack-styanax-energy
+    question: How do I keep Railjack abilities powered on Styanax?
+    fact_type: builds
+    expect_guidance: [Railjack Pilot]
+    answer_terms: [nourish, rally point]
     max_chars: 800
