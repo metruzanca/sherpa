@@ -46,7 +46,7 @@ So the default rule is: GunCO or a base damage mod, not both.
 
 On some projectile weapons GunCO stacks **multiplicatively** with base damage instead. On those weapons the two bonuses multiply, and you want both mods in the build.
 
-This is not intended behaviour, but it has been in the game for years and is well documented. Arca Plasmor and Latron's Incarnon form are the familiar examples.
+This is not intended behaviour, but it has been in the game for years and is well documented. Arca Plasmor, Latron's Incarnon form and the Nataruk's Charged and Perfect Shots are the familiar examples.
 
 Hitscan weapons behave normally. Projectile weapons are the ones to check.
 
@@ -60,7 +60,7 @@ This is why a GunCO build on an AoE weapon can feel much weaker than the mod des
 
 ## Check the weapon instead of guessing
 
-The wiki's Condition Overload (Mechanic) page lists every attack that behaves unusually. Anything not on that list is additive at full value, which is the common case.
+The wiki's Condition Overload (Mechanic) page lists every attack that behaves unusually. Anything not on that list is additive at full value, which is the common case. When the question names a weapon, read that weapon's row in the attack catalog before you pick mods.
 
 That list is the only reliable answer. Fighting the mechanic from memory is how people end up running GunCO on a weapon where it does nothing.
 

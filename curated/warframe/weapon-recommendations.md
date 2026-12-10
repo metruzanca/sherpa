@@ -25,7 +25,7 @@ This list is base weapons only. It skips Primes, Kuva and Tenet variants on purp
 
 Nataruk, Broken War and Xoris all come from quests, cost nothing, and arrive with a free Orokin Catalyst. The Catalyst doubles mod capacity, which matters more early than raw stats.
 
-Nataruk is the reward at the end of The New War and has no Mastery Rank requirement at all. Broken War is the reward from The Second Dream and arrives with two V polarities already installed. Xoris is MR4 from The Deadlock Protocol and is a heavy attack weapon.
+Nataruk is the reward at the end of The New War and has no Mastery Rank requirement at all. It arrives with a free Catalyst and innate V polarities, enough to fit a full build without Forma, and it is the primary to invest in for early Steel Path. Broken War is the reward from The Second Dream and arrives with two V polarities already installed. Xoris is MR4 from The Deadlock Protocol and is a heavy attack weapon.
 
 Broken War shows MR10 on the wiki. That figure is the requirement for crafting extra copies, not for the quest reward.
 
