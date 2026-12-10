@@ -182,3 +182,39 @@ func TestCoreQuestions(t *testing.T) {
 		t.Fatalf("core = %#v", core)
 	}
 }
+
+func TestLoadRejectsDuplicateIDs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "eval.yaml")
+	data := "questions:\n  - id: same\n    question: one\n  - id: same\n    question: two\n"
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "duplicate") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestLoadRejectsEmptyQuestion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "eval.yaml")
+	data := "questions:\n  - id: blank\n    question: \"  \"\n"
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "no question text") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestGoldenSetIsWellFormed(t *testing.T) {
+	set, err := Load("../../eval/warframe.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	core := CoreQuestions(set.Questions)
+	if len(core) == 0 {
+		t.Fatal("golden set has no core questions")
+	}
+	if len(core) == len(set.Questions) {
+		t.Fatal("golden set has no corpus-only questions")
+	}
+}

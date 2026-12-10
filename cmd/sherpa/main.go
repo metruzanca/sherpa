@@ -647,6 +647,14 @@ func defaultEvalOutput(answers bool) string {
 	return "./eval/results.json"
 }
 
+// answeredQuestionCount applies -limit to the count the guard checks.
+func answeredQuestionCount(total, limit int) int {
+	if limit > 0 && limit < total {
+		return limit
+	}
+	return total
+}
+
 // answeredEvalBlock reports whether an answered run needs confirmation. It
 // returns the message to print when it does.
 func answeredEvalBlock(questionCount int, full bool, rounds int) (string, bool) {
@@ -750,10 +758,7 @@ func runEval(args []string) {
 	}
 
 	if *answers {
-		effective := len(set.Questions)
-		if *limit > 0 && *limit < effective {
-			effective = *limit
-		}
+		effective := answeredQuestionCount(len(set.Questions), *limit)
 		if message, blocked := answeredEvalBlock(effective, *full, config.Int("CHAT_MAX_ROUNDS")); blocked {
 			fmt.Println(message)
 			os.Exit(1)

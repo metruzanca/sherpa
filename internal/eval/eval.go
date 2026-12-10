@@ -114,6 +114,22 @@ func Load(path string) (*GoldenSet, error) {
 	if len(set.Questions) == 0 {
 		return nil, fmt.Errorf("eval set has no questions")
 	}
+	seen := make(map[string]bool, len(set.Questions))
+	for i := range set.Questions {
+		question := &set.Questions[i]
+		question.ID = strings.TrimSpace(question.ID)
+		question.Question = strings.TrimSpace(question.Question)
+		if question.ID == "" {
+			return nil, fmt.Errorf("eval question %d has no id", i+1)
+		}
+		if question.Question == "" {
+			return nil, fmt.Errorf("eval question %q has no question text", question.ID)
+		}
+		if seen[question.ID] {
+			return nil, fmt.Errorf("duplicate eval question id %q", question.ID)
+		}
+		seen[question.ID] = true
+	}
 	return &set, nil
 }
 

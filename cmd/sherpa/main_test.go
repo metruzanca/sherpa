@@ -137,3 +137,20 @@ func TestFilterRatings(t *testing.T) {
 		t.Fatalf("up filter = %#v", got)
 	}
 }
+
+func TestAnsweredQuestionCount(t *testing.T) {
+	cases := []struct {
+		total, limit, want int
+	}{
+		{0, 0, 0},
+		{183, 0, 183},
+		{183, 25, 25},
+		{10, 25, 10},
+		{25, 25, 25},
+	}
+	for _, tc := range cases {
+		if got := answeredQuestionCount(tc.total, tc.limit); got != tc.want {
+			t.Fatalf("answeredQuestionCount(%d, %d) = %d, want %d", tc.total, tc.limit, got, tc.want)
+		}
+	}
+}

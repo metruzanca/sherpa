@@ -9,6 +9,14 @@ if [ -n "$(gofmt -l .)" ]; then
 	exit 1
 fi
 
+if [ -d docs/adr ]; then
+	adr_dupes=$(ls docs/adr | cut -d- -f1 | sort | uniq -d)
+	if [ -n "$adr_dupes" ]; then
+		echo "duplicate ADR numbers: $adr_dupes"
+		exit 1
+	fi
+fi
+
 go build ./...
 go vet ./...
 go test ./...
