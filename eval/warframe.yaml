@@ -1622,3 +1622,10 @@ questions:
     expect_guidance: [Weapon Recommendations]
     answer_terms: [nataruk, catalyst]
     max_chars: 900
+
+  - id: best-railjack-pilot
+    question: What is the best Warframe for piloting a Railjack?
+    fact_type: builds
+    expect_guidance: [Best Railjack Pilot]
+    answer_terms: [lavos, hildryn]
+    max_chars: 800
