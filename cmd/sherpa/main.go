@@ -69,6 +69,8 @@ func main() {
 		runTrace(os.Args[2:])
 	case "ratings":
 		runRatings(os.Args[2:])
+	case "credits":
+		runCredits(os.Args[2:])
 	case "backup":
 		runBackup(os.Args[2:])
 	case "help", "-h", "--help":
@@ -246,6 +248,15 @@ func runIngestCycle(profile *config.Profile, label string) {
 		log.Warn(label+" ingest skipped", "reason", "OPENROUTER_API_KEY is not set")
 		return
 	}
+	ctx := context.Background()
+	embedder := newEmbedder(key)
+	if status, err := llm.CheckProvider(ctx, key, config.String("OPENROUTER_BASE_URL"), embedder); err != nil {
+		log.Warn(label+" ingest skipped", "err", err)
+		return
+	} else if status.CheckedCredits {
+		log.Info(label+" ingest provider", "remaining_credits", status.Remaining)
+	}
+
 	lock, err := ingest.AcquireLock(config.String("DB_PATH"))
 	if err != nil {
 		log.Warn(label+" ingest skipped", "err", err)
@@ -262,8 +273,6 @@ func runIngestCycle(profile *config.Profile, label string) {
 	}
 	defer store.Close()
 
-	ctx := context.Background()
-	embedder := newEmbedder(key)
 	log.Info(label + " ingest starting")
 	result, err := ingestAll(ctx, profile, store, embedder, "", config.Int("INGEST_LIMIT"))
 	if err != nil {
@@ -291,8 +300,14 @@ func runIngest(args []string) {
 	profile := mustProfile(*profilePath)
 	store := openStore(profile, *dbPath)
 	defer store.Close()
-	embedder := newEmbedder(requireOpenRouterKey())
+	key := requireOpenRouterKey()
+	embedder := newEmbedder(key)
 	ctx := context.Background()
+	if status, err := llm.CheckProvider(ctx, key, config.String("OPENROUTER_BASE_URL"), embedder); err != nil {
+		log.Fatal("provider check failed", "err", err)
+	} else if status.CheckedCredits {
+		log.Info("ingest provider", "remaining_credits", status.Remaining)
+	}
 
 	lock, err := ingest.AcquireLock(*dbPath)
 	if err != nil {
@@ -749,6 +764,11 @@ func runEval(args []string) {
 	defer store.Close()
 	key := requireOpenRouterKey()
 	retriever := newRetriever(store, key)
+	if status, err := llm.CheckProvider(context.Background(), key, config.String("OPENROUTER_BASE_URL"), retriever.Embedder); err != nil {
+		log.Fatal("provider check failed", "err", err)
+	} else if status.CheckedCredits {
+		log.Info("eval provider", "remaining_credits", status.Remaining)
+	}
 
 	var ai *agent.Agent
 	if *answers {
@@ -961,6 +981,20 @@ func tracePreview(text string) string {
 		return string(runes)
 	}
 	return string(runes[:60]) + "..."
+}
+
+func runCredits(args []string) {
+	fs := flag.NewFlagSet("credits", flag.ExitOnError)
+	_ = fs.Parse(args)
+	key := requireOpenRouterKey()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	credits, err := llm.FetchCredits(ctx, key, config.String("OPENROUTER_BASE_URL"))
+	if err != nil {
+		log.Fatal("cannot read credits", "err", err)
+	}
+	fmt.Printf("total: %.2f\nusage: %.2f\nremaining: %.2f\n",
+		credits.TotalCredits, credits.TotalUsage, credits.TotalCredits-credits.TotalUsage)
 }
 
 func runRatings(args []string) {
@@ -1418,6 +1452,7 @@ Usage:
   sherpa guild <cmd> [flags] authorize guilds and manage their OpenRouter keys
   sherpa trace [flags]       inspect or clear stored answer traces
   sherpa ratings [flags]     list rated answers
+  sherpa credits             show the OpenRouter balance
   sherpa backup [flags]      copy the SQLite database
 
 Common flags:
