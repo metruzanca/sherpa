@@ -594,6 +594,18 @@ func splitList(value string) []string {
 	return strings.Fields(strings.ReplaceAll(value, ",", " "))
 }
 
+// splitTitles keeps commas as the only separator, because guide titles contain
+// spaces.
+func splitTitles(value string) []string {
+	var out []string
+	for _, part := range strings.Split(value, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
 func guildUsage() {
 	fmt.Println(`sherpa guild commands
 
@@ -669,7 +681,7 @@ func runEval(args []string) {
 	filter := eval.Filter{
 		IDs:       splitList(*ids),
 		FactTypes: splitList(*factTypes),
-		Guidance:  splitList(*guidance),
+		Guidance:  splitTitles(*guidance),
 	}
 	filtered := !filter.Empty()
 	runAll := false

@@ -19,6 +19,14 @@ func TestSplitList(t *testing.T) {
 	}
 }
 
+func TestSplitTitlesKeepsSpaces(t *testing.T) {
+	got := splitTitles(" Nataruk Build, GunCO ,,")
+	want := []string{"Nataruk Build", "GunCO"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("splitTitles = %v, want %v", got, want)
+	}
+}
+
 func TestRefreshInterval(t *testing.T) {
 	cases := []struct {
 		hours int
