@@ -323,7 +323,7 @@ func (a *Agent) Ask(ctx context.Context, req Request) (Response, error) {
 				Duration: time.Since(started),
 				Error:    toolFailed(content),
 			}
-			if isSearchTool(call.Function.Name) {
+			if isRetrievalTool(call.Function.Name) {
 				searched = true
 				event.Query = meta.query
 				event.Lane = meta.lane
@@ -517,12 +517,38 @@ func isMemoryTool(name string) bool {
 	return name == "remember" || name == "forget"
 }
 
-func isSearchTool(name string) bool {
-	switch name {
-	case "search_facts", "search_guidance", "search_newswire":
-		return true
-	}
-	return false
+// retrievalTool is one tool that fetches sources. The registry is the single
+// list used by the search gate, the tool event mapping, and the nudge, so a new
+// search tool cannot be added without counting as retrieval.
+type retrievalTool struct {
+	lane string
+	run  func(*Agent, context.Context, Request, llm.ToolCall) (string, []string, searchMeta)
+}
+
+var retrievalTools = map[string]retrievalTool{
+	"search_facts": {
+		lane: "facts",
+		run: func(a *Agent, ctx context.Context, req Request, call llm.ToolCall) (string, []string, searchMeta) {
+			return a.runSearchWithMeta(ctx, req, "facts", call.Function.Arguments)
+		},
+	},
+	"search_guidance": {
+		lane: "guidance",
+		run: func(a *Agent, ctx context.Context, req Request, call llm.ToolCall) (string, []string, searchMeta) {
+			return a.runSearchWithMeta(ctx, req, "guidance", call.Function.Arguments)
+		},
+	},
+	"search_newswire": {
+		lane: "newswire",
+		run: func(a *Agent, ctx context.Context, _ Request, call llm.ToolCall) (string, []string, searchMeta) {
+			return a.runNewswireWithMeta(ctx, call.Function.Arguments)
+		},
+	},
+}
+
+func isRetrievalTool(name string) bool {
+	_, ok := retrievalTools[name]
+	return ok
 }
 
 func toolFailed(content string) bool {
@@ -740,13 +766,8 @@ func (a *Agent) runTool(ctx context.Context, req Request, call llm.ToolCall) (st
 // runToolMeta dispatches one tool call and reports the sources a search found.
 // Non-search tools return an empty meta.
 func (a *Agent) runToolMeta(ctx context.Context, req Request, call llm.ToolCall) (string, []string, searchMeta) {
-	switch call.Function.Name {
-	case "search_facts":
-		return a.runSearchWithMeta(ctx, req, "facts", call.Function.Arguments)
-	case "search_guidance":
-		return a.runSearchWithMeta(ctx, req, "guidance", call.Function.Arguments)
-	case "search_newswire":
-		return a.runNewswireWithMeta(ctx, call.Function.Arguments)
+	if tool, ok := retrievalTools[call.Function.Name]; ok {
+		return tool.run(a, ctx, req, call)
 	}
 	content, urls := a.runTool(ctx, req, call)
 	return content, urls, searchMeta{}

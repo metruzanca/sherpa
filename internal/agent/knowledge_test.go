@@ -369,3 +369,18 @@ func TestNewswireSearchCountsAsRetrieval(t *testing.T) {
 		t.Fatalf("newswire link was stripped: %q", resp.Text)
 	}
 }
+
+func TestEverySearchToolIsRegistered(t *testing.T) {
+	a := &Agent{Searcher: &fakeSearcher{}, Newswire: &countingNewswire{}}
+	for _, tool := range a.tools(Request{Prompt: "What changed in Update 36: Jade Shadows?"}) {
+		name := tool.Function.Name
+		if strings.HasPrefix(name, "search_") && !isRetrievalTool(name) {
+			t.Fatalf("%s is offered as a search tool but is not registered as retrieval", name)
+		}
+	}
+	for _, name := range []string{"search_facts", "search_guidance", "search_newswire"} {
+		if !isRetrievalTool(name) {
+			t.Fatalf("%s is not registered as retrieval", name)
+		}
+	}
+}
