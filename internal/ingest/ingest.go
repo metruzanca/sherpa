@@ -23,6 +23,12 @@ type Ingester struct {
 	MaxChars int
 	Limit    int
 	FactType string
+	// Refs, when non-nil, replaces Adapter.List. Incremental change cycles use
+	// it so they do not re-crawl every configured category.
+	Refs []string
+	// KeepMissing skips the stale sweep. Incremental runs see only changed
+	// refs, so everything else must stay active.
+	KeepMissing bool
 
 	deprecatedPatterns []string
 }
@@ -64,10 +70,13 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 		return stats, err
 	}
 
-	refs, err := i.Adapter.List(ctx)
-	if err != nil {
-		i.Store.FinishRun(ctx, runID, "failed", 0, 0, 0, 1, err.Error())
-		return stats, err
+	refs := i.Refs
+	if refs == nil {
+		refs, err = i.Adapter.List(ctx)
+		if err != nil {
+			i.Store.FinishRun(ctx, runID, "failed", 0, 0, 0, 1, err.Error())
+			return stats, err
+		}
 	}
 	if i.Limit > 0 && len(refs) > i.Limit {
 		refs = refs[:i.Limit]
@@ -212,7 +221,7 @@ func (i *Ingester) Run(ctx context.Context) (Stats, error) {
 	if stats.Errors > 0 {
 		status = "partial"
 	}
-	if i.Limit <= 0 && stats.Errors == 0 {
+	if !i.KeepMissing && i.Limit <= 0 && stats.Errors == 0 {
 		stale, err := i.Store.MarkStale(ctx, i.SourceID, seenIDs)
 		if err != nil {
 			stats.Errors++

@@ -59,6 +59,59 @@ func (f *fakeEmbedder) Embed(_ context.Context, texts []string) ([][]float32, er
 func (f *fakeEmbedder) Dimensions() int { return 3 }
 func (f *fakeEmbedder) Model() string   { return "fake" }
 
+func TestIngesterUsesRefsAndKeepsMissing(t *testing.T) {
+	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	adapter := &fakeAdapter{
+		refs: []string{"a", "b"},
+		docs: map[string]source.Document{
+			"a": {
+				ExternalID: "a", Title: "A", Revision: "1",
+				Sections: []source.Section{{Heading: "Overview", Text: "A first text that is long enough to produce one chunk for the test."}},
+			},
+			"b": {
+				ExternalID: "b", Title: "B", Revision: "1",
+				Sections: []source.Section{{Heading: "Overview", Text: "B first text that is long enough to produce one chunk for the test."}},
+			},
+		},
+	}
+	base := Ingester{
+		Store: store, Embedder: &fakeEmbedder{}, Adapter: adapter,
+		SourceID: "fake", Source: config.SourceConfig{ID: "fake", Name: "Fake", Kind: "fake"},
+		MaxChars: 2200,
+	}
+	if _, err := base.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	adapter.docs["a"] = source.Document{
+		ExternalID: "a", Title: "A", Revision: "2",
+		Sections: []source.Section{{Heading: "Overview", Text: "A second text that changed and is long enough to produce one chunk."}},
+	}
+	adapter.refs = []string{"b"}
+	incremental := base
+	incremental.Refs = []string{"a"}
+	incremental.KeepMissing = true
+	stats, err := incremental.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Seen != 1 || stats.Changed != 1 {
+		t.Fatalf("incremental stats = %+v", stats)
+	}
+	_, status, ok, err := store.DocumentState(context.Background(), "fake", "b")
+	if err != nil || !ok {
+		t.Fatalf("missing b state: ok=%v err=%v", ok, err)
+	}
+	if status != "active" {
+		t.Fatalf("b was marked %s by an incremental run", status)
+	}
+}
+
 func TestIngesterRunAndSkipUnchanged(t *testing.T) {
 	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
 	if err != nil {
