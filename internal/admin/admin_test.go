@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/settings"
 )
 
 const (
@@ -910,5 +911,88 @@ func TestAdminMemoryPage(t *testing.T) {
 	}
 	if len(facts) != 1 || facts[0] != "plays on PS5" {
 		t.Fatalf("unexpected stored facts %v", facts)
+	}
+}
+
+func TestAdminIngestSettings(t *testing.T) {
+	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	defaults := settings.Ingest{
+		Enabled:      true,
+		BusyMinutes:  1440,
+		QuietMinutes: 1440,
+		BusyPages:    5,
+		QuietCycles:  3,
+		RefreshHours: 24,
+		MaxPerCycle:  100,
+		MinBytes:     500,
+		LookbackDays: 7,
+	}
+	cfg := settings.New(defaults, store)
+	statuses := settings.NewStatusStore()
+	server := New(Config{
+		Store:      store,
+		Username:   "admin",
+		Password:   "correct horse battery staple",
+		SessionTTL: time.Hour,
+		Settings:   cfg,
+		Ingest:     statuses,
+	})
+	client := newClient(t, server)
+	client.login()
+
+	res, body := client.get("/admin/ingest")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("ingest page status = %d", res.StatusCode)
+	}
+	for _, want := range []string{"Ingestion", "Busy interval", "Check now"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("ingest page missing %q", want)
+		}
+	}
+
+	input := IngestSettingsInput{
+		Enabled:      true,
+		BusyMinutes:  60,
+		QuietMinutes: 60,
+		BusyPages:    5,
+		QuietCycles:  3,
+		RefreshHours: 24,
+		MaxPerCycle:  100,
+		MinBytes:     500,
+		LookbackDays: 7,
+	}
+	result, code, message := client.call("SaveIngestSettings", input)
+	if code != http.StatusOK {
+		t.Fatalf("save status = %d (%s)", code, message)
+	}
+	model := decode[IngestSettingsModel](t, result)
+	if model.BusyMinutes != 60 || model.Message == "" {
+		t.Fatalf("unexpected saved model %+v", model)
+	}
+	if cfg.Current().BusyMinutes != 60 {
+		t.Fatalf("settings store not updated: %+v", cfg.Current())
+	}
+
+	result, code, message = client.call("ResetIngestSettings")
+	if code != http.StatusOK {
+		t.Fatalf("reset status = %d (%s)", code, message)
+	}
+	_ = decode[IngestSettingsModel](t, result)
+	if cfg.Current() != defaults {
+		t.Fatalf("reset did not revert: %+v", cfg.Current())
+	}
+
+	_, code, message = client.call("TriggerIngest", "change")
+	if code != http.StatusOK {
+		t.Fatalf("trigger status = %d (%s)", code, message)
+	}
+	select {
+	case <-statuses.ChangeTrigger():
+	default:
+		t.Fatal("trigger did not queue a change cycle")
 	}
 }

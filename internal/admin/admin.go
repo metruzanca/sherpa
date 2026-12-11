@@ -22,6 +22,7 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/route"
 	"github.com/metruzanca/sherpa/internal/kb"
+	"github.com/metruzanca/sherpa/internal/settings"
 )
 
 //go:embed static/admin.css
@@ -71,6 +72,8 @@ type Config struct {
 	BackupDir         string
 	BackupKeep        int
 	OpenRouterBaseURL string
+	Settings          *settings.Store
+	Ingest            *settings.StatusStore
 	Runtime           *Runtime
 	Environment       Environment
 }
@@ -84,6 +87,8 @@ type Server struct {
 	backupDir     string
 	backupKeep    int
 	openRouterURL string
+	settings      *settings.Store
+	ingest        *settings.StatusStore
 	runtime       *Runtime
 	environment   Environment
 	doc           gothic.Document
@@ -119,6 +124,8 @@ func New(cfg Config) *Server {
 		backupDir:     strings.TrimSpace(cfg.BackupDir),
 		backupKeep:    cfg.BackupKeep,
 		openRouterURL: strings.TrimRight(baseURL, "/"),
+		settings:      cfg.Settings,
+		ingest:        cfg.Ingest,
 		runtime:       cfg.Runtime,
 		environment:   cfg.Environment,
 		limiter:       newLoginLimiter(),
@@ -237,6 +244,8 @@ func (s *Server) newModel(r *http.Request) Model {
 		m.Page = "guilds"
 	case r.URL.Path == "/admin/status":
 		m.Page = "status"
+	case r.URL.Path == "/admin/ingest":
+		m.Page = "ingest"
 	case r.URL.Path == "/admin/usage":
 		m.Page = "usage"
 	case r.URL.Path == "/admin/ratings":

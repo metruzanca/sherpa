@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/metruzanca/gothic"
@@ -70,6 +71,9 @@ type Procedures interface {
 	ForgetMemoryFact(ctx context.Context, userID string, fact string) (MemoryModel, error)
 	ResolveRating(ctx context.Context, messageID string) (RatingsModel, error)
 	LoadUsage(ctx context.Context, query string) (UsageModel, error)
+	SaveIngestSettings(ctx context.Context, input IngestSettingsInput) (IngestSettingsModel, error)
+	ResetIngestSettings(ctx context.Context) (IngestSettingsModel, error)
+	TriggerIngest(ctx context.Context, kind string) (IngestSettingsModel, error)
 }
 
 func (m Model) Init() gothic.Cmd { return nil }
@@ -98,6 +102,9 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		}
 		if msg.Path == "/admin/memory" {
 			m.Page = "memory"
+		}
+		if msg.Path == "/admin/ingest" {
+			m.Page = "ingest"
 		}
 		if msg.Path == "/admin/login" {
 			m.Page = "login"
@@ -481,6 +488,179 @@ func (m MemoryModel) Load(ctx context.Context, r *http.Request) (MemoryModel, er
 		return MemoryModel{Failure: "Could not load memory."}, nil
 	}
 	return MemoryModel{Users: data.Users}, nil
+}
+
+// IngestSettingsInput is the ingestion cadence form.
+type IngestSettingsInput struct {
+	Enabled      bool
+	BusyMinutes  int
+	QuietMinutes int
+	BusyPages    int
+	QuietCycles  int
+	RefreshHours int
+	MaxPerCycle  int
+	MinBytes     int
+	LookbackDays int
+}
+
+type IngestSettingsModel struct {
+	Enabled      bool
+	BusyMinutes  int
+	QuietMinutes int
+	BusyPages    int
+	QuietCycles  int
+	RefreshHours int
+	MaxPerCycle  int
+	MinBytes     int
+	LookbackDays int
+
+	HasSettings     bool
+	Overridden      bool
+	Mode            string
+	CurrentInterval string
+	NextChange      string
+	NextFull        string
+	LastChange      string
+	LastChanged     int
+	LastErrors      int
+	Cursor          string
+	Backlog         int
+	Running         bool
+	RunningMode     string
+
+	Message        string
+	Failure        string
+	Saving         bool
+	SessionExpired bool
+}
+
+type IngestEnabledChanged struct{ Value bool }
+type IngestFieldChanged struct {
+	Field string
+	Text  string
+}
+type IngestSaveClicked struct{}
+type IngestResetClicked struct{}
+type IngestCheckClicked struct{}
+type IngestFullClicked struct{}
+type IngestSaved struct{ Model IngestSettingsModel }
+type IngestSaveFailed struct{ Message string }
+
+func (m IngestSettingsModel) Init() gothic.Cmd { return nil }
+
+func (m IngestSettingsModel) Update(msg gothic.Msg) (IngestSettingsModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case IngestEnabledChanged:
+		m.Enabled = msg.Value
+	case IngestFieldChanged:
+		n, _ := strconv.Atoi(strings.TrimSpace(msg.Text))
+		switch msg.Field {
+		case "busy_minutes":
+			m.BusyMinutes = n
+		case "quiet_minutes":
+			m.QuietMinutes = n
+		case "busy_pages":
+			m.BusyPages = n
+		case "quiet_cycles":
+			m.QuietCycles = n
+		case "refresh_hours":
+			m.RefreshHours = n
+		case "max_per_cycle":
+			m.MaxPerCycle = n
+		case "min_bytes":
+			m.MinBytes = n
+		case "lookback_days":
+			m.LookbackDays = n
+		}
+	case IngestSaveClicked:
+		if m.Saving {
+			return m, nil
+		}
+		input := IngestSettingsInput{
+			Enabled:      m.Enabled,
+			BusyMinutes:  m.BusyMinutes,
+			QuietMinutes: m.QuietMinutes,
+			BusyPages:    m.BusyPages,
+			QuietCycles:  m.QuietCycles,
+			RefreshHours: m.RefreshHours,
+			MaxPerCycle:  m.MaxPerCycle,
+			MinBytes:     m.MinBytes,
+			LookbackDays: m.LookbackDays,
+		}
+		m.Saving = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := SaveIngestSettings(input)
+			if err != nil {
+				return IngestSaveFailed{Message: err.Error()}
+			}
+			return IngestSaved{Model: model}
+		}
+	case IngestResetClicked:
+		if m.Saving {
+			return m, nil
+		}
+		m.Saving = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := ResetIngestSettings()
+			if err != nil {
+				return IngestSaveFailed{Message: err.Error()}
+			}
+			return IngestSaved{Model: model}
+		}
+	case IngestCheckClicked:
+		if m.Saving {
+			return m, nil
+		}
+		m.Saving = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := TriggerIngest("change")
+			if err != nil {
+				return IngestSaveFailed{Message: err.Error()}
+			}
+			return IngestSaved{Model: model}
+		}
+	case IngestFullClicked:
+		if m.Saving {
+			return m, nil
+		}
+		m.Saving = true
+		m.Message = ""
+		m.Failure = ""
+		return m, func() gothic.Msg {
+			model, err := TriggerIngest("full")
+			if err != nil {
+				return IngestSaveFailed{Message: err.Error()}
+			}
+			return IngestSaved{Model: model}
+		}
+	case IngestSaved:
+		m = msg.Model
+		m.Saving = false
+		if m.Message == "" && m.Failure == "" {
+			m.Message = "Saved."
+		}
+	case IngestSaveFailed:
+		m.Saving = false
+		m.Failure = msg.Message
+	}
+	return m, nil
+}
+
+func (m IngestSettingsModel) Load(ctx context.Context, r *http.Request) (IngestSettingsModel, error) {
+	s := serverFromContext(ctx)
+	if s == nil {
+		return IngestSettingsModel{Failure: "Admin is unavailable."}, nil
+	}
+	if _, ok := s.requestSession(ctx); !ok {
+		return IngestSettingsModel{SessionExpired: true}, nil
+	}
+	return s.loadIngestSettings(ctx)
 }
 
 type GuildFormProps struct {
@@ -1302,6 +1482,94 @@ view MemoryPage(model MemoryModel) {
 	</section>
 }
 
+view IngestPage(model IngestSettingsModel) {
+	<section class="page">
+		if model.SessionExpired {
+			<Expired message="Session expired." />
+		}
+		if !model.HasSettings {
+			<div class="page-head"><h1>Ingestion</h1></div>
+			<p class="muted">Ingestion settings are unavailable.</p>
+		}
+		if model.HasSettings && !model.SessionExpired {
+			<div class="page-head"><h1>Ingestion</h1></div>
+			if model.Failure != "" {
+				<p class="error">{ model.Failure }</p>
+			}
+			if model.Message != "" {
+				<p class="flash">{ model.Message }</p>
+			}
+			<div class="card">
+				<h2>Schedule</h2>
+				<p class="muted">Environment values are the defaults. Saving here writes an override that survives deploys.</p>
+				<div class="form">
+					<label class="check">
+						<input type="checkbox" checked={ model.Enabled } onchange={ IngestEnabledChanged{Value: event.target.checked} } />
+						Check for wiki changes automatically
+					</label>
+					<label>Busy interval (minutes)
+						<input type="number" min="1" value={ model.BusyMinutes } oninput={ IngestFieldChanged{Field: "busy_minutes", Text: event.target.value} } />
+					</label>
+					<label>Quiet interval (minutes)
+						<input type="number" min="1" value={ model.QuietMinutes } oninput={ IngestFieldChanged{Field: "quiet_minutes", Text: event.target.value} } />
+					</label>
+					<label>Quiet after (checks)
+						<input type="number" min="1" value={ model.QuietCycles } oninput={ IngestFieldChanged{Field: "quiet_cycles", Text: event.target.value} } />
+					</label>
+					<label>Busy threshold (changed pages)
+						<input type="number" min="1" value={ model.BusyPages } oninput={ IngestFieldChanged{Field: "busy_pages", Text: event.target.value} } />
+					</label>
+					<label>Full sweep (hours)
+						<input type="number" min="1" value={ model.RefreshHours } oninput={ IngestFieldChanged{Field: "refresh_hours", Text: event.target.value} } />
+					</label>
+					<label>Max pages per check
+						<input type="number" min="1" value={ model.MaxPerCycle } oninput={ IngestFieldChanged{Field: "max_per_cycle", Text: event.target.value} } />
+					</label>
+					<label>Minimum page size (bytes)
+						<input type="number" min="0" value={ model.MinBytes } oninput={ IngestFieldChanged{Field: "min_bytes", Text: event.target.value} } />
+					</label>
+					<label>Backfill lookback (days)
+						<input type="number" min="1" max="90" value={ model.LookbackDays } oninput={ IngestFieldChanged{Field: "lookback_days", Text: event.target.value} } />
+					</label>
+				</div>
+				<p class="muted">Current cadence: <strong>{ model.CurrentInterval }</strong> ({ model.Mode }).</p>
+				if model.Overridden {
+					<p class="muted">An admin override is active.</p>
+				} else {
+					<p class="muted">Using environment defaults.</p>
+				}
+				<div class="form-actions">
+					<button onclick={ IngestSaveClicked{} } disabled={ model.Saving }>
+						if model.Saving {
+							{ "Saving..." }
+						} else {
+							{ "Save" }
+						}
+					</button>
+					<button class="secondary" onclick={ IngestResetClicked{} } disabled={ model.Saving }>Reset to defaults</button>
+				</div>
+			</div>
+			<div class="card">
+				<h2>Status</h2>
+				<dl class="facts">
+					<div><dt>Running</dt><dd>if model.Running { { model.RunningMode } } else { { "idle" } }</dd></div>
+					<div><dt>Next change check</dt><dd>{ model.NextChange }</dd></div>
+					<div><dt>Next full sweep</dt><dd>{ model.NextFull }</dd></div>
+					<div><dt>Last change cycle</dt><dd>{ model.LastChange }</dd></div>
+					<div><dt>Last changed</dt><dd>{ model.LastChanged }</dd></div>
+					<div><dt>Last errors</dt><dd>{ model.LastErrors }</dd></div>
+					<div><dt>Backlog</dt><dd>{ model.Backlog }</dd></div>
+					<div><dt>Cursor</dt><dd>{ model.Cursor }</dd></div>
+				</dl>
+				<div class="form-actions">
+					<button onclick={ IngestCheckClicked{} } disabled={ model.Saving }>Check now</button>
+					<button class="secondary" onclick={ IngestFullClicked{} } disabled={ model.Saving }>Run full sweep now</button>
+				</div>
+			</div>
+		}
+	</section>
+}
+
 view GuildFormPage(model GuildFormModel, props GuildFormProps) {
 	<section class="page">
 		if model.SessionExpired {
@@ -1445,6 +1713,7 @@ view App(model Model) {
 					<a href="/admin/usage" route class:active={ model.Page == "usage" }>Usage</a>
 					<a href="/admin/ratings" route class:active={ model.Page == "ratings" }>Ratings</a>
 					<a href="/admin/memory" route class:active={ model.Page == "memory" }>Memory</a>
+					<a href="/admin/ingest" route class:active={ model.Page == "ingest" }>Ingest</a>
 					<a href="/admin/status" route class:active={ model.Page == "status" }>Status</a>
 					<form method="post" action="/admin/logout" class="inline">
 						<input type="hidden" name="csrf_token" value={ model.CSRF } />
@@ -1463,6 +1732,8 @@ view App(model Model) {
 					<RatingsPage />
 				} else if model.Page == "memory" {
 					<MemoryPage />
+				} else if model.Page == "ingest" {
+					<IngestPage />
 				} else if model.Page == "guild-new" {
 					<GuildFormPage id="" />
 				} else if model.Page == "guild-edit" {

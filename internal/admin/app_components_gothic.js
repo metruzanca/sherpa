@@ -20,6 +20,9 @@ const ForgetUser = (...args) => rpc("ForgetUser", ...args);
 const ForgetMemoryFact = (...args) => rpc("ForgetMemoryFact", ...args);
 const ResolveRating = (...args) => rpc("ResolveRating", ...args);
 const LoadUsage = (...args) => rpc("LoadUsage", ...args);
+const SaveIngestSettings = (...args) => rpc("SaveIngestSettings", ...args);
+const ResetIngestSettings = (...args) => rpc("ResetIngestSettings", ...args);
+const TriggerIngest = (...args) => rpc("TriggerIngest", ...args);
 
 const INITIAL_GuildsPage = {"Guilds":[],"InviteURL":"","Failure":"","SessionExpired":false};
 
@@ -3280,6 +3283,633 @@ export function createMemoryPage(id) {
     e0.appendChild(document.createComment("g:if:2:close"));
     e0.appendChild(document.createComment("g:if:3:open"));
     e0.appendChild(document.createComment("g:if:3:close"));
+  wrapper.appendChild(e0);
+  return wrapper;
+}
+
+const INITIAL_IngestPage = {"Enabled":false,"BusyMinutes":0,"QuietMinutes":0,"BusyPages":0,"QuietCycles":0,"RefreshHours":0,"MaxPerCycle":0,"MinBytes":0,"LookbackDays":0,"HasSettings":false,"Overridden":false,"Mode":"","CurrentInterval":"","NextChange":"","NextFull":"","LastChange":"","LastChanged":0,"LastErrors":0,"Cursor":"","Backlog":0,"Running":false,"RunningMode":"","Message":"","Failure":"","Saving":false,"SessionExpired":false};
+
+export function mountIngestPage(root, __gothicParentDispatch) {
+  const saved = readComponentState(root);
+  let model = saved || cloneInitial(INITIAL_IngestPage);
+  const devSaved = readDevComponentState(root);
+  if (devSaved) model = mergeDevState(model, devSaved);
+  let alive = true;
+  function emit(msg) {
+    if (__gothicParentDispatch && msg != null) __gothicParentDispatch(msg);
+  }
+  function render(model) {
+    ifBlockLocal(root, "0",
+      model.SessionExpired,
+      () => { const frag = document.createDocumentFragment();
+      const e0 = document.createElement("p");
+      e0.setAttribute("class", "error");
+      e0.appendChild(document.createComment("g:text:0:open"));
+      e0.appendChild(document.createTextNode(String(("Session expired."))));
+      e0.appendChild(document.createComment("g:text:0:close"));
+      const e1 = document.createElement("a");
+      e1.setAttribute("href", "/admin/login");
+      e1.appendChild(document.createTextNode("Log in again"));
+      e0.appendChild(e1);
+      e0.appendChild(document.createTextNode("."));
+    frag.appendChild(e0);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "0", ("Session expired."));
+   },
+      (region) => {  });
+    ifBlockLocal(root, "1",
+      !model.HasSettings,
+      () => { const frag = document.createDocumentFragment();
+      const e2 = document.createElement("div");
+      e2.setAttribute("class", "page-head");
+      const e3 = document.createElement("h1");
+      e3.appendChild(document.createTextNode("Ingestion"));
+      e2.appendChild(e3);
+    frag.appendChild(e2);
+      const e4 = document.createElement("p");
+      e4.setAttribute("class", "muted");
+      e4.appendChild(document.createTextNode("Ingestion settings are unavailable."));
+    frag.appendChild(e4);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {  },
+      (region) => {  });
+    ifBlockLocal(root, "2",
+      model.HasSettings && !model.SessionExpired,
+      () => { const frag = document.createDocumentFragment();
+      const e5 = document.createElement("div");
+      e5.setAttribute("class", "page-head");
+      const e6 = document.createElement("h1");
+      e6.appendChild(document.createTextNode("Ingestion"));
+      e5.appendChild(e6);
+    frag.appendChild(e5);
+    frag.appendChild(document.createComment("g:if:3:open"));
+    frag.appendChild(document.createComment("g:if:3:close"));
+    frag.appendChild(document.createComment("g:if:4:open"));
+    frag.appendChild(document.createComment("g:if:4:close"));
+      const e9 = document.createElement("div");
+      e9.setAttribute("class", "card");
+      const e10 = document.createElement("h2");
+      e10.appendChild(document.createTextNode("Schedule"));
+      e9.appendChild(e10);
+      const e11 = document.createElement("p");
+      e11.setAttribute("class", "muted");
+      e11.appendChild(document.createTextNode("Environment values are the defaults. Saving here writes an override that survives deploys."));
+      e9.appendChild(e11);
+      const e12 = document.createElement("div");
+      e12.setAttribute("class", "form");
+      const e13 = document.createElement("label");
+      e13.setAttribute("class", "check");
+      const e14 = document.createElement("input");
+      e14.setAttribute("type", "checkbox");
+      e14.setAttribute("data-gothic-attr-0", "checked");
+      e14.setAttribute("data-gothic-on", "0");
+      e13.appendChild(e14);
+      e13.appendChild(document.createTextNode("Check for wiki changes automatically"));
+      e12.appendChild(e13);
+      const e15 = document.createElement("label");
+      e15.appendChild(document.createTextNode("Busy interval (minutes)"));
+      const e16 = document.createElement("input");
+      e16.setAttribute("type", "number");
+      e16.setAttribute("min", "1");
+      e16.setAttribute("data-gothic-attr-1", "value");
+      e16.setAttribute("data-gothic-on", "1");
+      e15.appendChild(e16);
+      e12.appendChild(e15);
+      const e17 = document.createElement("label");
+      e17.appendChild(document.createTextNode("Quiet interval (minutes)"));
+      const e18 = document.createElement("input");
+      e18.setAttribute("type", "number");
+      e18.setAttribute("min", "1");
+      e18.setAttribute("data-gothic-attr-2", "value");
+      e18.setAttribute("data-gothic-on", "2");
+      e17.appendChild(e18);
+      e12.appendChild(e17);
+      const e19 = document.createElement("label");
+      e19.appendChild(document.createTextNode("Quiet after (checks)"));
+      const e20 = document.createElement("input");
+      e20.setAttribute("type", "number");
+      e20.setAttribute("min", "1");
+      e20.setAttribute("data-gothic-attr-3", "value");
+      e20.setAttribute("data-gothic-on", "3");
+      e19.appendChild(e20);
+      e12.appendChild(e19);
+      const e21 = document.createElement("label");
+      e21.appendChild(document.createTextNode("Busy threshold (changed pages)"));
+      const e22 = document.createElement("input");
+      e22.setAttribute("type", "number");
+      e22.setAttribute("min", "1");
+      e22.setAttribute("data-gothic-attr-4", "value");
+      e22.setAttribute("data-gothic-on", "4");
+      e21.appendChild(e22);
+      e12.appendChild(e21);
+      const e23 = document.createElement("label");
+      e23.appendChild(document.createTextNode("Full sweep (hours)"));
+      const e24 = document.createElement("input");
+      e24.setAttribute("type", "number");
+      e24.setAttribute("min", "1");
+      e24.setAttribute("data-gothic-attr-5", "value");
+      e24.setAttribute("data-gothic-on", "5");
+      e23.appendChild(e24);
+      e12.appendChild(e23);
+      const e25 = document.createElement("label");
+      e25.appendChild(document.createTextNode("Max pages per check"));
+      const e26 = document.createElement("input");
+      e26.setAttribute("type", "number");
+      e26.setAttribute("min", "1");
+      e26.setAttribute("data-gothic-attr-6", "value");
+      e26.setAttribute("data-gothic-on", "6");
+      e25.appendChild(e26);
+      e12.appendChild(e25);
+      const e27 = document.createElement("label");
+      e27.appendChild(document.createTextNode("Minimum page size (bytes)"));
+      const e28 = document.createElement("input");
+      e28.setAttribute("type", "number");
+      e28.setAttribute("min", "0");
+      e28.setAttribute("data-gothic-attr-7", "value");
+      e28.setAttribute("data-gothic-on", "7");
+      e27.appendChild(e28);
+      e12.appendChild(e27);
+      const e29 = document.createElement("label");
+      e29.appendChild(document.createTextNode("Backfill lookback (days)"));
+      const e30 = document.createElement("input");
+      e30.setAttribute("type", "number");
+      e30.setAttribute("min", "1");
+      e30.setAttribute("max", "90");
+      e30.setAttribute("data-gothic-attr-8", "value");
+      e30.setAttribute("data-gothic-on", "8");
+      e29.appendChild(e30);
+      e12.appendChild(e29);
+      e9.appendChild(e12);
+      const e31 = document.createElement("p");
+      e31.setAttribute("class", "muted");
+      e31.appendChild(document.createTextNode("Current cadence:"));
+      const e32 = document.createElement("strong");
+      e32.appendChild(document.createComment("g:text:3:open"));
+      e32.appendChild(document.createTextNode(String(model.CurrentInterval)));
+      e32.appendChild(document.createComment("g:text:3:close"));
+      e31.appendChild(e32);
+      e31.appendChild(document.createTextNode("("));
+      e31.appendChild(document.createComment("g:text:4:open"));
+      e31.appendChild(document.createTextNode(String(model.Mode)));
+      e31.appendChild(document.createComment("g:text:4:close"));
+      e31.appendChild(document.createTextNode(")."));
+      e9.appendChild(e31);
+      e9.appendChild(document.createComment("g:if:5:open"));
+      e9.appendChild(document.createComment("g:if:5:close"));
+      const e35 = document.createElement("div");
+      e35.setAttribute("class", "form-actions");
+      const e36 = document.createElement("button");
+      e36.setAttribute("data-gothic-attr-9", "disabled");
+      e36.setAttribute("data-gothic-on", "9");
+      e36.appendChild(document.createComment("g:if:6:open"));
+      e36.appendChild(document.createComment("g:if:6:close"));
+      e35.appendChild(e36);
+      const e37 = document.createElement("button");
+      e37.setAttribute("class", "secondary");
+      e37.setAttribute("data-gothic-attr-10", "disabled");
+      e37.setAttribute("data-gothic-on", "10");
+      e37.appendChild(document.createTextNode("Reset to defaults"));
+      e35.appendChild(e37);
+      e9.appendChild(e35);
+    frag.appendChild(e9);
+      const e38 = document.createElement("div");
+      e38.setAttribute("class", "card");
+      const e39 = document.createElement("h2");
+      e39.appendChild(document.createTextNode("Status"));
+      e38.appendChild(e39);
+      const e40 = document.createElement("dl");
+      e40.setAttribute("class", "facts");
+      const e41 = document.createElement("div");
+      const e42 = document.createElement("dt");
+      e42.appendChild(document.createTextNode("Running"));
+      e41.appendChild(e42);
+      const e43 = document.createElement("dd");
+      e43.appendChild(document.createComment("g:if:7:open"));
+      e43.appendChild(document.createComment("g:if:7:close"));
+      e41.appendChild(e43);
+      e40.appendChild(e41);
+      const e44 = document.createElement("div");
+      const e45 = document.createElement("dt");
+      e45.appendChild(document.createTextNode("Next change check"));
+      e44.appendChild(e45);
+      const e46 = document.createElement("dd");
+      e46.appendChild(document.createComment("g:text:9:open"));
+      e46.appendChild(document.createTextNode(String(model.NextChange)));
+      e46.appendChild(document.createComment("g:text:9:close"));
+      e44.appendChild(e46);
+      e40.appendChild(e44);
+      const e47 = document.createElement("div");
+      const e48 = document.createElement("dt");
+      e48.appendChild(document.createTextNode("Next full sweep"));
+      e47.appendChild(e48);
+      const e49 = document.createElement("dd");
+      e49.appendChild(document.createComment("g:text:10:open"));
+      e49.appendChild(document.createTextNode(String(model.NextFull)));
+      e49.appendChild(document.createComment("g:text:10:close"));
+      e47.appendChild(e49);
+      e40.appendChild(e47);
+      const e50 = document.createElement("div");
+      const e51 = document.createElement("dt");
+      e51.appendChild(document.createTextNode("Last change cycle"));
+      e50.appendChild(e51);
+      const e52 = document.createElement("dd");
+      e52.appendChild(document.createComment("g:text:11:open"));
+      e52.appendChild(document.createTextNode(String(model.LastChange)));
+      e52.appendChild(document.createComment("g:text:11:close"));
+      e50.appendChild(e52);
+      e40.appendChild(e50);
+      const e53 = document.createElement("div");
+      const e54 = document.createElement("dt");
+      e54.appendChild(document.createTextNode("Last changed"));
+      e53.appendChild(e54);
+      const e55 = document.createElement("dd");
+      e55.appendChild(document.createComment("g:text:12:open"));
+      e55.appendChild(document.createTextNode(String(model.LastChanged)));
+      e55.appendChild(document.createComment("g:text:12:close"));
+      e53.appendChild(e55);
+      e40.appendChild(e53);
+      const e56 = document.createElement("div");
+      const e57 = document.createElement("dt");
+      e57.appendChild(document.createTextNode("Last errors"));
+      e56.appendChild(e57);
+      const e58 = document.createElement("dd");
+      e58.appendChild(document.createComment("g:text:13:open"));
+      e58.appendChild(document.createTextNode(String(model.LastErrors)));
+      e58.appendChild(document.createComment("g:text:13:close"));
+      e56.appendChild(e58);
+      e40.appendChild(e56);
+      const e59 = document.createElement("div");
+      const e60 = document.createElement("dt");
+      e60.appendChild(document.createTextNode("Backlog"));
+      e59.appendChild(e60);
+      const e61 = document.createElement("dd");
+      e61.appendChild(document.createComment("g:text:14:open"));
+      e61.appendChild(document.createTextNode(String(model.Backlog)));
+      e61.appendChild(document.createComment("g:text:14:close"));
+      e59.appendChild(e61);
+      e40.appendChild(e59);
+      const e62 = document.createElement("div");
+      const e63 = document.createElement("dt");
+      e63.appendChild(document.createTextNode("Cursor"));
+      e62.appendChild(e63);
+      const e64 = document.createElement("dd");
+      e64.appendChild(document.createComment("g:text:15:open"));
+      e64.appendChild(document.createTextNode(String(model.Cursor)));
+      e64.appendChild(document.createComment("g:text:15:close"));
+      e62.appendChild(e64);
+      e40.appendChild(e62);
+      e38.appendChild(e40);
+      const e65 = document.createElement("div");
+      e65.setAttribute("class", "form-actions");
+      const e66 = document.createElement("button");
+      e66.setAttribute("data-gothic-attr-11", "disabled");
+      e66.setAttribute("data-gothic-on", "11");
+      e66.appendChild(document.createTextNode("Check now"));
+      e65.appendChild(e66);
+      const e67 = document.createElement("button");
+      e67.setAttribute("class", "secondary");
+      e67.setAttribute("data-gothic-attr-12", "disabled");
+      e67.setAttribute("data-gothic-on", "12");
+      e67.appendChild(document.createTextNode("Run full sweep now"));
+      e65.appendChild(e67);
+      e38.appendChild(e65);
+    frag.appendChild(e38);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   attrLocal(region, "0", model.Enabled);
+    onLocal(region, "0", "change", (event) => dispatch({tag: "IngestEnabledChanged", Value: event.target.checked}));
+    attrLocal(region, "1", model.BusyMinutes);
+    onLocal(region, "1", "input", (event) => dispatch({tag: "IngestFieldChanged", Field: "busy_minutes", Text: event.target.value}));
+    attrLocal(region, "2", model.QuietMinutes);
+    onLocal(region, "2", "input", (event) => dispatch({tag: "IngestFieldChanged", Field: "quiet_minutes", Text: event.target.value}));
+    attrLocal(region, "3", model.QuietCycles);
+    onLocal(region, "3", "input", (event) => dispatch({tag: "IngestFieldChanged", Field: "quiet_cycles", Text: event.target.value}));
+    attrLocal(region, "4", model.BusyPages);
+    onLocal(region, "4", "input", (event) => dispatch({tag: "IngestFieldChanged", Field: "busy_pages", Text: event.target.value}));
+    attrLocal(region, "5", model.RefreshHours);
+    onLocal(region, "5", "input", (event) => dispatch({tag: "IngestFieldChanged", Field: "refresh_hours", Text: event.target.value}));
+    attrLocal(region, "6", model.MaxPerCycle);
+    onLocal(region, "6", "input", (event) => dispatch({tag: "IngestFieldChanged", Field: "max_per_cycle", Text: event.target.value}));
+    attrLocal(region, "7", model.MinBytes);
+    onLocal(region, "7", "input", (event) => dispatch({tag: "IngestFieldChanged", Field: "min_bytes", Text: event.target.value}));
+    attrLocal(region, "8", model.LookbackDays);
+    onLocal(region, "8", "input", (event) => dispatch({tag: "IngestFieldChanged", Field: "lookback_days", Text: event.target.value}));
+    textLocal(region, "3", model.CurrentInterval);
+    textLocal(region, "4", model.Mode);
+    ifBlockLocal(region, "5",
+      model.Overridden,
+      () => { const frag = document.createDocumentFragment();
+      const e33 = document.createElement("p");
+      e33.setAttribute("class", "muted");
+      e33.appendChild(document.createTextNode("An admin override is active."));
+    frag.appendChild(e33);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+      const e34 = document.createElement("p");
+      e34.setAttribute("class", "muted");
+      e34.appendChild(document.createTextNode("Using environment defaults."));
+    frag.appendChild(e34);
+    return frag; },
+      (region) => {  },
+      (region) => {  });
+    onLocal(region, "9", "click", (event) => dispatch({tag: "IngestSaveClicked"}));
+    attrLocal(region, "9", model.Saving);
+    ifBlockLocal(region, "6",
+      model.Saving,
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:5:open"));
+    frag.appendChild(document.createTextNode(String("Saving...")));
+    frag.appendChild(document.createComment("g:text:5:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:6:open"));
+    frag.appendChild(document.createTextNode(String("Save")));
+    frag.appendChild(document.createComment("g:text:6:close"));
+    return frag; },
+      (region) => {   textLocal(region, "5", "Saving...");
+   },
+      (region) => {   textLocal(region, "6", "Save");
+   });
+    onLocal(region, "10", "click", (event) => dispatch({tag: "IngestResetClicked"}));
+    attrLocal(region, "10", model.Saving);
+    ifBlockLocal(region, "7",
+      model.Running,
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:7:open"));
+    frag.appendChild(document.createTextNode(String(model.RunningMode)));
+    frag.appendChild(document.createComment("g:text:7:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:8:open"));
+    frag.appendChild(document.createTextNode(String("idle")));
+    frag.appendChild(document.createComment("g:text:8:close"));
+    return frag; },
+      (region) => {   textLocal(region, "7", model.RunningMode);
+   },
+      (region) => {   textLocal(region, "8", "idle");
+   });
+    textLocal(region, "9", model.NextChange);
+    textLocal(region, "10", model.NextFull);
+    textLocal(region, "11", model.LastChange);
+    textLocal(region, "12", model.LastChanged);
+    textLocal(region, "13", model.LastErrors);
+    textLocal(region, "14", model.Backlog);
+    textLocal(region, "15", model.Cursor);
+    onLocal(region, "11", "click", (event) => dispatch({tag: "IngestCheckClicked"}));
+    attrLocal(region, "11", model.Saving);
+    onLocal(region, "12", "click", (event) => dispatch({tag: "IngestFullClicked"}));
+    attrLocal(region, "12", model.Saving);
+    ifBlockLocal(region, "3",
+      model.Failure != "",
+      () => { const frag = document.createDocumentFragment();
+      const e7 = document.createElement("p");
+      e7.setAttribute("class", "error");
+      e7.appendChild(document.createComment("g:text:1:open"));
+      e7.appendChild(document.createTextNode(String(model.Failure)));
+      e7.appendChild(document.createComment("g:text:1:close"));
+    frag.appendChild(e7);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "1", model.Failure);
+   },
+      (region) => {  });
+    ifBlockLocal(region, "4",
+      model.Message != "",
+      () => { const frag = document.createDocumentFragment();
+      const e8 = document.createElement("p");
+      e8.setAttribute("class", "flash");
+      e8.appendChild(document.createComment("g:text:2:open"));
+      e8.appendChild(document.createTextNode(String(model.Message)));
+      e8.appendChild(document.createComment("g:text:2:close"));
+    frag.appendChild(e8);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "2", model.Message);
+   },
+      (region) => {  });
+   },
+      (region) => {  });
+  }
+
+  function update(m, msg) {
+    switch (msg.tag) {
+    case "IngestEnabledChanged":
+    {
+      m.Enabled = msg.Value;
+      break;
+    }
+    case "IngestFieldChanged":
+    {
+      let n, _;
+      try {
+        n = strconv.Atoi(String(msg.Text).trim());
+      } catch (__gothicErr1) {
+        _ = __gothicErr1;
+      }
+      switch (msg.Field) {
+      case "busy_minutes":
+        m.BusyMinutes = n;
+        break;
+      case "quiet_minutes":
+        m.QuietMinutes = n;
+        break;
+      case "busy_pages":
+        m.BusyPages = n;
+        break;
+      case "quiet_cycles":
+        m.QuietCycles = n;
+        break;
+      case "refresh_hours":
+        m.RefreshHours = n;
+        break;
+      case "max_per_cycle":
+        m.MaxPerCycle = n;
+        break;
+      case "min_bytes":
+        m.MinBytes = n;
+        break;
+      case "lookback_days":
+        m.LookbackDays = n;
+        break;
+      }
+      break;
+    }
+    case "IngestSaveClicked":
+    {
+      if (m.Saving) {
+        return [m, null];
+      }
+      const input = {tag: "IngestSettingsInput", Enabled: m.Enabled, BusyMinutes: m.BusyMinutes, QuietMinutes: m.QuietMinutes, BusyPages: m.BusyPages, QuietCycles: m.QuietCycles, RefreshHours: m.RefreshHours, MaxPerCycle: m.MaxPerCycle, MinBytes: m.MinBytes, LookbackDays: m.LookbackDays};
+      m.Saving = true;
+      m.Message = "";
+      m.Failure = "";
+      return [m, async () => {
+    let model, err;
+    try {
+      model = await SaveIngestSettings(input);
+    } catch (__gothicErr2) {
+      err = __gothicErr2;
+    }
+    if (err != null) {
+      return {tag: "IngestSaveFailed", Message: err.message};
+    }
+    return {tag: "IngestSaved", Model: model};
+  }];
+      break;
+    }
+    case "IngestResetClicked":
+    {
+      if (m.Saving) {
+        return [m, null];
+      }
+      m.Saving = true;
+      m.Message = "";
+      m.Failure = "";
+      return [m, async () => {
+    let model, err;
+    try {
+      model = await ResetIngestSettings();
+    } catch (__gothicErr3) {
+      err = __gothicErr3;
+    }
+    if (err != null) {
+      return {tag: "IngestSaveFailed", Message: err.message};
+    }
+    return {tag: "IngestSaved", Model: model};
+  }];
+      break;
+    }
+    case "IngestCheckClicked":
+    {
+      if (m.Saving) {
+        return [m, null];
+      }
+      m.Saving = true;
+      m.Message = "";
+      m.Failure = "";
+      return [m, async () => {
+    let model, err;
+    try {
+      model = await TriggerIngest("change");
+    } catch (__gothicErr4) {
+      err = __gothicErr4;
+    }
+    if (err != null) {
+      return {tag: "IngestSaveFailed", Message: err.message};
+    }
+    return {tag: "IngestSaved", Model: model};
+  }];
+      break;
+    }
+    case "IngestFullClicked":
+    {
+      if (m.Saving) {
+        return [m, null];
+      }
+      m.Saving = true;
+      m.Message = "";
+      m.Failure = "";
+      return [m, async () => {
+    let model, err;
+    try {
+      model = await TriggerIngest("full");
+    } catch (__gothicErr5) {
+      err = __gothicErr5;
+    }
+    if (err != null) {
+      return {tag: "IngestSaveFailed", Message: err.message};
+    }
+    return {tag: "IngestSaved", Model: model};
+  }];
+      break;
+    }
+    case "IngestSaved":
+    {
+      m = msg.Model;
+      m.Saving = false;
+      if (m.Message == "" && m.Failure == "") {
+        m.Message = "Saved.";
+      }
+      break;
+    }
+    case "IngestSaveFailed":
+    {
+      m.Saving = false;
+      m.Failure = msg.Message;
+      break;
+    }
+    }
+    return [m, null];
+  }
+
+  function init() {
+    return null;
+  }
+
+  function dispatch(msg) {
+    if (!alive || !msg) return;
+    const result = update(model, msg);
+    model = result[0];
+    render(model);
+    writeDevComponentState(root, model);
+    if (result[1]) run(result[1]);
+  }
+  async function run(cmd) {
+    if (!cmd || !alive) return;
+    if (cmd.__gothicBatch) {
+      await Promise.all(cmd.__gothicBatch.map((sub) => run(sub)));
+      return;
+    }
+    if (cmd.__gothicSequence) {
+      for (const sub of cmd.__gothicSequence) {
+        if (!alive) return;
+        await run(sub);
+      }
+      return;
+    }
+    const msg = await cmd();
+    if (alive && msg) {
+      dispatch(msg);
+    }
+  }
+  async function load() {
+    try {
+      const loaded = await rpc("__gothic_load_IngestPage");
+      if (!alive || !loaded) return;
+      model = loaded;
+      render(model);
+      writeDevComponentState(root, model);
+    } catch (_) {}
+  }
+  render(model);
+  writeDevComponentState(root, model);
+  load().then(() => { if (alive) run(init()); });
+  return { updateProps() {
+    if (!alive) return;
+    render(model);
+  }, destroy() { alive = false; } };
+}
+
+export function createIngestPage(id) {
+  const wrapper = document.createElement('div');
+  wrapper.setAttribute('data-gothic-component', "IngestPage");
+  wrapper.setAttribute('data-gothic-component-id', id);
+  const model = cloneInitial(INITIAL_IngestPage);
+    const e0 = document.createElement("section");
+    e0.setAttribute("class", "page");
+    e0.appendChild(document.createComment("g:if:0:open"));
+    e0.appendChild(document.createComment("g:if:0:close"));
+    e0.appendChild(document.createComment("g:if:1:open"));
+    e0.appendChild(document.createComment("g:if:1:close"));
+    e0.appendChild(document.createComment("g:if:2:open"));
+    e0.appendChild(document.createComment("g:if:2:close"));
   wrapper.appendChild(e0);
   return wrapper;
 }

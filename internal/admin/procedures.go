@@ -100,3 +100,24 @@ func (p procedures) ResolveRating(ctx context.Context, messageID string) (Rating
 	model.Message = "Rating dismissed."
 	return model, nil
 }
+
+func (p procedures) SaveIngestSettings(ctx context.Context, input IngestSettingsInput) (IngestSettingsModel, error) {
+	if err := p.session(ctx); err != nil {
+		return IngestSettingsModel{}, err
+	}
+	return p.server.saveIngestSettings(ctx, input)
+}
+
+func (p procedures) ResetIngestSettings(ctx context.Context) (IngestSettingsModel, error) {
+	if err := p.session(ctx); err != nil {
+		return IngestSettingsModel{}, err
+	}
+	return p.server.resetIngestSettings(ctx)
+}
+
+func (p procedures) TriggerIngest(ctx context.Context, kind string) (IngestSettingsModel, error) {
+	if err := p.session(ctx); err != nil {
+		return IngestSettingsModel{}, err
+	}
+	return p.server.triggerIngest(ctx, kind)
+}
