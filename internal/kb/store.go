@@ -223,6 +223,8 @@ func (s *Store) migrate() error {
 		{sql: schemaDocumentCreditSQL},
 		{sql: schemaDebugTracesSQL},
 		{sql: schemaAnswerSuggestionsSQL},
+		{sql: schemaSettingsSQL},
+		{sql: schemaCheckpointsSQL},
 	}
 	for version := 0; version < len(migrations); version++ {
 		if applied[version+1] {
@@ -589,6 +591,28 @@ CREATE TABLE debug_traces (
 	captured_at TEXT NOT NULL
 );
 CREATE INDEX debug_traces_captured_at ON debug_traces(captured_at);
+`
+
+// schemaSettingsSQL stores admin-editable runtime overrides. Environment
+// values remain the defaults; a row here wins until it is reset.
+const schemaSettingsSQL = `
+CREATE TABLE settings (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+`
+
+// schemaCheckpointsSQL stores per-source ingestion cursors and adaptive
+// scheduling state. It is runtime state, not configuration.
+const schemaCheckpointsSQL = `
+CREATE TABLE source_checkpoints (
+	source_id TEXT NOT NULL,
+	key TEXT NOT NULL,
+	value TEXT NOT NULL,
+	updated_at TEXT NOT NULL,
+	PRIMARY KEY (source_id, key)
+);
 `
 
 // Ping checks the database connection.
