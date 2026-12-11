@@ -109,15 +109,15 @@ func (s *Store) SaveCheckpoint(ctx context.Context, sourceID, key, value string)
 	return nil
 }
 
-// DocumentTitleSources maps normalized document titles to their source id.
-// Deprecated documents are omitted so a retired page cannot be revived by the
-// change feed.
+// DocumentTitleSources maps normalized active document titles to their source
+// id. Stale and deprecated documents are omitted so the change feed cannot
+// revive a page the full sweep retired.
 func (s *Store) DocumentTitleSources(ctx context.Context) (map[string]string, error) {
 	// A title can exist in both the facts and news sources. Prefer the news
 	// source so an update page cannot be refreshed through the facts lane.
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT title, source_id FROM documents
-		WHERE status != 'deprecated'
+		WHERE status = 'active'
 		ORDER BY title, CASE role WHEN 'news' THEN 0 WHEN 'facts' THEN 1 ELSE 2 END
 	`)
 	if err != nil {

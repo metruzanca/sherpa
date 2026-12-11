@@ -68,7 +68,7 @@ func TestCheckpointRoundTrip(t *testing.T) {
 	}
 }
 
-func TestDocumentTitleSourcesSkipsDeprecated(t *testing.T) {
+func TestDocumentTitleSourcesOnlyActiveAndPrefersNews(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -108,6 +108,11 @@ func TestDocumentTitleSourcesSkipsDeprecated(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	stale := Document{SourceID: "wiki", ExternalID: "stale", Title: "Stale Page", ContentHash: "stale", FactType: "items", Role: "facts"}
+	staleChunks := []ChunkInput{{Heading: "Overview", Text: "Stale text", ContentHash: "stale"}}
+	if _, err := store.UpsertDocument(ctx, stale, staleChunks, [][]float32{{1, 0, 0}}); err != nil {
+		t.Fatal(err)
+	}
 
 	sources, err := store.DocumentTitleSources(ctx)
 	if err != nil {
@@ -116,10 +121,26 @@ func TestDocumentTitleSourcesSkipsDeprecated(t *testing.T) {
 	if sources[NormalizeTitle("Serration")] != "wiki" {
 		t.Fatalf("active title missing: %v", sources)
 	}
+	if got := sources[NormalizeTitle("Update 45: Tau")]; got != "news" {
+		t.Fatalf("news should win a duplicate title, got %q", got)
+	}
+
+	// A full sweep retires the facts copy and the stale page. The change feed
+	// must not see either as a known title and revive it.
+	if _, err := store.MarkStale(ctx, "wiki", []string{"serration"}); err != nil {
+		t.Fatal(err)
+	}
+	sources, err = store.DocumentTitleSources(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, ok := sources[NormalizeTitle("Old Page")]; ok {
 		t.Fatalf("deprecated title should be omitted: %v", sources)
 	}
+	if _, ok := sources[NormalizeTitle("Stale Page")]; ok {
+		t.Fatalf("stale title should be omitted: %v", sources)
+	}
 	if got := sources[NormalizeTitle("Update 45: Tau")]; got != "news" {
-		t.Fatalf("news should win a duplicate title, got %q", got)
+		t.Fatalf("stale facts copy should leave the news title, got %q", got)
 	}
 }
