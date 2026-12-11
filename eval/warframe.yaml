@@ -14,6 +14,22 @@ questions:
     expect_terms: [accuracy]
     max_chars: 500
 
+  - id: caustic-ruinate
+    question: What does Caustic Ruinate do?
+    fact_type: items
+    corpus_only: true
+    expect_sources: [Caustic Ruinate]
+    expect_terms: [corrosive, critical damage]
+    max_chars: 500
+
+  - id: sensate-barrel
+    question: What does Sensate Barrel do?
+    fact_type: items
+    corpus_only: true
+    expect_sources: [Sensate Barrel]
+    expect_terms: [tau, archgun]
+    max_chars: 500
+
   - id: critical-deceleration
     question: What is Critical Deceleration?
     fact_type: items

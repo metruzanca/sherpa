@@ -27,19 +27,19 @@ func TestSplitTitlesKeepsSpaces(t *testing.T) {
 	}
 }
 
-func TestRefreshInterval(t *testing.T) {
+func TestRefreshDuration(t *testing.T) {
 	cases := []struct {
 		hours int
 		want  time.Duration
 	}{
-		{-1, 0},
-		{0, 0},
+		{-1, 24 * time.Hour},
+		{0, 24 * time.Hour},
 		{6, 6 * time.Hour},
 		{24, 24 * time.Hour},
 	}
 	for _, tc := range cases {
-		if got := refreshInterval(tc.hours); got != tc.want {
-			t.Fatalf("refreshInterval(%d) = %s, want %s", tc.hours, got, tc.want)
+		if got := refreshDuration(tc.hours); got != tc.want {
+			t.Fatalf("refreshDuration(%d) = %s, want %s", tc.hours, got, tc.want)
 		}
 	}
 }

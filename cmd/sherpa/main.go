@@ -31,6 +31,7 @@ import (
 	"github.com/metruzanca/sherpa/internal/price"
 	"github.com/metruzanca/sherpa/internal/retrieve"
 	"github.com/metruzanca/sherpa/internal/riven"
+	"github.com/metruzanca/sherpa/internal/settings"
 	"github.com/metruzanca/sherpa/internal/source"
 	"github.com/metruzanca/sherpa/internal/sources/curated"
 	"github.com/metruzanca/sherpa/internal/sources/mediawiki"
@@ -154,6 +155,9 @@ func runBot() {
 		log.Fatal("cannot create bot", "err", err)
 	}
 
+	ingestSettings := newIngestSettings(store)
+	ingestStatus := settings.NewStatusStore()
+
 	started := time.Now()
 	buildVersion, buildCommit, builtAt := buildInfo()
 	adminServer := admin.New(admin.Config{
@@ -164,6 +168,8 @@ func runBot() {
 		BackupDir:         config.String("BACKUP_DIR"),
 		BackupKeep:        config.Int("BACKUP_KEEP"),
 		OpenRouterBaseURL: config.String("OPENROUTER_BASE_URL"),
+		Settings:          ingestSettings,
+		Ingest:            ingestStatus,
 		Runtime: &admin.Runtime{
 			Version:   buildVersion,
 			Commit:    buildCommit,
@@ -211,7 +217,7 @@ func runBot() {
 		log.Fatal("cannot start bot", "err", err)
 	}
 	if config.Bool("INGEST_ON_START") {
-		go runStartupIngest(profile)
+		go runStartupIngest(profile, store, ingestSettings, ingestStatus)
 	}
 
 	signals := make(chan os.Signal, 1)
@@ -221,63 +227,227 @@ func runBot() {
 	bot.Stop()
 }
 
+// newIngestSettings builds the runtime settings store from environment
+// defaults and applies any admin overrides stored in the database.
+func newIngestSettings(store *kb.Store) *settings.Store {
+	values := settings.Ingest{
+		Enabled:      config.Bool("INGEST_CHANGES_ENABLED"),
+		BusyMinutes:  config.Int("INGEST_CHANGES_BUSY_MINUTES"),
+		QuietMinutes: config.Int("INGEST_CHANGES_QUIET_MINUTES"),
+		BusyPages:    config.Int("INGEST_CHANGES_BUSY_PAGES"),
+		QuietCycles:  config.Int("INGEST_CHANGES_QUIET_CYCLES"),
+		RefreshHours: config.Int("INGEST_REFRESH_HOURS"),
+		MaxPerCycle:  config.Int("INGEST_CHANGES_MAX"),
+		MinBytes:     config.Int("INGEST_CHANGES_MIN_BYTES"),
+		LookbackDays: config.Int("INGEST_CHANGES_LOOKBACK_DAYS"),
+	}
+	if err := values.Validate(); err != nil {
+		log.Warn("invalid ingest environment settings; using defaults", "err", err)
+		values = settings.DefaultIngest()
+	}
+	cfg := settings.New(values, store)
+	if err := cfg.Load(context.Background()); err != nil {
+		log.Warn("cannot load ingest settings; using environment defaults", "err", err)
+	}
+	return cfg
+}
+
+type cycleMode int
+
+const (
+	cycleFull cycleMode = iota
+	cycleChanges
+)
+
+func (m cycleMode) String() string {
+	if m == cycleChanges {
+		return "changes"
+	}
+	return "full"
+}
+
 // runStartupIngest refreshes the corpus after the health server is up, so a
 // deploy does not fail its healthcheck while wiki pages are being fetched. It
-// then refreshes on INGEST_REFRESH_HOURS so news pages and vendor stock stay
-// current between deploys.
-func runStartupIngest(profile *config.Profile) {
-	runIngestCycle(profile, "startup")
-	interval := refreshInterval(config.Int("INGEST_REFRESH_HOURS"))
-	for interval > 0 {
-		log.Info("next ingest refresh", "in", interval.String())
-		time.Sleep(interval)
-		runIngestCycle(profile, "scheduled")
+// then runs a full sweep and a RecentChanges cycle on their configured
+// cadences. Settings saved in the admin UI take effect without a restart.
+func runStartupIngest(profile *config.Profile, db *kb.Store, cfg *settings.Store, status *settings.StatusStore) {
+	ctx := context.Background()
+	dbPath := config.String("DB_PATH")
+	runIngestCycle(ctx, profile, db, cfg, status, "startup", dbPath, "", 0, cycleFull)
+	lastFull := time.Now()
+
+	values := cfg.Current()
+	cadence := settings.LoadCadence(ctx, db, values)
+	nextChange := nextChangeTime(values, cadence)
+	if values.Enabled {
+		// Seed the change cursor immediately. The first run is the bounded
+		// new-page backfill, so it does not wait a whole cadence after a
+		// deploy.
+		cadence, nextChange = runScheduledChange(ctx, profile, db, cfg, status, "startup", dbPath, cadence, values)
+	}
+	publishSchedule(status, cadence, nextChange, lastFull.Add(refreshDuration(values.RefreshHours)))
+
+	for {
+		// Take the notification channel before reading the values: a save
+		// between the two closes the channel we are about to wait on.
+		changed := cfg.Changed()
+		values = cfg.Current()
+		nextFull := lastFull.Add(refreshDuration(values.RefreshHours))
+		next := nextDeadline(nextChange, nextFull)
+		wait := time.Until(next)
+		if wait < 0 {
+			wait = 0
+		}
+		timer := time.NewTimer(wait)
+
+		select {
+		case <-changed:
+			timer.Stop()
+			old := values
+			values = cfg.Current()
+			if cadenceInputsChanged(old, values) {
+				cadence = settings.NewCadence(values)
+				settings.SaveCadence(ctx, db, cadence)
+				nextChange = nextChangeTime(values, cadence)
+			}
+			publishSchedule(status, cadence, nextChange, lastFull.Add(refreshDuration(values.RefreshHours)))
+
+		case <-status.ChangeTrigger():
+			timer.Stop()
+			values = cfg.Current()
+			cadence, nextChange = runScheduledChange(ctx, profile, db, cfg, status, "manual", dbPath, cadence, values)
+			publishSchedule(status, cadence, nextChange, lastFull.Add(refreshDuration(values.RefreshHours)))
+
+		case <-status.FullTrigger():
+			timer.Stop()
+			runIngestCycle(ctx, profile, db, cfg, status, "manual", dbPath, "", 0, cycleFull)
+			lastFull = time.Now()
+			publishSchedule(status, cadence, nextChange, lastFull.Add(refreshDuration(values.RefreshHours)))
+
+		case <-timer.C:
+			now := time.Now()
+			if !nextFull.After(now) {
+				runIngestCycle(ctx, profile, db, cfg, status, "scheduled", dbPath, "", 0, cycleFull)
+				lastFull = time.Now()
+			}
+			if values.Enabled && !nextChange.After(now) {
+				cadence, nextChange = runScheduledChange(ctx, profile, db, cfg, status, "scheduled", dbPath, cadence, values)
+			}
+			publishSchedule(status, cadence, nextChange, lastFull.Add(refreshDuration(values.RefreshHours)))
+		}
 	}
 }
 
-func refreshInterval(hours int) time.Duration {
+// runScheduledChange runs one change cycle and advances the cadence. A skipped
+// cycle (lock held, no key) does not count as quiet.
+func runScheduledChange(ctx context.Context, profile *config.Profile, db *kb.Store, cfg *settings.Store, status *settings.StatusStore, label, dbPath string, cadence settings.Cadence, values settings.Ingest) (settings.Cadence, time.Time) {
+	result, backlog, ran, err := runIngestCycle(ctx, profile, db, cfg, status, label, dbPath, "", 0, cycleChanges)
+	if !ran {
+		return cadence, time.Now().Add(5 * time.Minute)
+	}
+	if err != nil {
+		log.Error(label+" change ingest failed", "err", err)
+		return cadence, time.Now().Add(15 * time.Minute)
+	}
+	cadence = cadence.Next(values, result.Changed, backlog)
+	settings.SaveCadence(ctx, db, cadence)
+	status.Update(func(s *settings.Status) {
+		s.LastChange = time.Now()
+		s.LastChanged = result.Changed
+		s.LastErrors = result.Errors
+		s.Backlog = backlog
+	})
+	return cadence, nextChangeTime(values, cadence)
+}
+
+func nextChangeTime(values settings.Ingest, cadence settings.Cadence) time.Time {
+	if !values.Enabled {
+		return time.Now().Add(365 * 24 * time.Hour)
+	}
+	return time.Now().Add(cadence.Duration())
+}
+
+func nextDeadline(change, full time.Time) time.Time {
+	if full.Before(change) {
+		return full
+	}
+	return change
+}
+
+func refreshDuration(hours int) time.Duration {
 	if hours <= 0 {
-		return 0
+		return 24 * time.Hour
 	}
 	return time.Duration(hours) * time.Hour
 }
 
-func runIngestCycle(profile *config.Profile, label string) {
+func cadenceInputsChanged(old, next settings.Ingest) bool {
+	return old.Enabled != next.Enabled ||
+		old.BusyMinutes != next.BusyMinutes ||
+		old.QuietMinutes != next.QuietMinutes ||
+		old.BusyPages != next.BusyPages ||
+		old.QuietCycles != next.QuietCycles
+}
+
+func publishSchedule(status *settings.StatusStore, cadence settings.Cadence, nextChange, nextFull time.Time) {
+	status.Update(func(s *settings.Status) {
+		s.CurrentInterval = cadence.Duration()
+		s.NextChange = nextChange
+		s.NextFull = nextFull
+	})
+}
+
+// runIngestCycle runs one full ingest or one change cycle. It reports whether
+// the cycle ran so the scheduler does not treat a skipped cycle as quiet.
+func runIngestCycle(ctx context.Context, profile *config.Profile, db *kb.Store, cfg *settings.Store, status *settings.StatusStore, label, dbPath, sourceID string, limit int, mode cycleMode) (ingestResult, int, bool, error) {
 	key := config.String("OPENROUTER_API_KEY")
 	if key == "" {
 		log.Warn(label+" ingest skipped", "reason", "OPENROUTER_API_KEY is not set")
-		return
+		return ingestResult{}, 0, false, nil
 	}
-	ctx := context.Background()
 	embedder := newEmbedder(key)
-	if status, err := llm.CheckProvider(ctx, key, config.String("OPENROUTER_BASE_URL"), embedder); err != nil {
+	if provider, err := llm.CheckProvider(ctx, key, config.String("OPENROUTER_BASE_URL"), embedder); err != nil {
 		log.Warn(label+" ingest skipped", "err", err)
-		return
-	} else if status.CheckedCredits {
-		log.Info(label+" ingest provider", "remaining_credits", status.Remaining)
+		return ingestResult{}, 0, false, err
+	} else if provider.CheckedCredits {
+		log.Info(label+" ingest provider", "remaining_credits", provider.Remaining)
 	}
 
-	lock, err := ingest.AcquireLock(config.String("DB_PATH"))
+	lock, err := ingest.AcquireLock(dbPath)
 	if err != nil {
 		log.Warn(label+" ingest skipped", "err", err)
-		return
+		return ingestResult{}, 0, false, nil
 	}
 	defer lock.Release()
 
 	// Use a separate connection so the bot's reads are not serialized behind
 	// ingestion, matching the old manual ingest-over-SSH setup.
-	store, err := kb.Open(config.String("DB_PATH"), config.Int("EMBEDDING_DIMENSIONS"), profile)
+	store, err := kb.Open(dbPath, config.Int("EMBEDDING_DIMENSIONS"), profile)
 	if err != nil {
 		log.Error(label+" ingest cannot open database", "err", err)
-		return
+		return ingestResult{}, 0, false, err
 	}
 	defer store.Close()
 
-	log.Info(label + " ingest starting")
-	result, err := ingestAll(ctx, profile, store, embedder, "", config.Int("INGEST_LIMIT"))
+	status.Update(func(s *settings.Status) {
+		s.Running = true
+		s.Mode = mode.String()
+	})
+	defer status.Update(func(s *settings.Status) {
+		s.Running = false
+		s.Mode = ""
+	})
+
+	values := cfg.Current()
+	if mode == cycleChanges {
+		return runChangeCycle(ctx, profile, store, db, cfg, status, label, sourceID, values, embedder)
+	}
+
+	log.Info(label+" ingest starting", "mode", mode.String())
+	result, err := ingestAll(ctx, profile, store, embedder, sourceID, limit, nil, false)
 	if err != nil {
 		log.Error(label+" ingest failed", "err", err)
-		return
+		return result, 0, true, err
 	}
 	log.Info(label+" ingest finished",
 		"sources", result.Ran,
@@ -287,6 +457,119 @@ func runIngestCycle(profile *config.Profile, label string) {
 		"chunks", result.Chunks,
 		"errors", result.Errors,
 	)
+	return result, 0, true, nil
+}
+
+// runChangeCycle polls MediaWiki RecentChanges and ingests only the changed
+// refs. The cursor advances after the attempt, so a crash re-reads the window
+// rather than skipping it.
+func runChangeCycle(ctx context.Context, profile *config.Profile, store, db *kb.Store, cfg *settings.Store, status *settings.StatusStore, label, sourceID string, values settings.Ingest, embedder llm.Embedder) (ingestResult, int, bool, error) {
+	if !values.Enabled {
+		return ingestResult{}, 0, false, nil
+	}
+	client, ok := wikiChangeClient(profile)
+	if !ok {
+		log.Warn(label + " change ingest skipped: no mediawiki source")
+		return ingestResult{}, 0, false, nil
+	}
+
+	raw, haveCursor := settings.LoadChangeCursor(ctx, db)
+	since, parsed := mediawiki.ParseChangeCursor(raw)
+	firstRun := !haveCursor || !parsed
+	if !parsed {
+		since = mediawiki.ChangeCursor{
+			Timestamp: time.Now().UTC().Add(-time.Duration(values.LookbackDays) * 24 * time.Hour),
+		}
+	}
+
+	related := make(map[string][]string)
+	if pages, err := collectRelatedPages(ctx, profile); err != nil {
+		log.Warn("cannot collect guide related pages", "err", err)
+	} else {
+		for _, src := range profile.Sources {
+			if src.SeedFromGuidance {
+				related[src.ID] = pages
+			}
+		}
+	}
+
+	// The first run is a one-time lookback for new pages only. It is not
+	// capped like a normal cycle, and the cursor then jumps to now so the
+	// backlog of old edits does not take days to drain. The full sweep covers
+	// any page the backfill misses.
+	discoveryValues := values
+	if firstRun {
+		discoveryValues.MaxPerCycle = 500
+	}
+	result, err := discoverWikiChanges(ctx, profile, db, client, since, time.Now().UTC(), firstRun, discoveryValues, related)
+	if err != nil {
+		return ingestResult{}, 0, true, err
+	}
+	next := result.Next
+	if firstRun {
+		next = mediawiki.ChangeCursor{Timestamp: time.Now().UTC()}
+		if result.Backlog > 0 {
+			log.Warn(label + " change backfill capped; the full sweep will catch the rest")
+		}
+	}
+	status.Update(func(s *settings.Status) { s.Cursor = next.String() })
+	log.Info(label+" change discovery",
+		"events", result.Events,
+		"titles", result.Titles,
+		"known", result.Known,
+		"matched", result.Matched,
+		"missing", result.SkippedMissing,
+		"redirects", result.SkippedRedirect,
+		"short", result.SkippedShort,
+		"excluded", result.SkippedExcluded,
+		"unmatched", result.SkippedUnmatched,
+		"backlog", result.Backlog,
+		"backfill", firstRun,
+	)
+
+	if len(result.Refs) == 0 {
+		settings.SaveChangeCursor(ctx, db, next.String())
+		return ingestResult{}, result.Backlog, true, nil
+	}
+	if sourceID != "" {
+		for id := range result.Refs {
+			if id != sourceID {
+				delete(result.Refs, id)
+			}
+		}
+	}
+
+	ingested, err := ingestAll(ctx, profile, store, embedder, sourceID, 0, result.Refs, true)
+	settings.SaveChangeCursor(ctx, db, next.String())
+	status.Update(func(s *settings.Status) {
+		s.Cursor = next.String()
+		s.LastChange = time.Now()
+		s.LastChanged = ingested.Changed
+		s.LastErrors = ingested.Errors
+		s.Backlog = result.Backlog
+	})
+	if err != nil {
+		return ingested, result.Backlog, true, err
+	}
+	log.Info(label+" change ingest finished",
+		"sources", ingested.Ran,
+		"seen", ingested.Seen,
+		"skipped", ingested.Skipped,
+		"changed", ingested.Changed,
+		"chunks", ingested.Chunks,
+		"errors", ingested.Errors,
+	)
+	return ingested, result.Backlog, true, nil
+}
+
+func wikiChangeClient(profile *config.Profile) (*mediawiki.Client, bool) {
+	for _, src := range profile.Sources {
+		if src.Kind != "mediawiki" {
+			continue
+		}
+		return mediawiki.New(src.BaseURL, src.UserAgent, nil), true
+	}
+	return nil, false
 }
 
 func runIngest(args []string) {
@@ -295,31 +578,25 @@ func runIngest(args []string) {
 	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
 	sourceID := fs.String("source", "", "only ingest this source id")
 	limit := fs.Int("limit", config.Int("INGEST_LIMIT"), "maximum documents per source (0 for all)")
+	changes := fs.Bool("changes", false, "only ingest recent wiki changes")
 	_ = fs.Parse(args)
 
 	profile := mustProfile(*profilePath)
 	store := openStore(profile, *dbPath)
 	defer store.Close()
-	key := requireOpenRouterKey()
-	embedder := newEmbedder(key)
-	ctx := context.Background()
-	if status, err := llm.CheckProvider(ctx, key, config.String("OPENROUTER_BASE_URL"), embedder); err != nil {
-		log.Fatal("provider check failed", "err", err)
-	} else if status.CheckedCredits {
-		log.Info("ingest provider", "remaining_credits", status.Remaining)
-	}
+	requireOpenRouterKey()
 
-	lock, err := ingest.AcquireLock(*dbPath)
-	if err != nil {
-		log.Fatal("another ingestion is already running", "err", err)
+	cfg := newIngestSettings(store)
+	status := settings.NewStatusStore()
+	mode := cycleFull
+	if *changes {
+		mode = cycleChanges
 	}
-	defer lock.Release()
-
-	result, err := ingestAll(ctx, profile, store, embedder, *sourceID, *limit)
+	result, _, _, err := runIngestCycle(context.Background(), profile, store, cfg, status, "manual", *dbPath, *sourceID, *limit, mode)
 	if err != nil {
 		log.Error("ingestion failed", "err", err)
 	}
-	if result.Ran == 0 {
+	if mode == cycleFull && result.Ran == 0 {
 		log.Fatal("no ingestable sources found")
 	}
 	if result.Errors > 0 {
@@ -338,12 +615,17 @@ type ingestResult struct {
 }
 
 // ingestAll runs every configured non-live source. Guide related pages are
-// merged into wiki seeds so new guidance pulls in the pages it depends on.
-func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, embedder llm.Embedder, sourceID string, limit int) (ingestResult, error) {
+// merged into wiki seeds so new guidance pulls in the pages it depends on. An
+// incremental run takes explicit refs for each source instead of listing.
+func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, embedder llm.Embedder, sourceID string, limit int, refs map[string][]string, incremental bool) (ingestResult, error) {
 	var result ingestResult
-	related, err := collectRelatedPages(ctx, profile)
-	if err != nil {
-		log.Warn("cannot collect guide related pages", "err", err)
+	var related []string
+	if !incremental {
+		var err error
+		related, err = collectRelatedPages(ctx, profile)
+		if err != nil {
+			log.Warn("cannot collect guide related pages", "err", err)
+		}
 	}
 
 	for _, src := range profile.Sources {
@@ -354,8 +636,15 @@ func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, em
 			log.Info("skipping live source", "source", src.ID, "kind", src.Kind)
 			continue
 		}
+		var sourceRefs []string
+		if incremental {
+			sourceRefs = refs[src.ID]
+			if len(sourceRefs) == 0 {
+				continue
+			}
+		}
 		var extraSeeds []string
-		if src.SeedFromGuidance {
+		if src.SeedFromGuidance && !incremental {
 			extraSeeds = related
 		}
 		adapter, err := adapterFor(src, extraSeeds)
@@ -364,16 +653,24 @@ func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, em
 			continue
 		}
 		result.Ran++
-		log.Info("ingesting source", "source", src.ID, "kind", src.Kind, "limit", limit)
+		sourceLimit := limit
+		if incremental {
+			sourceLimit = 0
+			log.Info("ingesting source", "source", src.ID, "kind", src.Kind, "refs", len(sourceRefs))
+		} else {
+			log.Info("ingesting source", "source", src.ID, "kind", src.Kind, "limit", limit)
+		}
 		ingester := &ingest.Ingester{
-			Store:    store,
-			Embedder: embedder,
-			Adapter:  adapter,
-			SourceID: src.ID,
-			Source:   src,
-			MaxChars: config.Int("INGEST_MAX_CHARS"),
-			Limit:    limit,
-			FactType: "mechanics",
+			Store:       store,
+			Embedder:    embedder,
+			Adapter:     adapter,
+			SourceID:    src.ID,
+			Source:      src,
+			MaxChars:    config.Int("INGEST_MAX_CHARS"),
+			Limit:       sourceLimit,
+			FactType:    "mechanics",
+			Refs:        sourceRefs,
+			KeepMissing: incremental,
 		}
 		stats, err := ingester.Run(ctx)
 		result.Seen += stats.Seen

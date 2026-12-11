@@ -91,7 +91,17 @@ func setDefaults() {
 	viper.SetDefault("INGEST_LIMIT", 0)
 	viper.SetDefault("INGEST_MAX_CHARS", 2200)
 	viper.SetDefault("INGEST_ON_START", false)
-	viper.SetDefault("INGEST_REFRESH_HOURS", 6)
+	// A daily pass is the default so an idle deployment does not hammer the
+	// wiki. Lower the busy interval from the admin page during a release.
+	viper.SetDefault("INGEST_REFRESH_HOURS", 24)
+	viper.SetDefault("INGEST_CHANGES_ENABLED", true)
+	viper.SetDefault("INGEST_CHANGES_BUSY_MINUTES", 1440)
+	viper.SetDefault("INGEST_CHANGES_QUIET_MINUTES", 1440)
+	viper.SetDefault("INGEST_CHANGES_BUSY_PAGES", 5)
+	viper.SetDefault("INGEST_CHANGES_QUIET_CYCLES", 3)
+	viper.SetDefault("INGEST_CHANGES_MAX", 100)
+	viper.SetDefault("INGEST_CHANGES_MIN_BYTES", 500)
+	viper.SetDefault("INGEST_CHANGES_LOOKBACK_DAYS", 7)
 
 	viper.SetDefault("BACKUP_DIR", "./data/backups")
 	viper.SetDefault("BACKUP_KEEP", 7)
