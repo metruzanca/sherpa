@@ -150,6 +150,9 @@ func (c *Client) RecentChanges(ctx context.Context, since ChangeCursor, until ti
 			if title == "" {
 				continue
 			}
+			if event.Type == "log" && event.LogType != "move" && event.LogType != "delete" {
+				continue
+			}
 			timestamp, err := time.Parse(time.RFC3339, event.Timestamp)
 			if err != nil {
 				continue

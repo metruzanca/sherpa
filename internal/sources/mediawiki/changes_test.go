@@ -31,6 +31,7 @@ func TestRecentChangesPaginatesAndFiltersCursor(t *testing.T) {
 			return
 		}
 		fmt.Fprint(w, `{"query":{"recentchanges":[
+			{"type":"log","title":"Protected Page","timestamp":"2026-12-11T18:01:30Z","rcid":12,"logtype":"protect","logaction":"protect"},
 			{"type":"log","title":"Old Name","timestamp":"2026-12-11T18:02:00Z","rcid":13,"logtype":"move","logaction":"move","logparams":{"target_title":"New Name"}}
 		]}}`)
 	}))
