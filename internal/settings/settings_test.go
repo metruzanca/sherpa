@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -190,5 +191,25 @@ func TestCadenceCheckpointRoundTrip(t *testing.T) {
 func TestDuration(t *testing.T) {
 	if got := (Cadence{IntervalMinutes: 90}).Duration(); got != 90*time.Minute {
 		t.Fatalf("duration = %s", got)
+	}
+}
+
+func TestDynamicRefsRoundTripAndMerge(t *testing.T) {
+	ctx := context.Background()
+	_, db := openTestStore(t)
+	SaveDynamicRefs(ctx, db, "wiki", []string{"Kinbound Hornet Strike", "Corecracker (Weapon)"})
+	got := LoadDynamicRefs(ctx, db, "wiki")
+	want := []string{"Kinbound Hornet Strike", "Corecracker (Weapon)"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("dynamic refs = %v, want %v", got, want)
+	}
+	merged := MergeDynamicRefs(got, []string{"corecracker (weapon)", "Arcane Barricade"}, 10)
+	want = []string{"Kinbound Hornet Strike", "Corecracker (Weapon)", "Arcane Barricade"}
+	if !reflect.DeepEqual(merged, want) {
+		t.Fatalf("merged = %v, want %v", merged, want)
+	}
+	capped := MergeDynamicRefs([]string{"a", "b", "c"}, []string{"d"}, 2)
+	if !reflect.DeepEqual(capped, []string{"a", "b"}) {
+		t.Fatalf("capped = %v", capped)
 	}
 }

@@ -5,6 +5,7 @@ package settings
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -31,6 +32,7 @@ const (
 	cadenceInterval  = "cadence.interval_minutes"
 	cadenceQuiet     = "cadence.quiet_streak"
 	checkpointCursor = "changes.cursor"
+	dynamicRefsKey   = "discovery.refs"
 )
 
 var ingestKeys = []string{
@@ -402,6 +404,73 @@ func SaveChangeCursor(ctx context.Context, db *kb.Store, value string) {
 	if err := db.SaveCheckpoint(ctx, CheckpointSource, checkpointCursor, value); err != nil {
 		log.Warn("cannot save change cursor", "err", err)
 	}
+}
+
+// LoadDynamicRefs reads the per-source refs discovered from a page template.
+// They are merged into the full sweep so a page without a category stays
+// active and keeps getting its revisions checked.
+func LoadDynamicRefs(ctx context.Context, db *kb.Store, sourceID string) []string {
+	if db == nil || strings.TrimSpace(sourceID) == "" {
+		return nil
+	}
+	raw, ok, err := db.Checkpoint(ctx, sourceID, dynamicRefsKey)
+	if err != nil {
+		log.Warn("cannot read dynamic refs", "source", sourceID, "err", err)
+		return nil
+	}
+	if !ok || strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var refs []string
+	if err := json.Unmarshal([]byte(raw), &refs); err != nil {
+		log.Warn("cannot decode dynamic refs", "source", sourceID, "err", err)
+		return nil
+	}
+	return refs
+}
+
+// SaveDynamicRefs stores the per-source template-discovered refs.
+func SaveDynamicRefs(ctx context.Context, db *kb.Store, sourceID string, refs []string) {
+	if db == nil || strings.TrimSpace(sourceID) == "" {
+		return
+	}
+	if len(refs) == 0 {
+		return
+	}
+	data, err := json.Marshal(refs)
+	if err != nil {
+		log.Warn("cannot encode dynamic refs", "source", sourceID, "err", err)
+		return
+	}
+	if err := db.SaveCheckpoint(ctx, sourceID, dynamicRefsKey, string(data)); err != nil {
+		log.Warn("cannot save dynamic refs", "source", sourceID, "err", err)
+	}
+}
+
+// MergeDynamicRefs adds refs in order, skips duplicates by normalized title,
+// and caps the list. A cap keeps a long-lived database from accumulating
+// thousands of seeds.
+func MergeDynamicRefs(existing, add []string, limit int) []string {
+	if limit <= 0 {
+		limit = 500
+	}
+	seen := make(map[string]bool, len(existing)+len(add))
+	out := make([]string, 0, len(existing)+len(add))
+	for _, list := range [][]string{existing, add} {
+		for _, ref := range list {
+			ref = strings.TrimSpace(ref)
+			key := kb.NormalizeTitle(ref)
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, ref)
+			if len(out) >= limit {
+				return out
+			}
+		}
+	}
+	return out
 }
 
 // Status is a point-in-time snapshot of the ingestion scheduler.

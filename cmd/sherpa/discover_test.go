@@ -19,11 +19,12 @@ import (
 func testProfile() *config.Profile {
 	return &config.Profile{Sources: []config.SourceConfig{
 		{
-			ID:              "wiki",
-			Kind:            "mediawiki",
-			Role:            "facts",
-			Categories:      []string{"Mods"},
-			ExcludePatterns: []string{"/Quotes"},
+			ID:                 "wiki",
+			Kind:               "mediawiki",
+			Role:               "facts",
+			Categories:         []string{"Mods"},
+			ExcludePatterns:    []string{"/Quotes"},
+			DiscoveryTemplates: []string{"ModBox", "ArcaneBox", "WeaponInfoboxAutomatic"},
 		},
 		{
 			ID:         "news",
@@ -51,6 +52,7 @@ func testDiscoveryValues() settings.Ingest {
 type fakeWiki struct {
 	events []string
 	pages  map[string]string
+	leads  map[string]string
 }
 
 func (f fakeWiki) handler(t *testing.T) http.Handler {
@@ -68,6 +70,17 @@ func (f fakeWiki) handler(t *testing.T) http.Handler {
 					pages = append(pages, page)
 				} else {
 					pages = append(pages, fmt.Sprintf(`{"title":%q,"length":100}`, title))
+				}
+			}
+			fmt.Fprintf(w, `{"query":{"pages":[%s]}}`, strings.Join(pages, ","))
+		case r.URL.Query().Get("prop") == "revisions":
+			titles := strings.Split(r.URL.Query().Get("titles"), "|")
+			var pages []string
+			for _, title := range titles {
+				if lead, ok := f.leads[title]; ok {
+					pages = append(pages, fmt.Sprintf(`{"title":%q,"revisions":[{"slots":{"main":{"content":%q}}}]}`, title, lead))
+				} else {
+					pages = append(pages, fmt.Sprintf(`{"title":%q,"missing":true}`, title))
 				}
 			}
 			fmt.Fprintf(w, `{"query":{"pages":[%s]}}`, strings.Join(pages, ","))
@@ -139,6 +152,52 @@ func TestDiscoverRoutesByCategoryAndSkipsNoise(t *testing.T) {
 	}
 	if !result.Next.After(since) {
 		t.Fatalf("cursor did not advance: %+v", result.Next)
+	}
+}
+
+func TestDiscoverUsesLeadTemplateForNewItems(t *testing.T) {
+	ctx := context.Background()
+	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	wiki := fakeWiki{
+		events: []string{
+			`{"type":"new","title":"Kinbound Hornet Strike","timestamp":"2026-12-11T01:00:00Z","rcid":1}`,
+			`{"type":"new","title":"Rainwalker Syandana Set","timestamp":"2026-12-11T01:01:00Z","rcid":2}`,
+		},
+		pages: map[string]string{
+			"Kinbound Hornet Strike":  `{"title":"Kinbound Hornet Strike","length":1000}`,
+			"Rainwalker Syandana Set": `{"title":"Rainwalker Syandana Set","length":1000}`,
+		},
+		leads: map[string]string{
+			"Kinbound Hornet Strike":  `{{ModBox|}} is a mod.`,
+			"Rainwalker Syandana Set": `{{Skinbox|...}} is a cosmetic.`,
+		},
+	}
+	server := httptest.NewServer(wiki.handler(t))
+	defer server.Close()
+	client := mediawiki.New(server.URL, "test", nil)
+	client.HTTP = server.Client()
+
+	since := mediawiki.ChangeCursor{Timestamp: time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)}
+	result, err := discoverWikiChanges(ctx, testProfile(), store, client, since, time.Date(2026, 12, 11, 2, 0, 0, 0, time.UTC), false, testDiscoveryValues(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Refs["wiki"]; len(got) != 1 || got[0] != "Kinbound Hornet Strike" {
+		t.Fatalf("refs = %v", got)
+	}
+	if result.TemplateMatched != 1 {
+		t.Fatalf("template matches = %d", result.TemplateMatched)
+	}
+	if got := result.DynamicRefs["wiki"]; len(got) != 1 || got[0] != "Kinbound Hornet Strike" {
+		t.Fatalf("dynamic refs = %v", got)
+	}
+	if len(result.Unmatched) != 1 || !strings.Contains(result.Unmatched[0], "Rainwalker") {
+		t.Fatalf("unmatched = %v", result.Unmatched)
 	}
 }
 

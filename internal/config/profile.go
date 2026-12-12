@@ -41,26 +41,30 @@ type GameConfig struct {
 
 // SourceConfig describes one upstream source and its authority.
 type SourceConfig struct {
-	ID                  string               `yaml:"id"`
-	Name                string               `yaml:"name"`
-	Kind                string               `yaml:"kind"`
-	Role                string               `yaml:"role"`
-	BaseURL             string               `yaml:"base_url"`
-	UserAgent           string               `yaml:"user_agent"`
-	Path                string               `yaml:"path"`
-	SeedPages           []string             `yaml:"seed_pages"`
-	Categories          []string             `yaml:"categories"`
-	RecursiveCategories []string             `yaml:"recursive_categories"`
-	MaxPages            int                  `yaml:"max_pages"`
-	ExcludePatterns     []string             `yaml:"exclude_patterns"`
-	DeprecatedPages     []DeprecatedPage     `yaml:"deprecated_pages"`
-	TablePages          []string             `yaml:"table_pages"`
-	TabTables           map[string][]string  `yaml:"tab_tables"`
-	SeedFromGuidance    bool                 `yaml:"seed_from_guidance"`
-	FactTypes           map[string]string    `yaml:"fact_types"`
-	DefaultFactType     string               `yaml:"default_fact_type"`
-	Live                bool                 `yaml:"live"`
-	Authority           map[string]Authority `yaml:"authority"`
+	ID                  string              `yaml:"id"`
+	Name                string              `yaml:"name"`
+	Kind                string              `yaml:"kind"`
+	Role                string              `yaml:"role"`
+	BaseURL             string              `yaml:"base_url"`
+	UserAgent           string              `yaml:"user_agent"`
+	Path                string              `yaml:"path"`
+	SeedPages           []string            `yaml:"seed_pages"`
+	Categories          []string            `yaml:"categories"`
+	RecursiveCategories []string            `yaml:"recursive_categories"`
+	MaxPages            int                 `yaml:"max_pages"`
+	ExcludePatterns     []string            `yaml:"exclude_patterns"`
+	DeprecatedPages     []DeprecatedPage    `yaml:"deprecated_pages"`
+	TablePages          []string            `yaml:"table_pages"`
+	TabTables           map[string][]string `yaml:"tab_tables"`
+	// DiscoveryTemplates names infobox templates that identify a content item
+	// before the wiki adds its category. They are matched against a new page's
+	// lead wikitext.
+	DiscoveryTemplates []string             `yaml:"discovery_templates"`
+	SeedFromGuidance   bool                 `yaml:"seed_from_guidance"`
+	FactTypes          map[string]string    `yaml:"fact_types"`
+	DefaultFactType    string               `yaml:"default_fact_type"`
+	Live               bool                 `yaml:"live"`
+	Authority          map[string]Authority `yaml:"authority"`
 }
 
 // DeprecatedPage retires a page and everything under it, by title prefix. The
@@ -149,6 +153,11 @@ func (p *Profile) Validate() error {
 				if strings.TrimSpace(tab) == "" {
 					return fmt.Errorf("source %q tab table %q has an empty tab", s.ID, page)
 				}
+			}
+		}
+		for _, template := range s.DiscoveryTemplates {
+			if strings.TrimSpace(template) == "" {
+				return fmt.Errorf("source %q has an empty discovery template", s.ID)
 			}
 		}
 		for factType, authority := range s.Authority {

@@ -245,6 +245,17 @@ sources:
         - Formerly Vaulted
         - Not Yet Vaulted
         - Never Vaulted
+    # New item pages often appear before the wiki adds their category. The
+    # change feed reads the lead wikitext and accepts a page when one of these
+    # infobox templates is present. The page is then pinned as a dynamic seed
+    # so the full sweep keeps it active.
+    discovery_templates:
+      - ModBox
+      - WeaponInfoboxAutomatic
+      - WeaponInfobox
+      - ArcaneBox
+      - WarframeInfobox
+      - ResourceInfobox
     seed_from_guidance: true
     default_fact_type: mechanics
     fact_types:

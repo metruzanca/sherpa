@@ -444,7 +444,7 @@ func runIngestCycle(ctx context.Context, profile *config.Profile, db *kb.Store, 
 	}
 
 	log.Info(label+" ingest starting", "mode", mode.String())
-	result, err := ingestAll(ctx, profile, store, embedder, sourceID, limit, nil, false)
+	result, err := ingestAll(ctx, profile, store, db, embedder, sourceID, limit, nil, false)
 	if err != nil {
 		log.Error(label+" ingest failed", "err", err)
 		return result, 0, true, err
@@ -518,6 +518,7 @@ func runChangeCycle(ctx context.Context, profile *config.Profile, store, db *kb.
 		"titles", result.Titles,
 		"known", result.Known,
 		"matched", result.Matched,
+		"templates", result.TemplateMatched,
 		"missing", result.SkippedMissing,
 		"redirects", result.SkippedRedirect,
 		"short", result.SkippedShort,
@@ -533,6 +534,12 @@ func runChangeCycle(ctx context.Context, profile *config.Profile, store, db *kb.
 		}
 		log.Info(label+" change unmatched titles", "titles", strings.Join(sample, "; "))
 	}
+	for sourceID, titles := range result.DynamicRefs {
+		existing := settings.LoadDynamicRefs(ctx, db, sourceID)
+		merged := settings.MergeDynamicRefs(existing, titles, 500)
+		settings.SaveDynamicRefs(ctx, db, sourceID, merged)
+		log.Info(label+" change template seeds", "source", sourceID, "added", len(titles), "total", len(merged))
+	}
 
 	if len(result.Refs) == 0 {
 		settings.SaveChangeCursor(ctx, db, next.String())
@@ -546,7 +553,7 @@ func runChangeCycle(ctx context.Context, profile *config.Profile, store, db *kb.
 		}
 	}
 
-	ingested, err := ingestAll(ctx, profile, store, embedder, sourceID, 0, result.Refs, true)
+	ingested, err := ingestAll(ctx, profile, store, db, embedder, sourceID, 0, result.Refs, true)
 	settings.SaveChangeCursor(ctx, db, next.String())
 	status.Update(func(s *settings.Status) {
 		s.Cursor = next.String()
@@ -624,7 +631,7 @@ type ingestResult struct {
 // ingestAll runs every configured non-live source. Guide related pages are
 // merged into wiki seeds so new guidance pulls in the pages it depends on. An
 // incremental run takes explicit refs for each source instead of listing.
-func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, embedder llm.Embedder, sourceID string, limit int, refs map[string][]string, incremental bool) (ingestResult, error) {
+func ingestAll(ctx context.Context, profile *config.Profile, store, db *kb.Store, embedder llm.Embedder, sourceID string, limit int, refs map[string][]string, incremental bool) (ingestResult, error) {
 	var result ingestResult
 	var related []string
 	if !incremental {
@@ -652,7 +659,10 @@ func ingestAll(ctx context.Context, profile *config.Profile, store *kb.Store, em
 		}
 		var extraSeeds []string
 		if src.SeedFromGuidance && !incremental {
-			extraSeeds = related
+			extraSeeds = append(extraSeeds, related...)
+		}
+		if !incremental && src.Kind == "mediawiki" {
+			extraSeeds = append(extraSeeds, settings.LoadDynamicRefs(ctx, db, src.ID)...)
 		}
 		adapter, err := adapterFor(src, extraSeeds)
 		if err != nil {

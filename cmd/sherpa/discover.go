@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/log"
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/settings"
@@ -13,13 +15,15 @@ import (
 
 // discoveryResult is one RecentChanges scan, routed to source ids.
 type discoveryResult struct {
-	Refs map[string][]string
-	Next mediawiki.ChangeCursor
+	Refs        map[string][]string
+	DynamicRefs map[string][]string
+	Next        mediawiki.ChangeCursor
 
 	Events           int
 	Titles           int
 	Known            int
 	Matched          int
+	TemplateMatched  int
 	SkippedMissing   int
 	SkippedRedirect  int
 	SkippedShort     int
@@ -44,7 +48,10 @@ func discoverWikiChanges(
 	values settings.Ingest,
 	related map[string][]string,
 ) (discoveryResult, error) {
-	result := discoveryResult{Refs: make(map[string][]string)}
+	result := discoveryResult{
+		Refs:        make(map[string][]string),
+		DynamicRefs: make(map[string][]string),
+	}
 
 	events, next, err := client.RecentChanges(ctx, since, until, newOnly)
 	if err != nil {
@@ -143,6 +150,12 @@ func discoverWikiChanges(
 		result.Refs[sourceID] = append(result.Refs[sourceID], title)
 	}
 
+	type unmatchedCandidate struct {
+		title      string
+		categories []string
+	}
+	var unmatched []unmatchedCandidate
+
 	for _, batch := range batches {
 		for _, title := range batch.titles {
 			key := kb.NormalizeTitle(title)
@@ -204,13 +217,83 @@ func discoverWikiChanges(
 				if sourceExcludedByAll(title, profile) {
 					result.SkippedExcluded++
 				} else {
-					result.SkippedUnmatched++
-					result.Unmatched = append(result.Unmatched, describeUnmatched(title, page.Categories))
+					unmatched = append(unmatched, unmatchedCandidate{title: title, categories: page.Categories})
 				}
 			}
 		}
 	}
+
+	// A new item page often has no category yet, but its lead still transcludes
+	// the infobox template. That is a stronger signal than a backlink and it
+	// does not pull cosmetics, which use their own templates.
+	if len(unmatched) > 0 {
+		rules := buildTemplateRules(profile)
+		leads := map[string]string{}
+		if len(rules) > 0 {
+			titles := make([]string, 0, len(unmatched))
+			for _, candidate := range unmatched {
+				titles = append(titles, candidate.title)
+			}
+			var err error
+			leads, err = client.LeadContent(ctx, titles)
+			if err != nil {
+				log.Warn("cannot read lead content for template discovery", "err", err)
+				leads = map[string]string{}
+			}
+		}
+		for _, candidate := range unmatched {
+			if lead, ok := leads[candidate.title]; ok && len(rules) > 0 {
+				if sourceID, ok := matchLeadTemplate(lead, rules); ok {
+					if src, found := profile.Source(sourceID); found && !sourceExcluded(candidate.title, src) {
+						addRef(sourceID, candidate.title)
+						result.TemplateMatched++
+						result.DynamicRefs[sourceID] = append(result.DynamicRefs[sourceID], candidate.title)
+						continue
+					}
+				}
+			}
+			result.SkippedUnmatched++
+			result.Unmatched = append(result.Unmatched, describeUnmatched(candidate.title, candidate.categories))
+		}
+	}
 	return result, nil
+}
+
+type templateRule struct {
+	sourceID string
+	pattern  *regexp.Regexp
+}
+
+// buildTemplateRules compiles the configured infobox templates once per scan.
+func buildTemplateRules(profile *config.Profile) []templateRule {
+	var rules []templateRule
+	for _, src := range profile.Sources {
+		if src.Kind != "mediawiki" {
+			continue
+		}
+		for _, name := range src.DiscoveryTemplates {
+			name = strings.TrimSpace(strings.TrimPrefix(name, "Template:"))
+			if name == "" {
+				continue
+			}
+			rules = append(rules, templateRule{
+				sourceID: src.ID,
+				pattern:  regexp.MustCompile(`(?i)\{\{\s*` + regexp.QuoteMeta(name) + `\s*(\||\}\})`),
+			})
+		}
+	}
+	return rules
+}
+
+// matchLeadTemplate returns the source whose infobox template appears in the
+// page's lead wikitext.
+func matchLeadTemplate(lead string, rules []templateRule) (string, bool) {
+	for _, rule := range rules {
+		if rule.pattern.MatchString(lead) {
+			return rule.sourceID, true
+		}
+	}
+	return "", false
 }
 
 // describeUnmatched keeps a candidate title and up to three categories for the
