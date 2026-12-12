@@ -185,9 +185,14 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 	}
 
 	if lane == "guidance" {
+		wantsBuild := req.GuidanceSuggested || hasBuildIntent(req.Prompt)
 		for _, guide := range result.Guidance {
 			if guide.Build {
-				payload["note"] = "At least one result has build true. It is a specific tested build for the item it names. Give its mods, shards, and loop instead of general pattern words."
+				if wantsBuild {
+					payload["note"] = "At least one result has build true. It is a specific tested build for the item it names. Give its mods, shards, and loop instead of general pattern words."
+				} else {
+					payload["note"] = "At least one result has build true. It is a tested build for the item it names. Do not list its mods unless the user asked for a build or advice. A build is not evidence for a mechanic."
+				}
 				break
 			}
 		}

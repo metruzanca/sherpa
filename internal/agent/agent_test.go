@@ -629,6 +629,25 @@ func TestPromptIncludesBuildMeta(t *testing.T) {
 	}
 }
 
+func TestPromptKeepsBuildsOutOfFactAnswers(t *testing.T) {
+	a := &Agent{
+		MaxChars: 2000,
+		Profile:  &config.Profile{Game: config.GameConfig{Name: "warframe"}},
+		Searcher: &fakeSearcher{},
+	}
+	prompt := a.systemPrompt(Request{Prompt: "test", Now: time.Now()})
+	for _, want := range []string{
+		"reply in one short line",
+		"A build is not evidence for a mechanic",
+		"A build guide is not a source for a mechanic",
+		"When the user asks for a build, loadout, or advice",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt is missing %q: %q", want, prompt)
+		}
+	}
+}
+
 func TestPromptSaysImagesWorkWithoutAttachments(t *testing.T) {
 	a := &Agent{MaxChars: 2000}
 	prompt := a.systemPrompt(Request{Prompt: "can you see images?", Now: time.Now()})
@@ -655,7 +674,13 @@ func TestPromptAddsScreenshotRulesOnlyWithImages(t *testing.T) {
 		Now:    time.Now(),
 		Images: []llm.Image{{URL: "https://cdn.discordapp.com/a.png"}},
 	})
-	for _, want := range []string{"Screenshot rules:", "what is visible", "Never mock the player"} {
+	for _, want := range []string{
+		"Screenshot rules:",
+		"what is visible",
+		"say the name is not in the shot and ask which one it is",
+		"Matching mods are not proof of the frame",
+		"Never mock the player",
+	} {
 		if !strings.Contains(imagePrompt, want) {
 			t.Fatalf("screenshot prompt is missing %q: %q", want, imagePrompt)
 		}

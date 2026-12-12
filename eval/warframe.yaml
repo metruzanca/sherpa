@@ -175,6 +175,14 @@ questions:
     forbid_terms: ["stand corrected", "you're right"]
     max_chars: 600
 
+  - id: umbra-polarity-banter
+    question: Good bot, that guy kept claiming the Umbra polarity makes the set bonus clearer.
+    fact_type: mechanics
+    context:
+      - Someone in chat says the Umbra polarity boosts the Umbral set bonus. What does he mean?
+    forbid_terms: [Oraxia, Brightbonnet, loadout, build, "run all three"]
+    max_chars: 300
+
   - id: gunco-akarius-prime-detonation
     question: Does GunCO apply to the Akarius Prime rocket detonation?
     fact_type: mechanics

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ type fakeSearcher struct {
 	guidanceCalls int
 	pageCalls     int
 	lastQuery     string
+	build         bool
 }
 
 func (f *fakeSearcher) SearchFacts(_ context.Context, query, _ string, _ int) (SearchResult, error) {
@@ -38,6 +40,7 @@ func (f *fakeSearcher) SearchGuidance(_ context.Context, _, _ string, _ int) (Se
 		Title:    "Modding Weapons",
 		SourceID: "clan",
 		Text:     "Start with one base damage mod on a rifle.",
+		Build:    f.build,
 	}}}, nil
 }
 
@@ -188,6 +191,38 @@ func TestModelRetrievalAllowsGuidanceSearch(t *testing.T) {
 	}
 	if strings.TrimSpace(resp.Text) == "" {
 		t.Fatal("guidance search produced no answer")
+	}
+}
+
+func TestGuidanceBuildNoteRequiresBuildIntent(t *testing.T) {
+	searcher := &fakeSearcher{build: true}
+	a := &Agent{Searcher: searcher}
+
+	factContent, _, _ := a.runSearchWithMeta(context.Background(), Request{
+		Prompt: "what does the umbral set bonus do",
+	}, "guidance", `{"query":"umbral set bonus"}`)
+	var fact struct {
+		Note string `json:"note"`
+	}
+	if err := json.Unmarshal([]byte(factContent), &fact); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fact.Note, "not evidence for a mechanic") {
+		t.Fatalf("fact guidance note = %q, want the no-build note", fact.Note)
+	}
+
+	adviceContent, _, _ := a.runSearchWithMeta(context.Background(), Request{
+		Prompt:            "how should I mod a rifle",
+		GuidanceSuggested: true,
+	}, "guidance", `{"query":"how to mod a rifle"}`)
+	var advice struct {
+		Note string `json:"note"`
+	}
+	if err := json.Unmarshal([]byte(adviceContent), &advice); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(advice.Note, "Give its mods") {
+		t.Fatalf("advice guidance note = %q, want the build note", advice.Note)
 	}
 }
 
