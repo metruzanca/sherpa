@@ -688,7 +688,7 @@ func TestPromptAddsScreenshotRulesOnlyWithImages(t *testing.T) {
 }
 
 func TestFormatItemsMarksUnreleased(t *testing.T) {
-	out := formatItems([]kb.Item{{
+	out := FormatItems([]kb.Item{{
 		Name:       "Primed Streamline",
 		Category:   "Mods",
 		ItemType:   "Warframe Mod",
@@ -698,13 +698,39 @@ func TestFormatItemsMarksUnreleased(t *testing.T) {
 		t.Fatalf("expected the unreleased flag: %#v", out)
 	}
 
-	released := formatItems([]kb.Item{{
+	released := FormatItems([]kb.Item{{
 		Name:     "Streamline",
 		Category: "Mods",
 		ItemType: "Warframe Mod",
 	}}, kb.ItemQuery{})
 	if _, ok := released[0]["unreleased"]; ok {
 		t.Fatalf("released items should not carry the flag: %#v", released)
+	}
+}
+
+func TestFormatItemsIncludesDamageSplit(t *testing.T) {
+	out := FormatItems([]kb.Item{{
+		Name:     "Phantasma",
+		Category: "Primary",
+		ItemType: "Shotgun",
+		Stats: map[string]float64{
+			"total_damage":     15,
+			"damage_impact":    5,
+			"damage_radiation": 10,
+			"accuracy":         100,
+		},
+		Units: map[string]string{"total_damage": ""},
+	}}, kb.ItemQuery{})
+	stats, ok := out[0]["stats"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected a stats map: %#v", out[0])
+	}
+	for key, want := range map[string]float64{
+		"damage_impact": 5, "damage_radiation": 10, "accuracy": 100,
+	} {
+		if stats[key] != want {
+			t.Errorf("stat %s = %v, want %v", key, stats[key], want)
+		}
 	}
 }
 

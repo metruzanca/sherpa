@@ -65,6 +65,12 @@ func TestParseWeaponForms(t *testing.T) {
 	if value, ok := statValue(record, "", "crit_multiplier"); !ok || value != 3 {
 		t.Fatalf("unexpected base crit multiplier: %v %v", value, ok)
 	}
+	if value, ok := statValue(record, "", "damage_slash"); !ok || value != 6 {
+		t.Fatalf("unexpected base slash damage: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "", "damage_impact"); !ok || value != 1.2 {
+		t.Fatalf("unexpected base impact damage: %v %v", value, ok)
+	}
 	if value, ok := statValue(record, "Incarnon Form", "crit_multiplier"); !ok || value != 3.4 {
 		t.Fatalf("unexpected Incarnon crit multiplier: %v %v", value, ok)
 	}
@@ -76,6 +82,67 @@ func TestParseWeaponForms(t *testing.T) {
 	}
 	if record.WikiURL != "https://wiki.warframe.com/w/Soma/Prime" {
 		t.Fatalf("unexpected wiki URL %q", record.WikiURL)
+	}
+}
+
+func TestParseWeaponDefaultAttack(t *testing.T) {
+	record, dbError := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Weapons/Tenno/LongGuns/RevenantShotgun/RevenantShotgun",
+		"name": "Phantasma",
+		"category": "Primary",
+		"type": "Shotgun",
+		"masteryReq": 9,
+		"criticalChance": 0.03,
+		"criticalMultiplier": 1.5,
+		"procChance": 0.222,
+		"fireRate": 12,
+		"magazineSize": 11,
+		"reloadTime": 0.5,
+		"totalDamage": 15,
+		"multishot": 6,
+		"damage": {"total": 15, "impact": 5, "radiation": 10},
+		"attacks": [
+			{"name":"Beam","speed":12,"crit_chance":3,"crit_mult":1.5,"status_chance":22.2,"damage":{"impact":5,"radiation":10}},
+			{"name":"Plasma Bomb Impact","speed":2,"crit_chance":3,"crit_mult":1.5,"status_chance":37,"damage":{"impact":15}},
+			{"name":"Plasma Bomb Explosion","speed":2,"crit_chance":3,"crit_mult":1.5,"status_chance":37,"damage":{"radiation":73}}
+		]
+	}`))
+	if !dbError {
+		t.Fatal("expected the item to parse")
+	}
+	for key, want := range map[string]float64{
+		"damage_impact": 5, "damage_radiation": 10, "crit_chance": 3, "total_damage": 15,
+	} {
+		value, ok := statValue(record, "", key)
+		if !ok || value != want {
+			t.Errorf("base stat %s = %v, want %v", key, value, want)
+		}
+	}
+	if value, ok := statValue(record, "Plasma Bomb Explosion", "damage_radiation"); !ok || value != 73 {
+		t.Fatalf("unexpected alt-fire radiation: %v %v", value, ok)
+	}
+}
+
+func TestParseWeaponDefaultAttackPrefersMatchingChargedShot(t *testing.T) {
+	record, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Weapons/Tenno/Bows/HuntingBow",
+		"name": "Cernos",
+		"category": "Primary",
+		"type": "Bow",
+		"damage": {"total": 180, "impact": 90, "slash": 90},
+		"attacks": [
+			{"name":"Uncharged Shot","speed":1,"crit_chance":10,"crit_mult":2,"status_chance":10,"damage":{"impact":20}},
+			{"name":"Charged Shot","speed":1,"crit_chance":20,"crit_mult":2,"status_chance":20,"damage":{"impact":90,"slash":90}}
+		]
+	}`))
+	if !ok {
+		t.Fatal("expected the item to parse")
+	}
+	if value, ok := statValue(record, "", "damage_slash"); !ok || value != 90 {
+		t.Fatalf("expected the charged shot damage as the base: %v %v", value, ok)
+	}
+	if value, ok := statValue(record, "", "status_chance"); !ok || value != 20 {
+		t.Fatalf("expected the charged shot status as the base: %v %v", value, ok)
 	}
 }
 

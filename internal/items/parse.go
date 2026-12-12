@@ -84,40 +84,107 @@ func parseWeapon(raw map[string]any, record *kb.ItemRecord) {
 	if rank, ok := num(raw, "masteryReq"); ok {
 		add("", "mastery_rank", rank, formatNumber(rank), "")
 	}
-	for _, attack := range mapList(raw, "attacks") {
-		form := str(attack, "name")
-		if form == "" {
-			form = "Attack"
+	attacks := mapList(raw, "attacks")
+	for _, attack := range attacks {
+		addAttackStats(add, attackForm(attack), attack)
+	}
+	// The default attack is the weapon's primary fire. Store it as the base
+	// form too, so a plain stats query includes its damage split instead of
+	// only the item-level summary. The item-level stats were added first, so
+	// uniqueStats keeps them when both describe the same key.
+	if index := defaultAttackIndex(raw, attacks); index >= 0 {
+		addAttackStats(add, "", attacks[index])
+	}
+}
+
+// defaultAttackIndex picks the attack that describes the primary fire. WFCD
+// lists the normal attack first, but for charge weapons the item-level damage
+// follows the charged shot, so prefer an exact damage match when there is one.
+func defaultAttackIndex(raw map[string]any, attacks []map[string]any) int {
+	if len(attacks) == 0 {
+		return -1
+	}
+	want := damageValues(raw["damage"])
+	if len(want) > 0 {
+		for i, attack := range attacks {
+			if damageEqual(want, damageValues(attack["damage"])) {
+				return i
+			}
 		}
-		if value, ok := num(attack, "crit_chance"); ok {
-			add(form, "crit_chance", value, formatPercent(value), "%")
-		}
-		if value, ok := num(attack, "crit_mult"); ok {
-			add(form, "crit_multiplier", value, formatMultiplier(value), "x")
-		}
-		if value, ok := num(attack, "status_chance"); ok {
-			add(form, "status_chance", value, formatPercent(value), "%")
-		}
-		if value, ok := num(attack, "speed"); ok {
-			add(form, "fire_rate", value, formatNumber(value), "attacks/sec")
-		}
-		damage, ok := attack["damage"].(map[string]any)
+	}
+	return 0
+}
+
+func attackForm(attack map[string]any) string {
+	form := str(attack, "name")
+	if form == "" {
+		return "Attack"
+	}
+	return form
+}
+
+func addAttackStats(add func(form, key string, value float64, raw, unit string), form string, attack map[string]any) {
+	if value, ok := num(attack, "crit_chance"); ok {
+		add(form, "crit_chance", value, formatPercent(value), "%")
+	}
+	if value, ok := num(attack, "crit_mult"); ok {
+		add(form, "crit_multiplier", value, formatMultiplier(value), "x")
+	}
+	if value, ok := num(attack, "status_chance"); ok {
+		add(form, "status_chance", value, formatPercent(value), "%")
+	}
+	if value, ok := num(attack, "speed"); ok {
+		add(form, "fire_rate", value, formatNumber(value), "attacks/sec")
+	}
+	damage, ok := attack["damage"].(map[string]any)
+	if !ok {
+		return
+	}
+	total := 0.0
+	for key, value := range damage {
+		amount, ok := toFloat(value)
 		if !ok {
 			continue
 		}
-		total := 0.0
-		for key, value := range damage {
-			amount, ok := toFloat(value)
-			if !ok {
-				continue
-			}
-			add(form, "damage_"+normalizeKey(key), amount, formatNumber(amount), "")
-			total += amount
+		add(form, "damage_"+normalizeKey(key), amount, formatNumber(amount), "")
+		total += amount
+	}
+	if total > 0 {
+		add(form, "total_damage", total, formatNumber(total), "")
+	}
+}
+
+// damageValues returns the non-zero damage components of a WFCD damage map.
+// The item-level total is a derived value, not a damage type, so it is skipped.
+func damageValues(raw any) map[string]float64 {
+	damage, ok := raw.(map[string]any)
+	if !ok {
+		return nil
+	}
+	values := make(map[string]float64, len(damage))
+	for key, value := range damage {
+		if key == "total" {
+			continue
 		}
-		if total > 0 {
-			add(form, "total_damage", total, formatNumber(total), "")
+		amount, ok := toFloat(value)
+		if !ok || amount == 0 {
+			continue
+		}
+		values[normalizeKey(key)] = math.Round(amount*10000) / 10000
+	}
+	return values
+}
+
+func damageEqual(a, b map[string]float64) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for key, value := range a {
+		if b[key] != value {
+			return false
 		}
 	}
+	return true
 }
 
 func parseWarframe(raw map[string]any, record *kb.ItemRecord) {

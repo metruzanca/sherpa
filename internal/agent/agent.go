@@ -876,7 +876,7 @@ func (a *Agent) runItemTool(ctx context.Context, args itemArgs) (string, []strin
 	data, err := json.Marshal(map[string]any{
 		"count": len(items),
 		"total": total,
-		"items": formatItems(items, query),
+		"items": FormatItems(items, query),
 	})
 	if err != nil {
 		return toolError("cannot encode item result"), nil
@@ -1092,12 +1092,15 @@ func forgetTool() llm.Tool {
 	}
 }
 
-func formatItems(items []kb.Item, query kb.ItemQuery) []map[string]any {
+// FormatItems renders item records as the compact payload shared by the
+// query_item_stats tool and the CLI. Damage type keys are included because
+// the weapon's damage split is useless without them.
+func FormatItems(items []kb.Item, query kb.ItemQuery) []map[string]any {
 	display := []string{
 		"crit_chance", "crit_multiplier", "status_chance", "fire_rate",
 		"magazine_size", "reload_time", "total_damage", "multishot",
-		"mastery_rank", "health", "shield", "armor", "energy", "sprint_speed",
-		"max_rank", "base_drain",
+		"accuracy", "mastery_rank", "health", "shield", "armor", "energy",
+		"sprint_speed", "max_rank", "base_drain",
 	}
 	keys := make(map[string]bool, len(display)+len(query.Filters)+1)
 	for _, key := range display {
@@ -1108,6 +1111,13 @@ func formatItems(items []kb.Item, query kb.ItemQuery) []map[string]any {
 	}
 	if query.SortBy != "" {
 		keys[query.SortBy] = true
+	}
+	for _, item := range items {
+		for key := range item.Stats {
+			if strings.HasPrefix(key, "damage_") {
+				keys[key] = true
+			}
+		}
 	}
 
 	out := make([]map[string]any, 0, len(items))
@@ -1822,7 +1832,7 @@ func (a *Agent) itemDataBlock(req Request) string {
 	if len(req.Items) == 0 {
 		return ""
 	}
-	data, err := json.Marshal(formatItems(req.Items, kb.ItemQuery{}))
+	data, err := json.Marshal(FormatItems(req.Items, kb.ItemQuery{}))
 	if err != nil {
 		return ""
 	}
