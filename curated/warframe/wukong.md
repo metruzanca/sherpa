@@ -26,7 +26,7 @@ Celestial Twin costs 25 energy and splits off a Specter armed with Wukong's weap
 
 ## Cloud Walker is flight and healing
 
-Cloud Walker costs 25 energy and turns Wukong into mist for 2 seconds, invisible, moving at 300% speed in any direction, healing 1% of health per meter travelled and cleansing status. Enemies within 8m are stunned for 2 seconds. It is the best movement ability in the game for spies and captures, and a strong panic heal.
+Cloud Walker costs 25 energy and turns Wukong into mist for 2 seconds, invisible, moving at 300% speed in any direction, healing 1% of health per meter travelled and cleansing status. Enemies within 8m are stunned for 2 seconds. It is the safest movement ability for spies and a strong panic heal, though Titania is faster for captures because Razorwing does not stop.
 
 ## Defy stores damage as armor
 
