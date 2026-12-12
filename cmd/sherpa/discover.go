@@ -25,6 +25,7 @@ type discoveryResult struct {
 	SkippedShort     int
 	SkippedExcluded  int
 	SkippedUnmatched int
+	Unmatched        []string
 	Backlog          int
 }
 
@@ -204,11 +205,24 @@ func discoverWikiChanges(
 					result.SkippedExcluded++
 				} else {
 					result.SkippedUnmatched++
+					result.Unmatched = append(result.Unmatched, describeUnmatched(title, page.Categories))
 				}
 			}
 		}
 	}
 	return result, nil
+}
+
+// describeUnmatched keeps a candidate title and up to three categories for the
+// cycle log, so an operator can see what the category gate skipped.
+func describeUnmatched(title string, categories []string) string {
+	if len(categories) == 0 {
+		return title
+	}
+	if len(categories) > 3 {
+		categories = categories[:3]
+	}
+	return title + " [" + strings.Join(categories, ", ") + "]"
 }
 
 func titleMatchesSource(key string, categories []string, src config.SourceConfig, extra []string) bool {

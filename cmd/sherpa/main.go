@@ -526,6 +526,13 @@ func runChangeCycle(ctx context.Context, profile *config.Profile, store, db *kb.
 		"backlog", result.Backlog,
 		"backfill", firstRun,
 	)
+	if len(result.Unmatched) > 0 {
+		sample := result.Unmatched
+		if len(sample) > 15 {
+			sample = sample[:15]
+		}
+		log.Info(label+" change unmatched titles", "titles", strings.Join(sample, "; "))
+	}
 
 	if len(result.Refs) == 0 {
 		settings.SaveChangeCursor(ctx, db, next.String())

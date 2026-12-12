@@ -134,6 +134,9 @@ func TestDiscoverRoutesByCategoryAndSkipsNoise(t *testing.T) {
 	if result.SkippedRedirect != 1 || result.SkippedShort != 1 || result.SkippedUnmatched != 2 {
 		t.Fatalf("skip counts = %+v", result)
 	}
+	if len(result.Unmatched) != 2 || !strings.Contains(result.Unmatched[0], "Cosmetic") || !strings.Contains(result.Unmatched[1], "X/Quotes") {
+		t.Fatalf("unmatched titles = %v", result.Unmatched)
+	}
 	if !result.Next.After(since) {
 		t.Fatalf("cursor did not advance: %+v", result.Next)
 	}

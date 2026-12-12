@@ -195,6 +195,8 @@ sources:
       # Node and tileset pages carry mission details and tips.
       - Mission Nodes
       - Tile Sets
+      # Hub and outpost pages carry location and vendor details.
+      - Player Hubs
     # Categories walked into their subcategories. Mods is the only one where
     # the split hides real pages: some mods live only in a subcategory.
     recursive_categories:
