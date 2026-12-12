@@ -335,6 +335,35 @@ func (s *Store) LookupItemByName(ctx context.Context, name string) (Item, bool, 
 	return items[0], true, nil
 }
 
+// ItemStats returns every stored stat row for one item across all forms. It
+// backs the CLI raw view, where an attack form must be visible even though
+// the tool payload only loads the requested form.
+func (s *Store) ItemStats(ctx context.Context, itemID string) ([]ItemStat, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT form, stat_key, stat_value, raw_value, unit
+		FROM item_stats
+		WHERE item_id = ?
+		ORDER BY form, stat_key
+	`, itemID)
+	if err != nil {
+		return nil, fmt.Errorf("item stat query failed: %w", err)
+	}
+	defer rows.Close()
+
+	var out []ItemStat
+	for rows.Next() {
+		var stat ItemStat
+		if err := rows.Scan(&stat.Form, &stat.Key, &stat.Value, &stat.Raw, &stat.Unit); err != nil {
+			return nil, fmt.Errorf("cannot scan item stat: %w", err)
+		}
+		out = append(out, stat)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cannot read item stats: %w", err)
+	}
+	return out, nil
+}
+
 func (s *Store) loadItemStats(ctx context.Context, items []Item, form string) error {
 	if len(items) == 0 {
 		return nil

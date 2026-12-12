@@ -10,7 +10,9 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -64,6 +66,8 @@ func main() {
 		runAsk(os.Args[2:])
 	case "sync-items":
 		runSyncItems(os.Args[2:])
+	case "item":
+		runItem(os.Args[2:])
 	case "guild":
 		runGuild(os.Args[2:])
 	case "trace":
@@ -804,6 +808,132 @@ func runSyncItems(args []string) {
 		"stats", stats.Stats,
 		"duration", stats.Duration,
 	)
+}
+
+var itemFilterPattern = regexp.MustCompile(`^\s*([A-Za-z0-9_]+)\s*(>=|<=|>|<|=)\s*(-?[0-9]+(?:\.[0-9]+)?)\s*$`)
+
+type itemFilterFlags []kb.ItemFilter
+
+func (f *itemFilterFlags) String() string {
+	parts := make([]string, 0, len(*f))
+	for _, filter := range *f {
+		parts = append(parts, fmt.Sprintf("%s%s%g", filter.Stat, filter.Op, filter.Value))
+	}
+	return strings.Join(parts, ",")
+}
+
+func (f *itemFilterFlags) Set(value string) error {
+	filter, err := parseItemFilter(value)
+	if err != nil {
+		return err
+	}
+	*f = append(*f, filter)
+	return nil
+}
+
+func parseItemFilter(value string) (kb.ItemFilter, error) {
+	match := itemFilterPattern.FindStringSubmatch(value)
+	if match == nil {
+		return kb.ItemFilter{}, fmt.Errorf("invalid filter %q, want stat>=value", value)
+	}
+	amount, err := strconv.ParseFloat(match[3], 64)
+	if err != nil {
+		return kb.ItemFilter{}, fmt.Errorf("invalid filter value %q: %w", match[3], err)
+	}
+	return kb.ItemFilter{Stat: match[1], Op: match[2], Value: amount}, nil
+}
+
+// runItem prints exactly what query_item_stats returns, without a model call.
+// The -raw flag adds every stored form and raw value for debugging ingest.
+func runItem(args []string) {
+	fs := flag.NewFlagSet("item", flag.ExitOnError)
+	profilePath := fs.String("profile", config.String("GAME_PROFILE"), "game profile path")
+	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
+	name := fs.String("name", "", "item name, exact or partial")
+	category := fs.String("category", "", "category filter")
+	itemType := fs.String("type", "", "item type filter")
+	form := fs.String("form", "", "attack form, for example Beam")
+	sortBy := fs.String("sort", "", "stat key to sort by")
+	order := fs.String("order", "", "sort order: asc or desc")
+	limit := fs.Int("limit", 25, "maximum items to return (max 25)")
+	raw := fs.Bool("raw", false, "print every stored stat row for each matched item")
+	var filters itemFilterFlags
+	fs.Var(&filters, "filter", "stat filter such as crit_chance>=10 (repeatable)")
+	_ = fs.Parse(args)
+
+	profile := mustProfile(*profilePath)
+	store := openStore(profile, *dbPath)
+	defer store.Close()
+	ctx := context.Background()
+
+	query := kb.ItemQuery{
+		Name:     *name,
+		Category: *category,
+		ItemType: *itemType,
+		Form:     *form,
+		SortBy:   *sortBy,
+		Order:    *order,
+		Limit:    *limit,
+		Filters:  filters,
+	}
+	items, err := store.QueryItems(ctx, query)
+	if err != nil {
+		log.Fatal("item query failed", "err", err)
+	}
+	total, err := store.CountItems(ctx, query)
+	if err != nil {
+		log.Fatal("item count failed", "err", err)
+	}
+
+	if *raw {
+		out := make([]map[string]any, 0, len(items))
+		for _, item := range items {
+			stats, err := store.ItemStats(ctx, item.ID)
+			if err != nil {
+				log.Fatal("item stats failed", "item", item.Name, "err", err)
+			}
+			rows := make([]map[string]any, 0, len(stats))
+			for _, stat := range stats {
+				rows = append(rows, map[string]any{
+					"form":  stat.Form,
+					"key":   stat.Key,
+					"value": stat.Value,
+					"raw":   stat.Raw,
+					"unit":  stat.Unit,
+				})
+			}
+			out = append(out, map[string]any{
+				"id":           item.ID,
+				"name":         item.Name,
+				"category":     item.Category,
+				"type":         item.ItemType,
+				"mastery_rank": item.MasteryRank,
+				"rarity":       item.Rarity,
+				"tradable":     item.Tradable,
+				"url":          item.WikiURL,
+				"image_url":    item.ImageURL,
+				"unreleased":   item.Unreleased,
+				"effects":      item.Effects,
+				"stats":        rows,
+			})
+		}
+		printItemJSON(map[string]any{"count": len(items), "total": total, "items": out})
+		return
+	}
+
+	printItemJSON(map[string]any{
+		"count": len(items),
+		"total": total,
+		"items": agent.FormatItems(items, query),
+	})
+}
+
+func printItemJSON(value any) {
+	data, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		log.Fatal("cannot encode item result", "err", err)
+	}
+	fmt.Println(string(data))
 }
 
 func runGuild(args []string) {
@@ -1766,6 +1896,7 @@ Usage:
   sherpa                 run the Discord bot
   sherpa ingest [flags]      ingest sources into the knowledge base
   sherpa sync-items [flags]  sync structured item stats from WFCD
+  sherpa item [flags]        print query_item_stats output without a model
   sherpa eval [flags]        run the golden question set
   sherpa ask [flags]         ask one question from the CLI
   sherpa guild <cmd> [flags] authorize guilds and manage their OpenRouter keys
@@ -1786,6 +1917,17 @@ Sync items flags:
   -version v             WFCD item data version (default: latest)
   -force                 refresh even when the version is unchanged
   -timeout duration      sync timeout (default ITEMS_SYNC_TIMEOUT_SECONDS)
+
+Item flags:
+  -name value            item name, exact or partial
+  -category value        category filter
+  -type value            item type filter
+  -form value            attack form, for example Beam
+  -filter stat>=value    stat filter, repeatable
+  -sort stat             stat key to sort by
+  -order asc|desc        sort order
+  -limit n               maximum items to return (max 25)
+  -raw                   print every stored stat row for each match
 
 Eval flags:
   -golden path           golden set (default ./eval/warframe.yaml)

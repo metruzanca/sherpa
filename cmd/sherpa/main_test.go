@@ -27,6 +27,36 @@ func TestSplitTitlesKeepsSpaces(t *testing.T) {
 	}
 }
 
+func TestParseItemFilter(t *testing.T) {
+	got, err := parseItemFilter("crit_chance>=22.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := kb.ItemFilter{Stat: "crit_chance", Op: ">=", Value: 22.5}
+	if got != want {
+		t.Fatalf("parseItemFilter = %#v, want %#v", got, want)
+	}
+	if _, err := parseItemFilter("crit_chance"); err == nil {
+		t.Fatal("expected an error for a filter without an operator")
+	}
+	if _, err := parseItemFilter("crit_chance>=high"); err == nil {
+		t.Fatal("expected an error for a non-numeric value")
+	}
+}
+
+func TestItemFilterFlags(t *testing.T) {
+	var flags itemFilterFlags
+	if err := flags.Set("status_chance>30"); err != nil {
+		t.Fatal(err)
+	}
+	if err := flags.Set("crit_multiplier=3"); err != nil {
+		t.Fatal(err)
+	}
+	if len(flags) != 2 || flags[0].Stat != "status_chance" || flags[1].Value != 3 {
+		t.Fatalf("unexpected filters: %#v", flags)
+	}
+}
+
 func TestRefreshDuration(t *testing.T) {
 	cases := []struct {
 		hours int
