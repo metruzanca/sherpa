@@ -1572,6 +1572,13 @@ questions:
     answer_terms: [30, 125]
     max_chars: 900
 
+  - id: titania-vs-wukong-speed
+    question: How much faster can Titania complete a capture mission than Wukong?
+    fact_type: builds
+    expect_guidance: [Movement Speed Frames]
+    answer_terms: [Razorwing, Cloud Walker]
+    max_chars: 1200
+
   - id: crit-threshold
     question: When is crit worth building on a weapon, and should I push past 100%?
     fact_type: builds
