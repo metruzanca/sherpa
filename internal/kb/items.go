@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -54,6 +55,14 @@ type Item struct {
 	Effects     []string
 	Stats       map[string]float64
 	Units       map[string]string
+	// Forms holds each named attack form's stats. It is populated only when
+	// the query asks for it, because a weapon can have a dozen forms and a
+	// ranking query does not need them.
+	Forms map[string]map[string]float64
+	// BaseStats is the default fire's stats, loaded with Forms. It stays fixed
+	// when the query asks for another form, so a form can still be compared
+	// with the base.
+	BaseStats map[string]float64
 }
 
 // ItemFilter is one stat comparison.
@@ -65,14 +74,15 @@ type ItemFilter struct {
 
 // ItemQuery controls an item stats lookup.
 type ItemQuery struct {
-	Name     string
-	Category string
-	ItemType string
-	Form     string
-	Filters  []ItemFilter
-	SortBy   string
-	Order    string
-	Limit    int
+	Name      string
+	Category  string
+	ItemType  string
+	Form      string
+	Filters   []ItemFilter
+	SortBy    string
+	Order     string
+	Limit     int
+	WithForms bool
 }
 
 // ItemNames returns every known item name with its category. It is the
@@ -196,7 +206,7 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	orderBy := "i.name ASC"
 	if sortBy := strings.TrimSpace(q.SortBy); sortBy != "" {
 		orderBy = fmt.Sprintf(
-			"(SELECT s.stat_value FROM item_stats s WHERE s.item_id = i.id AND s.form = ? AND s.stat_key = ?) %s NULLS LAST", order)
+			"(SELECT s.stat_value FROM item_stats s WHERE s.item_id = i.id AND lower(s.form) = lower(?) AND s.stat_key = ?) %s NULLS LAST", order)
 		args = append(args, q.Form, sortBy)
 	}
 	limit := q.Limit
@@ -248,6 +258,11 @@ func (s *Store) QueryItems(ctx context.Context, q ItemQuery) ([]Item, error) {
 	}
 	if err := s.loadItemStats(ctx, items, q.Form); err != nil {
 		return nil, err
+	}
+	if q.WithForms {
+		if err := s.loadItemForms(ctx, items); err != nil {
+			return nil, err
+		}
 	}
 	return items, nil
 }
@@ -332,6 +347,9 @@ func (s *Store) LookupItemByName(ctx context.Context, name string) (Item, bool, 
 	if err := s.loadItemStats(ctx, items, ""); err != nil {
 		return Item{}, false, err
 	}
+	if err := s.loadItemForms(ctx, items); err != nil {
+		return Item{}, false, err
+	}
 	return items[0], true, nil
 }
 
@@ -382,7 +400,7 @@ func (s *Store) loadItemStats(ctx context.Context, items []Item, form string) er
 	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
 		SELECT item_id, stat_key, stat_value, unit
 		FROM item_stats
-		WHERE item_id IN (%s) AND form = ?
+		WHERE item_id IN (%s) AND lower(form) = lower(?)
 	`, placeholders), statArgs...)
 	if err != nil {
 		return fmt.Errorf("item stat query failed: %w", err)
@@ -403,6 +421,67 @@ func (s *Store) loadItemStats(ctx context.Context, items []Item, form string) er
 		return fmt.Errorf("cannot read item stats: %w", err)
 	}
 	return nil
+}
+
+// loadItemForms fills the named attack forms and the fixed base stats for each
+// item. BaseStats stays the default fire even when the query asks for a form.
+func (s *Store) loadItemForms(ctx context.Context, items []Item) error {
+	if len(items) == 0 {
+		return nil
+	}
+	ids := make([]any, 0, len(items))
+	index := make(map[string]int, len(items))
+	for i := range items {
+		items[i].Forms = make(map[string]map[string]float64)
+		items[i].BaseStats = make(map[string]float64)
+		index[items[i].ID] = i
+		ids = append(ids, items[i].ID)
+	}
+
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
+		SELECT item_id, form, stat_key, stat_value
+		FROM item_stats
+		WHERE item_id IN (%s)
+	`, placeholders), ids...)
+	if err != nil {
+		return fmt.Errorf("item form query failed: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var itemID, form, key string
+		var value float64
+		if err := rows.Scan(&itemID, &form, &key, &value); err != nil {
+			return fmt.Errorf("cannot scan item form: %w", err)
+		}
+		i, ok := index[itemID]
+		if !ok {
+			continue
+		}
+		if form == "" {
+			items[i].BaseStats[key] = value
+			continue
+		}
+		if items[i].Forms[form] == nil {
+			items[i].Forms[form] = make(map[string]float64)
+		}
+		items[i].Forms[form][key] = value
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("cannot read item forms: %w", err)
+	}
+	return nil
+}
+
+// FormNames returns the item's named attack forms in a stable order, so a
+// caller can tell a model which modes exist.
+func (i Item) FormNames() []string {
+	names := make([]string, 0, len(i.Forms))
+	for name := range i.Forms {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 func escapeLike(value string) string {
@@ -446,7 +525,7 @@ func itemWhere(q ItemQuery) (string, []any, error) {
 			return "", nil, fmt.Errorf("unsupported item operator %q", filter.Op)
 		}
 		where = append(where, fmt.Sprintf(
-			"EXISTS (SELECT 1 FROM item_stats s WHERE s.item_id = i.id AND s.form = ? AND s.stat_key = ? AND s.stat_value %s ?)", op))
+			"EXISTS (SELECT 1 FROM item_stats s WHERE s.item_id = i.id AND lower(s.form) = lower(?) AND s.stat_key = ? AND s.stat_value %s ?)", op))
 		args = append(args, q.Form, filter.Stat, filter.Value)
 	}
 	return strings.Join(where, " AND "), args, nil

@@ -518,6 +518,36 @@ func (fakeItems) CountItems(_ context.Context, _ kb.ItemQuery) (int, error) {
 	return 1, nil
 }
 
+type fakeFormItems struct{}
+
+func (fakeFormItems) QueryItems(_ context.Context, _ kb.ItemQuery) ([]kb.Item, error) {
+	return []kb.Item{{
+		Name:     "Angstrum",
+		Category: "Secondary",
+		ItemType: "Pistol",
+		Forms: map[string]map[string]float64{
+			"Incarnon Form": {"total_damage": 30},
+		},
+	}}, nil
+}
+
+func (fakeFormItems) CountItems(_ context.Context, _ kb.ItemQuery) (int, error) {
+	return 1, nil
+}
+
+func TestRunItemToolListsFormsWhenModeMisses(t *testing.T) {
+	a := &Agent{Items: fakeFormItems{}}
+	content, _ := a.runTool(context.Background(), Request{}, llm.ToolCall{
+		Function: llm.ToolCallFunction{
+			Name:      "query_item_stats",
+			Arguments: `{"name":"Angstrum","form":"Nonsense"}`,
+		},
+	})
+	if !strings.Contains(content, "available forms") || !strings.Contains(content, "Incarnon Form") {
+		t.Fatalf("expected the available forms in the error: %q", content)
+	}
+}
+
 func TestRunItemTool(t *testing.T) {
 	a := &Agent{Items: fakeItems{}}
 	content, urls := a.runTool(context.Background(), Request{}, llm.ToolCall{
@@ -731,6 +761,81 @@ func TestFormatItemsIncludesDamageSplit(t *testing.T) {
 		if stats[key] != want {
 			t.Errorf("stat %s = %v, want %v", key, stats[key], want)
 		}
+	}
+}
+
+func TestFormatItemsIncludesForms(t *testing.T) {
+	out := FormatItems([]kb.Item{{
+		Name:     "Angstrum",
+		Category: "Secondary",
+		ItemType: "Pistol",
+		Stats:    map[string]float64{"total_damage": 450, "crit_chance": 16},
+		Forms: map[string]map[string]float64{
+			"Incarnon Form": {
+				"total_damage": 30, "crit_chance": 18, "crit_multiplier": 1.8,
+				"status_chance": 18, "fire_rate": 6, "damage_heat": 30,
+			},
+		},
+	}}, kb.ItemQuery{})
+	forms, ok := out[0]["forms"].(map[string]map[string]float64)
+	if !ok {
+		t.Fatalf("expected a forms map: %#v", out[0])
+	}
+	incarnon := forms["Incarnon Form"]
+	if incarnon["total_damage"] != 30 || incarnon["crit_chance"] != 18 {
+		t.Fatalf("unexpected incarnon form stats: %#v", incarnon)
+	}
+	if _, ok := incarnon["damage_heat"]; ok {
+		t.Fatalf("forms should stay compact: %#v", incarnon)
+	}
+}
+
+func TestFormatItemsSeparatesBaseComponents(t *testing.T) {
+	out := FormatItems([]kb.Item{{
+		Name:     "Angstrum",
+		Category: "Secondary",
+		ItemType: "Pistol",
+		// The query asked for the incarnon form, so Stats is that block while
+		// BaseStats still describes the default fire.
+		Stats: map[string]float64{
+			"total_damage": 30, "crit_chance": 18, "crit_multiplier": 1.8, "status_chance": 18,
+		},
+		BaseStats: map[string]float64{
+			"total_damage": 450, "crit_chance": 16, "crit_multiplier": 2, "status_chance": 22,
+		},
+		Forms: map[string]map[string]float64{
+			"Single Rocket Impact": {
+				"total_damage": 200, "crit_chance": 16, "crit_multiplier": 2, "status_chance": 22,
+			},
+			"Single Rocket Explosion": {
+				"total_damage": 250, "crit_chance": 16, "crit_multiplier": 2, "status_chance": 22,
+			},
+			"Incarnon Form": {
+				"total_damage": 30, "crit_chance": 18, "crit_multiplier": 1.8, "status_chance": 18,
+			},
+			// A mode can share the base crit and status and still be a mode:
+			// its damage is not part of the base total.
+			"Fully Spooled": {
+				"total_damage": 900, "crit_chance": 16, "crit_multiplier": 2, "status_chance": 22,
+			},
+		},
+	}}, kb.ItemQuery{})
+
+	forms, _ := out[0]["forms"].(map[string]map[string]float64)
+	if len(forms) != 2 {
+		t.Fatalf("expected the incarnon and spooled modes in forms: %#v", forms)
+	}
+	if _, ok := forms["Incarnon Form"]; !ok {
+		t.Fatalf("missing incarnon mode: %#v", forms)
+	}
+	if _, ok := forms["Fully Spooled"]; !ok {
+		t.Fatalf("a mode with more damage than the base is not a component: %#v", forms)
+	}
+	if _, ok := forms["Single Rocket Impact"]; ok {
+		t.Fatalf("a piece of the base fire must not be listed as a mode: %#v", forms)
+	}
+	if _, ok := out[0]["components"]; ok {
+		t.Fatalf("the payload should not expose base pieces: %#v", out[0])
 	}
 }
 

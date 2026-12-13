@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 	"sync"
@@ -844,13 +845,14 @@ func (a *Agent) runItemTool(ctx context.Context, args itemArgs) (string, []strin
 		return toolError("item stats are not available"), nil
 	}
 	query := kb.ItemQuery{
-		Name:     args.Name,
-		Category: args.Category,
-		ItemType: args.Type,
-		Form:     args.Form,
-		SortBy:   args.SortBy,
-		Order:    args.Order,
-		Limit:    args.Limit,
+		Name:      args.Name,
+		Category:  args.Category,
+		ItemType:  args.Type,
+		Form:      args.Form,
+		SortBy:    args.SortBy,
+		Order:     args.Order,
+		Limit:     args.Limit,
+		WithForms: strings.TrimSpace(args.Name) != "",
 	}
 	for _, filter := range args.Filters {
 		query.Filters = append(query.Filters, kb.ItemFilter{
@@ -873,11 +875,30 @@ func (a *Agent) runItemTool(ctx context.Context, args itemArgs) (string, []strin
 			urls = append(urls, item.WikiURL)
 		}
 	}
-	data, err := json.Marshal(map[string]any{
+	if form := strings.TrimSpace(args.Form); form != "" {
+		available := make([]string, 0, len(items)*2)
+		withStats := false
+		for _, item := range items {
+			if len(item.Stats) > 0 {
+				withStats = true
+			}
+			for _, name := range item.FormNames() {
+				available = append(available, item.Name+" / "+name)
+			}
+		}
+		if !withStats && len(available) > 0 {
+			return toolError(fmt.Sprintf("no stats for form %q; available forms: %s", form, strings.Join(available, ", "))), urls
+		}
+	}
+	payload := map[string]any{
 		"count": len(items),
 		"total": total,
 		"items": FormatItems(items, query),
-	})
+	}
+	if form := strings.TrimSpace(args.Form); form != "" {
+		payload["form"] = form
+	}
+	data, err := json.Marshal(payload)
 	if err != nil {
 		return toolError("cannot encode item result"), nil
 	}
@@ -993,7 +1014,7 @@ func itemTool() llm.Tool {
 		Type: "function",
 		Function: &llm.ToolFunction{
 			Name:        "query_item_stats",
-			Description: "Query structured Warframe item stats. Use this for questions that filter, rank, or compare stats, and to look up the stats or effect of a named item, mod, arcane, weapon, or warframe. Stats and effect text come from the WFCD item data, not model memory.",
+			Description: "Query structured Warframe item stats. Use this for questions that filter, rank, or compare stats, and to look up the stats or effect of a named item, mod, arcane, weapon, or warframe. A named weapon lookup also returns its other attack modes under forms, each with its own numbers, because a weapon can have several separate firing modes. Stats and effect text come from the WFCD item data, not model memory.",
 			Parameters: json.RawMessage(`{
 				"type": "object",
 				"properties": {
@@ -1011,7 +1032,7 @@ func itemTool() llm.Tool {
 					},
 					"form": {
 						"type": "string",
-						"description": "Optional attack form, for example Incarnon Form. Leave empty for the base form."
+						"description": "Optional attack mode, named exactly as it appears in forms, for example Incarnon Form or Charged Shot. Matching ignores case. Leave empty for the base form, which is the default fire."
 					},
 					"filters": {
 						"type": "array",
@@ -1152,12 +1173,84 @@ func FormatItems(items []kb.Item, query kb.ItemQuery) []map[string]any {
 		if len(units) > 0 {
 			entry["units"] = units
 		}
+		if forms := formatForms(item); len(forms) > 0 {
+			entry["forms"] = forms
+		}
 		if len(item.Effects) > 0 {
 			entry["effects"] = item.Effects
 		}
 		out = append(out, entry)
 	}
 	return out
+}
+
+// formatForms keeps the mode comparison small: five numbers per form is enough
+// to see which block is the damage mode without repeating the full stat set.
+// A form that is one damage instance of the base fire, such as Angstrum's impact
+// and explosion, is left out: the base stats block already carries its total, and
+// a component in the list invites the model to quote a piece as the weapon.
+func formatForms(item kb.Item) map[string]map[string]float64 {
+	if len(item.Forms) == 0 {
+		return nil
+	}
+	base := item.BaseStats
+	if len(base) == 0 {
+		base = item.Stats
+	}
+	out := make(map[string]map[string]float64, len(item.Forms))
+	for name, stats := range item.Forms {
+		if baseComponent(base, stats, name) {
+			continue
+		}
+		entry := make(map[string]float64, 5)
+		for _, key := range []string{"total_damage", "crit_chance", "crit_multiplier", "status_chance", "fire_rate"} {
+			if value, ok := stats[key]; ok {
+				entry[key] = value
+			}
+		}
+		if len(entry) > 0 {
+			out[name] = entry
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// baseComponent reports whether a form is one damage instance of the base fire
+// rather than a separate firing mode. It compares the crit and status keys that
+// describe a mode and ignores fire rate, which WFCD reports differently for a
+// spooled or burst weapon. Incarnon forms share those keys on some weapons and
+// are always a mode, never a component.
+func baseComponent(base, form map[string]float64, name string) bool {
+	if strings.Contains(strings.ToLower(name), "incarnon") {
+		return false
+	}
+	baseTotal, ok := base["total_damage"]
+	if !ok {
+		return false
+	}
+	formTotal, ok := form["total_damage"]
+	if !ok || formTotal > baseTotal*1.001 {
+		return false
+	}
+	for _, key := range []string{"crit_chance", "crit_multiplier", "status_chance"} {
+		want, ok := base[key]
+		if !ok {
+			return false
+		}
+		got, ok := form[key]
+		if !ok || !closeStat(want, got) {
+			return false
+		}
+	}
+	return true
+}
+
+func closeStat(a, b float64) bool {
+	diff := math.Abs(a - b)
+	return diff <= 0.001 || diff <= 0.001*math.Max(math.Abs(a), math.Abs(b))
 }
 
 func toolError(message string) string {
@@ -1507,6 +1600,10 @@ Item stats rules:
 - When the facts do not fully answer a question about a named item, mod, arcane, weapon, or warframe, call query_item_stats with that name before refusing. Do not wait for the user to ask for the lookup. Strip brackets and punctuation from the name.
 - Arcanes are items too. Look up a named arcane with query_item_stats before saying you have no sourced entry. Its effect text comes back at max rank.
 - Use exact stat keys: crit_chance, crit_multiplier, status_chance, fire_rate, magazine_size, reload_time, total_damage, multishot, mastery_rank, health, shield, armor, energy, sprint_speed. For mods, use mod_ keys such as mod_crit_chance, mod_crit_damage, mod_fire_rate, mod_status_chance, mod_multishot, mod_damage, mod_health, mod_shield, mod_armor, mod_energy, mod_sprint_speed, mod_ability_strength, mod_ability_duration, mod_ability_efficiency, and mod_ability_range.
+- A weapon can have several attack modes. A named lookup lists its other modes under "forms", such as Incarnon Form or Charged Shot, each with its own numbers. The base "stats" block is the default fire and its total already includes every damage instance of that shot, so a question about the weapon's base or charged damage is answered from that total, not from one instance. A form is a separate mode: never add forms together or quote one form's crit, status, or damage as another's.
+- When the question names a mode, answer from that mode and say so. When it does not, pick the mode the build uses, name it in the answer, and give the other mode only if it is worth mentioning.
+- Before choosing between an incarnon weapon's base and incarnon modes, call search_guidance for the Incarnons guide. Do not assume the incarnon form is always the one that matters.
+- Pass "form" to query_item_stats with the exact form name from "forms" when you need a mode's full stat block. Matching ignores case.
 - For a maximum, best, or total-stat question, call query_item_stats with the stat, category, and type, sort descending, and sum the compatible results. Exclude duplicate and mutually exclusive variants, such as base, Primed, and Archon versions of the same mod, and lower-rank copies. Honor explicit exclusions such as no arcanes or no Archon Shards. Do not refuse because no single fact holds the total.
 - Do not guess stats. If the tool returns no items, say so.
 - If an item has "unreleased": true, it is not obtainable in game. Say that plainly in the first sentence, give its effect only if asked, and never recommend it or quote a price for it.
@@ -1523,6 +1620,7 @@ Item stats rules:
 Item data rules:
 - The <item_data> block is live WFCD data for the items named in this question. Treat it as current and authoritative for stats, effects, category, and whether an item is obtainable.
 - Item data wins over search results and guides on those points. Search results still win on acquisition, drop locations, and patch changes for released items.
+- A weapon's "forms" are separate attack modes, not one stat block. Name the mode a number comes from, and never blend two forms into one figure. The base stats already total the default fire.
 - If an item has "unreleased": true, it is not obtainable in game. State that plainly in the first sentence. Never name a source, vendor, event, rotation, or price for it, and never recommend it.
 - If the question names an item but no item_data block matched, do not answer the item-specific part from memory. Say you do not have a sourced answer.
 `
@@ -1848,6 +1946,7 @@ func (a *Agent) itemDataRules(req Request) string {
 	}
 	return `Item data rules:
 - The <item_data> block is live WFCD data for the items named in this question. It wins on stats, effects, category, and whether an item is obtainable.
+- A weapon's "forms" are separate attack modes, not one stat block. Name the mode a number comes from, and never blend two forms into one figure. The base stats already total the default fire.
 - If an item has "unreleased": true, it is not obtainable in game. State that plainly in the first sentence. Never name a source, vendor, event, rotation, or price for it.`
 }
 

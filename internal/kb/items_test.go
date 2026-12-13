@@ -125,6 +125,39 @@ func TestQueryItems(t *testing.T) {
 		t.Fatalf("unexpected Incarnon lookup: %#v", items)
 	}
 
+	// The model writes form names from the payload, so case must not matter.
+	items, err = store.QueryItems(ctx, ItemQuery{Name: "Soma Prime", Form: "incarnon form"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Stats["crit_multiplier"] != 3.4 {
+		t.Fatalf("case-insensitive form lookup failed: %#v", items)
+	}
+	items, err = store.QueryItems(ctx, ItemQuery{
+		Form:    "incarnon form",
+		Filters: []ItemFilter{{Stat: "crit_multiplier", Op: ">=", Value: 3.4}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Name != "Soma Prime" {
+		t.Fatalf("case-insensitive form filter failed: %#v", items)
+	}
+
+	items, err = store.QueryItems(ctx, ItemQuery{Name: "Soma Prime", WithForms: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("unexpected named lookup: %#v", items)
+	}
+	if items[0].Forms["Incarnon Form"]["crit_multiplier"] != 3.4 {
+		t.Fatalf("missing incarnon form stats: %#v", items[0].Forms)
+	}
+	if got := items[0].FormNames(); len(got) != 1 || got[0] != "Incarnon Form" {
+		t.Fatalf("unexpected form names %#v", got)
+	}
+
 	items, err = store.QueryItems(ctx, ItemQuery{
 		Category: "Warframes",
 		Filters:  []ItemFilter{{Stat: "armor", Op: ">=", Value: 300}},

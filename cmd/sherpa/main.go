@@ -867,14 +867,15 @@ func runItem(args []string) {
 	ctx := context.Background()
 
 	query := kb.ItemQuery{
-		Name:     *name,
-		Category: *category,
-		ItemType: *itemType,
-		Form:     *form,
-		SortBy:   *sortBy,
-		Order:    *order,
-		Limit:    *limit,
-		Filters:  filters,
+		Name:      *name,
+		Category:  *category,
+		ItemType:  *itemType,
+		Form:      *form,
+		SortBy:    *sortBy,
+		Order:     *order,
+		Limit:     *limit,
+		Filters:   filters,
+		WithForms: *name != "",
 	}
 	items, err := store.QueryItems(ctx, query)
 	if err != nil {
