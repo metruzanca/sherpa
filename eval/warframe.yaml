@@ -61,6 +61,47 @@ questions:
     forbid_terms: [gauss, thermal sunder, xata, viral, blast, gas, build, "90", "alt-fire", plasma bomb, cluster]
     max_chars: 300
 
+  - id: akarius-base-damage
+    question: base damage of Akarius?
+    fact_type: items
+    expect_sources: [Akarius]
+    expect_items: [Akarius]
+    answer_terms: ["419"]
+    forbid_terms: [incarnon]
+    max_chars: 400
+
+  - id: angstrum-charged-damage
+    question: what is the charged shot damage of Angstrum?
+    fact_type: items
+    expect_sources: [Angstrum]
+    expect_items: [Angstrum]
+    answer_terms: ["450"]
+    forbid_terms: [incarnon]
+    max_chars: 400
+
+  - id: angstrum-incarnon-mode
+    question: Angstrum has several damage stat blocks. Which one matters?
+    fact_type: builds
+    expect_guidance: [Incarnons]
+    expect_items: [Angstrum]
+    answer_terms: [incarnon]
+    max_chars: 600
+
+  - id: angstrum-incarnon-crit
+    question: what is the crit chance of Angstrum's Incarnon Form?
+    fact_type: items
+    expect_items: [Angstrum]
+    answer_terms: ["18"]
+    max_chars: 400
+
+  - id: laetum-base-or-incarnon
+    question: should I use Laetum's base form or its Incarnon form?
+    fact_type: builds
+    expect_guidance: [Incarnons]
+    expect_items: [Laetum]
+    answer_terms: [incarnon]
+    max_chars: 700
+
   - id: warframe-armor
     question: Which warframes have at least 300 armor?
     fact_type: mechanics
