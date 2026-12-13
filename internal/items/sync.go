@@ -21,7 +21,7 @@ const (
 	DefaultBaseURL = "https://cdn.jsdelivr.net/npm/@wfcd/items"
 	// ItemDataVersion bumps when the parsed item shape changes and existing
 	// snapshots must be refreshed even when the WFCD package version is unchanged.
-	ItemDataVersion = 4
+	ItemDataVersion = 5
 )
 
 var dataFiles = []string{

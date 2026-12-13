@@ -44,6 +44,7 @@ func TestParseWeaponForms(t *testing.T) {
 		"totalDamage": 12,
 		"multishot": 1,
 		"accuracy": 9.090909,
+		"damage": {"total": 12, "impact": 1.2, "slash": 6, "puncture": 4.8},
 		"wikiaUrl": "https://wiki.warframe.com/w/Soma/Prime",
 		"attacks": [
 			{"name":"Fully Spooled","speed":15,"crit_chance":30,"crit_mult":3,"status_chance":10,"damage":{"impact":1.2,"slash":6,"puncture":4.8}},
@@ -85,7 +86,7 @@ func TestParseWeaponForms(t *testing.T) {
 	}
 }
 
-func TestParseWeaponDefaultAttack(t *testing.T) {
+func TestParseWeaponBaseDamageSplit(t *testing.T) {
 	record, dbError := parseItem(decodeItem(t, `{
 		"uniqueName": "/Lotus/Weapons/Tenno/LongGuns/RevenantShotgun/RevenantShotgun",
 		"name": "Phantasma",
@@ -123,12 +124,15 @@ func TestParseWeaponDefaultAttack(t *testing.T) {
 	}
 }
 
-func TestParseWeaponDefaultAttackPrefersMatchingChargedShot(t *testing.T) {
+// WFCD's item-level damage follows the charged shot for charge weapons, so the
+// base block inherits the charged mode without any attack matching.
+func TestParseWeaponBaseDamageFollowsItemSummary(t *testing.T) {
 	record, ok := parseItem(decodeItem(t, `{
 		"uniqueName": "/Lotus/Weapons/Tenno/Bows/HuntingBow",
 		"name": "Cernos",
 		"category": "Primary",
 		"type": "Bow",
+		"procChance": 0.2,
 		"damage": {"total": 180, "impact": 90, "slash": 90},
 		"attacks": [
 			{"name":"Uncharged Shot","speed":1,"crit_chance":10,"crit_mult":2,"status_chance":10,"damage":{"impact":20}},
@@ -143,6 +147,79 @@ func TestParseWeaponDefaultAttackPrefersMatchingChargedShot(t *testing.T) {
 	}
 	if value, ok := statValue(record, "", "status_chance"); !ok || value != 20 {
 		t.Fatalf("expected the charged shot status as the base: %v %v", value, ok)
+	}
+}
+
+// Angstrum's item-level damage is the sum of its impact and explosion
+// instances, and its third attack is the Incarnon form. The base block must
+// report the whole charged shot, not the first attack's half.
+func TestParseWeaponBaseDamageCombinesInstances(t *testing.T) {
+	record, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Weapons/Corpus/Pistols/CrpHandRL/CorpusHandRocketLauncher",
+		"name": "Angstrum",
+		"category": "Secondary",
+		"type": "Pistol",
+		"totalDamage": 450,
+		"trigger": "Charge",
+		"criticalChance": 0.16,
+		"criticalMultiplier": 2,
+		"procChance": 0.22,
+		"fireRate": 2,
+		"damage": {"total": 450, "blast": 450},
+		"attacks": [
+			{"name":"Single Rocket Impact","speed":2,"crit_chance":16,"crit_mult":2,"status_chance":22,"charge_time":0.5,"damage":{"blast":200}},
+			{"name":"Single Rocket Explosion","speed":2,"crit_chance":16,"crit_mult":2,"status_chance":22,"charge_time":0.5,"damage":{"blast":250}},
+			{"name":"Incarnon Form","speed":6,"crit_chance":18,"crit_mult":1.8,"status_chance":18,"damage":{"heat":30}}
+		]
+	}`))
+	if !ok {
+		t.Fatal("expected the item to parse")
+	}
+	for key, want := range map[string]float64{
+		"damage_blast": 450, "total_damage": 450, "crit_chance": 16,
+	} {
+		value, ok := statValue(record, "", key)
+		if !ok || value != want {
+			t.Errorf("base stat %s = %v, want %v", key, value, want)
+		}
+	}
+	if value, ok := statValue(record, "", "damage_impact"); ok {
+		t.Errorf("base block must not splice in one attack instance, got impact %v", value)
+	}
+	if value, ok := statValue(record, "Incarnon Form", "damage_heat"); !ok || value != 30 {
+		t.Fatalf("unexpected Incarnon heat: %v %v", value, ok)
+	}
+}
+
+// Akarius is the same shape with two damage types: the item total carries the
+// detonation, so dropping the splice must not drop the blast component.
+func TestParseWeaponBaseDamageKeepsEveryComponent(t *testing.T) {
+	record, ok := parseItem(decodeItem(t, `{
+		"uniqueName": "/Lotus/Weapons/Tenno/Pistols/TnAkarius/TnAkariusPistol",
+		"name": "Akarius",
+		"category": "Secondary",
+		"type": "Pistol",
+		"totalDamage": 487,
+		"criticalChance": 0.06,
+		"criticalMultiplier": 1.8,
+		"procChance": 0.28,
+		"fireRate": 4.2484,
+		"damage": {"total": 487, "impact": 68, "blast": 419},
+		"attacks": [
+			{"name":"Rocket Impact","speed":4.2484,"crit_chance":6,"crit_mult":1.8,"status_chance":28,"damage":{"impact":68}},
+			{"name":"Rocket Detonation","speed":4.2484,"crit_chance":6,"crit_mult":1.8,"status_chance":28,"damage":{"blast":419}}
+		]
+	}`))
+	if !ok {
+		t.Fatal("expected the item to parse")
+	}
+	for key, want := range map[string]float64{
+		"damage_impact": 68, "damage_blast": 419, "total_damage": 487,
+	} {
+		value, ok := statValue(record, "", key)
+		if !ok || value != want {
+			t.Errorf("base stat %s = %v, want %v", key, value, want)
+		}
 	}
 }
 

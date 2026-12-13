@@ -84,35 +84,25 @@ func parseWeapon(raw map[string]any, record *kb.ItemRecord) {
 	if rank, ok := num(raw, "masteryReq"); ok {
 		add("", "mastery_rank", rank, formatNumber(rank), "")
 	}
-	attacks := mapList(raw, "attacks")
-	for _, attack := range attacks {
-		addAttackStats(add, attackForm(attack), attack)
-	}
-	// The default attack is the weapon's primary fire. Store it as the base
-	// form too, so a plain stats query includes its damage split instead of
-	// only the item-level summary. The item-level stats were added first, so
-	// uniqueStats keeps them when both describe the same key.
-	if index := defaultAttackIndex(raw, attacks); index >= 0 {
-		addAttackStats(add, "", attacks[index])
-	}
-}
-
-// defaultAttackIndex picks the attack that describes the primary fire. WFCD
-// lists the normal attack first, but for charge weapons the item-level damage
-// follows the charged shot, so prefer an exact damage match when there is one.
-func defaultAttackIndex(raw map[string]any, attacks []map[string]any) int {
-	if len(attacks) == 0 {
-		return -1
-	}
-	want := damageValues(raw["damage"])
-	if len(want) > 0 {
-		for i, attack := range attacks {
-			if damageEqual(want, damageValues(attack["damage"])) {
-				return i
+	// WFCD's item-level damage map is the default firing mode's aggregate, so
+	// it is the only safe base split. A single attack can be one piece of that
+	// mode, such as Angstrum's impact and explosion, or a different mode that
+	// reads better in the list. Splicing it in corrupts the base block.
+	if damage, ok := raw["damage"].(map[string]any); ok {
+		for key, value := range damage {
+			if key == "total" {
+				continue
 			}
+			amount, ok := toFloat(value)
+			if !ok || amount == 0 {
+				continue
+			}
+			add("", "damage_"+normalizeKey(key), amount, formatNumber(amount), "")
 		}
 	}
-	return 0
+	for _, attack := range mapList(raw, "attacks") {
+		addAttackStats(add, attackForm(attack), attack)
+	}
 }
 
 func attackForm(attack map[string]any) string {
@@ -152,39 +142,6 @@ func addAttackStats(add func(form, key string, value float64, raw, unit string),
 	if total > 0 {
 		add(form, "total_damage", total, formatNumber(total), "")
 	}
-}
-
-// damageValues returns the non-zero damage components of a WFCD damage map.
-// The item-level total is a derived value, not a damage type, so it is skipped.
-func damageValues(raw any) map[string]float64 {
-	damage, ok := raw.(map[string]any)
-	if !ok {
-		return nil
-	}
-	values := make(map[string]float64, len(damage))
-	for key, value := range damage {
-		if key == "total" {
-			continue
-		}
-		amount, ok := toFloat(value)
-		if !ok || amount == 0 {
-			continue
-		}
-		values[normalizeKey(key)] = math.Round(amount*10000) / 10000
-	}
-	return values
-}
-
-func damageEqual(a, b map[string]float64) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for key, value := range a {
-		if b[key] != value {
-			return false
-		}
-	}
-	return true
 }
 
 func parseWarframe(raw map[string]any, record *kb.ItemRecord) {
