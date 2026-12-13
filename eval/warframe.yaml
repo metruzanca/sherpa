@@ -53,6 +53,14 @@ questions:
     expect_terms: [3]
     max_chars: 400
 
+  - id: phantasma-base-damage
+    question: base damage of Phantasma?
+    expect_sources: [Phantasma]
+    expect_items: [Phantasma]
+    answer_terms: [radiation, impact]
+    forbid_terms: [gauss, thermal sunder, xata, viral, blast, gas, build, "90", "alt-fire", plasma bomb, cluster]
+    max_chars: 300
+
   - id: warframe-armor
     question: Which warframes have at least 300 armor?
     fact_type: mechanics

@@ -378,6 +378,11 @@ func TestIsAdviceQuery(t *testing.T) {
 		{"How should I mod a rifle?", "builds", true},
 		{"Why is Serration plus Heavy Caliber a bad idea?", "mechanics", true},
 		{"Is Heavy Caliber worth it on this gun?", "mechanics", true},
+		{"base damage of Phantasma?", "builds", false},
+		{"What is the crit multiplier of Soma Prime?", "builds", false},
+		{"What are the stats of the Phantasma?", "builds", false},
+		{"How should I mod the Phantasma for base damage?", "builds", true},
+		{"What base damage stats do you have?", "meta", true},
 	}
 	for _, tc := range cases {
 		if got := isAdviceQuery(tc.query, tc.factType); got != tc.want {

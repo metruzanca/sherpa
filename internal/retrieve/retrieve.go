@@ -830,29 +830,58 @@ func latestWords(query string) []string {
 	})
 }
 
+// adviceMarkers are phrases that ask for a recommendation rather than a
+// pointed fact.
+var adviceMarkers = []string{
+	"should i", "should we", "should you",
+	"worth it", "worth using", "worth building",
+	"bad idea", "rate my", "rate this",
+	"how should", "how do i mod", "how to mod",
+	"recommend", "improve", "fix my", "help me",
+	"which is better", "better than", "good on", "best for", "best",
+	"ranking", "rank the", "get lots", "how do i farm", "how to farm", "farming",
+	"where to farm", "where do i farm", "where can i farm", "where should i farm",
+	"best place to farm", "best node to farm",
+	"is it good", "is this good",
+}
+
+// statLookupPhrases are value-seeking phrasings for one stat of a named item.
+// They are deliberately narrow: a build question that mentions damage still
+// hits an advice marker and stays in the advice lane.
+var statLookupPhrases = []string{
+	"base damage", "total damage", "damage of",
+	"stats of", "stat of", "what are the stats",
+	"crit chance of", "critical chance of", "status chance of",
+	"crit multiplier of", "critical multiplier of",
+	"fire rate of", "multishot of", "magazine size of", "reload time of",
+}
+
 // isAdviceQuery reports whether a question wants guidance and a recommendation
-// rather than a pointed fact. Build questions, meta questions about the bot,
-// and explicit advice markers use the guidance lane; simple factual questions
-// skip it.
+// rather than a pointed fact. Meta questions and explicit advice markers use
+// the guidance lane. The builds fact type does too, unless the question only
+// asks for a stat, such as "base damage of Phantasma?". A stat lookup is
+// answered from item data, so it must not pull a build.
 func isAdviceQuery(query, factType string) bool {
-	if factType == "builds" || factType == "meta" {
+	if factType == "meta" {
 		return true
 	}
 	lower := strings.ToLower(query)
-	markers := []string{
-		"should i", "should we", "should you",
-		"worth it", "worth using", "worth building",
-		"bad idea", "rate my", "rate this",
-		"how should", "how do i mod", "how to mod",
-		"recommend", "improve", "fix my", "help me",
-		"which is better", "better than", "good on", "best for", "best",
-		"ranking", "rank the", "get lots", "how do i farm", "how to farm", "farming",
-		"where to farm", "where do i farm", "where can i farm", "where should i farm",
-		"best place to farm", "best node to farm",
-		"is it good", "is this good",
-	}
-	for _, marker := range markers {
+	for _, marker := range adviceMarkers {
 		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	if isStatLookup(lower) {
+		return false
+	}
+	return factType == "builds"
+}
+
+// isStatLookup reports whether a question asks for the value of a stat rather
+// than advice about it.
+func isStatLookup(lower string) bool {
+	for _, phrase := range statLookupPhrases {
+		if strings.Contains(lower, phrase) {
 			return true
 		}
 	}

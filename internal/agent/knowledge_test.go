@@ -224,6 +224,20 @@ func TestGuidanceBuildNoteRequiresBuildIntent(t *testing.T) {
 	if !strings.Contains(advice.Note, "Give its mods") {
 		t.Fatalf("advice guidance note = %q, want the build note", advice.Note)
 	}
+
+	statContent, _, _ := a.runSearchWithMeta(context.Background(), Request{
+		Prompt:            "base damage of Phantasma?",
+		GuidanceSuggested: true,
+	}, "guidance", `{"query":"base damage of Phantasma"}`)
+	var stat struct {
+		Note string `json:"note"`
+	}
+	if err := json.Unmarshal([]byte(statContent), &stat); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stat.Note, "Give its mods") {
+		t.Fatalf("stat guidance note = %q, must not push a build", stat.Note)
+	}
 }
 
 func TestReadPageToolReturnsPage(t *testing.T) {

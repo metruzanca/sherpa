@@ -185,7 +185,7 @@ func (a *Agent) runSearchWithMeta(ctx context.Context, req Request, lane, rawArg
 	}
 
 	if lane == "guidance" {
-		wantsBuild := req.GuidanceSuggested || hasBuildIntent(req.Prompt)
+		wantsBuild := hasBuildIntent(req.Prompt)
 		for _, guide := range result.Guidance {
 			if guide.Build {
 				if wantsBuild {
