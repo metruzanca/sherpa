@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/sherpa/internal/kb"
 	"github.com/metruzanca/sherpa/internal/settings"
 )
@@ -766,7 +767,7 @@ func TestAdminEditFormMasksKey(t *testing.T) {
 func TestAdminModuleServed(t *testing.T) {
 	server, _ := newTestAdmin(t)
 	client := newClient(t, server)
-	res, body := client.get("/admin/_gothic/modules/app_gothic.js")
+	res, body := client.get("/admin" + gothic.ModuleURL("/_gothic/modules/app_gothic.js"))
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("module status = %d", res.StatusCode)
 	}

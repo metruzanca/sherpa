@@ -4,7 +4,7 @@ package admin
 // The generator runs with an explicit version. Its LSP dependency pulls a
 // newer charmbracelet/x/ansi than the bot uses, so it must not enter this
 // module graph. Keep the version in sync with go.mod.
-//go:generate go run github.com/metruzanca/gothic/cmd/gothic@v0.5.1-0.20261203003141-b60b393b08bc generate .
+//go:generate go run github.com/metruzanca/gothic/cmd/gothic generate .
 
 import (
 	"context"
@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/log"
+	"github.com/metruzanca/cathedral"
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/route"
 	"github.com/metruzanca/sherpa/internal/kb"
@@ -145,10 +146,10 @@ func New(cfg Config) *Server {
 }
 
 func (s *Server) setup() {
-	root := gothic.NewServer(
-		gothic.WithoutDefaultMiddleware(),
-		gothic.WithCSRF(gothic.WithCSRFSecret(s.csrfKey())),
-		gothic.WithMaxBodyBytes(maxFormBytes),
+	root := cathedral.NewServer(
+		cathedral.WithoutDefaultMiddleware(),
+		cathedral.WithCSRF(cathedral.WithCSRFSecret(s.csrfKey())),
+		cathedral.WithMaxBodyBytes(maxFormBytes),
 	)
 	admin := root.Scope("/admin")
 	admin.Use(s.contextMiddleware)
@@ -237,7 +238,7 @@ func (s *Server) newModel(r *http.Request) Model {
 		Path:  r.URL.Path,
 		Page:  "notfound",
 		Query: strings.TrimSpace(r.URL.Query().Get("q")),
-		CSRF:  gothic.CSRFToken(r),
+		CSRF:  cathedral.CSRFToken(r),
 	}
 	switch {
 	case r.URL.Path == "/admin" || r.URL.Path == "/admin/":
@@ -274,7 +275,7 @@ func loginModel(r *http.Request, username, message string) Model {
 	return Model{
 		Path:       r.URL.Path,
 		Page:       "login",
-		CSRF:       gothic.CSRFToken(r),
+		CSRF:       cathedral.CSRFToken(r),
 		Username:   username,
 		LoginError: message,
 	}
