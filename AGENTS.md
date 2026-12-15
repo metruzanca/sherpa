@@ -70,7 +70,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 - Model: `internal/llm` (OpenRouter chat and embeddings), `internal/agent` (prompt assembly, grounding, citation validation), `internal/exemplar` (style examples loaded from `curated/exemplars/`).
 - Surfaces: `internal/discord`, `internal/admin`, `internal/dashboard`, `internal/eval`.
 - Decisions live in `docs/adr/`. Read the relevant one before changing retrieval, grounding, access, or the build, and add one for a hard-to-reverse choice.
-- The admin UI is a gothic app. Edit `internal/admin/app.gth`, run `go generate ./internal/admin`, and commit the generated `*_gothic.go` and `*_gothic.js`. Pin gothic in `go.mod`; never use a local `replace`, because Railway builds the pushed repo. Admin models must not name a field `Error`, because gothic lowers `.Error` selectors to JavaScript `.message`.
+- The admin UI is a gothic app. Edit `internal/admin/app.go`, run `go generate ./internal/admin`, and commit the generated `*_gothic.go` and `*_gothic.js`. Pin gothic in `go.mod`; never use a local `replace`, because Railway builds the pushed repo. Admin models must not name a field `Error`, because gothic lowers `.Error` selectors to JavaScript `.message`.
 - The public dashboard at `/` is served by `internal/dashboard` and requires no login. It renders aggregate counts only. Never expose message text, user or guild ids, or links there.
 
 ## Rules

@@ -5,3 +5,7 @@ data/
 *.db-wal
 eval/results*.json
 /sherpa
+
+# local multi-repo workspace
+go.work
+go.work.sum

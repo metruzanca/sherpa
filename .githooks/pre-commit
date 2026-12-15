@@ -21,9 +21,9 @@ go build ./...
 go vet ./...
 go test ./...
 
-# Regenerate the admin UI only when its source template is staged, so a normal
+# Regenerate the admin UI only when its Go view source is staged, so a normal
 # commit does not pay for the compiler.
-if git diff --cached --name-only | grep -qx 'internal/admin/app.gth'; then
+if git diff --cached --name-only | grep -E '^internal/admin/.*\.go$' | grep -vq '_gothic\.go$'; then
 	go generate ./internal/admin
 	if ! git diff --quiet -- internal/admin; then
 		echo "generated admin files are stale; stage them:"

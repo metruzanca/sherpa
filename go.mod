@@ -55,6 +55,4 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-replace github.com/metruzanca/gothic => ../gothic
-
 replace github.com/metruzanca/cathedral => ../cathedral
