@@ -81,6 +81,35 @@ func TestCommandsForScope(t *testing.T) {
 	}
 }
 
+func TestCommandBatchesKeepAskGlobal(t *testing.T) {
+	batches := commandBatches(testGuildID)
+	if len(batches) != 2 {
+		t.Fatalf("expected global and guild batches, got %d", len(batches))
+	}
+	if batches[0].GuildID != "" || len(batches[0].Commands) != 1 || batches[0].Commands[0].Name != askCommandName {
+		t.Fatalf("unexpected global batch: %#v", batches[0])
+	}
+	if batches[0].Commands[0].IntegrationTypes == nil || batches[0].Commands[0].Contexts == nil {
+		t.Fatal("global ask command should keep its installation contexts")
+	}
+	if batches[1].GuildID != testGuildID {
+		t.Fatalf("unexpected guild batch scope: %q", batches[1].GuildID)
+	}
+	for _, command := range batches[1].Commands {
+		if command.Name == askCommandName {
+			t.Fatal("/ask should not be duplicated as a guild command")
+		}
+		if command.IntegrationTypes != nil || command.Contexts != nil {
+			t.Fatalf("guild command %s should not carry global contexts", command.Name)
+		}
+	}
+
+	global := commandBatches("")
+	if len(global) != 1 || global[0].GuildID != "" || len(global[0].Commands) != 4 {
+		t.Fatalf("expected one global batch with all commands: %#v", global)
+	}
+}
+
 func TestAskEphemeral(t *testing.T) {
 	dm := &discordgo.InteractionCreate{Interaction: &discordgo.Interaction{
 		Context: discordgo.InteractionContextBotDM,

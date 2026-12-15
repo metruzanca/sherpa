@@ -33,25 +33,62 @@ func lookupCommand() *discordgo.ApplicationCommand {
 	})
 }
 
+type commandBatch struct {
+	GuildID  string
+	Commands []*discordgo.ApplicationCommand
+}
+
+// commandBatches groups commands by registration scope. /ask is always global
+// because user-installable commands only work when registered globally, even
+// when CommandGuildID is set to keep the other commands instant in one guild
+// during development.
+func commandBatches(guildID string) []commandBatch {
+	guildID = strings.TrimSpace(guildID)
+	if guildID == "" {
+		return []commandBatch{{
+			GuildID: "",
+			Commands: []*discordgo.ApplicationCommand{
+				lookupCommand(),
+				aboutCommand(),
+				memoryCommand(),
+				askCommand(),
+			},
+		}}
+	}
+	return []commandBatch{
+		{
+			GuildID:  "",
+			Commands: []*discordgo.ApplicationCommand{askCommand()},
+		},
+		{
+			GuildID: guildID,
+			Commands: commandsForScope([]*discordgo.ApplicationCommand{
+				lookupCommand(),
+				aboutCommand(),
+				memoryCommand(),
+			}, guildID),
+		},
+	}
+}
+
 func (b *Bot) registerCommands(s *discordgo.Session) {
 	b.commandMu.Lock()
 	defer b.commandMu.Unlock()
 	if b.commandsOK {
 		return
 	}
-	guildID := strings.TrimSpace(b.Config.CommandGuildID)
-	commands := commandsForScope([]*discordgo.ApplicationCommand{
-		lookupCommand(),
-		aboutCommand(),
-		memoryCommand(),
-		askCommand(),
-	}, guildID)
-	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guildID, commands); err != nil {
-		log.Error("cannot register slash commands", "err", err, "guild", guildID)
-		return
+	ok := true
+	for _, batch := range commandBatches(b.Config.CommandGuildID) {
+		if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, batch.GuildID, batch.Commands); err != nil {
+			ok = false
+			log.Error("cannot register slash commands", "err", err, "guild", batch.GuildID)
+			continue
+		}
+		log.Info("slash commands registered", "guild", batch.GuildID)
 	}
-	b.commandsOK = true
-	log.Info("slash commands registered", "guild", guildID)
+	if ok {
+		b.commandsOK = true
+	}
 }
 
 func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
