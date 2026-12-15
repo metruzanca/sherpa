@@ -24,7 +24,7 @@ const SaveIngestSettings = (args) => rpc("SaveIngestSettings", args);
 const ResetIngestSettings = () => rpc("ResetIngestSettings");
 const TriggerIngest = (args) => rpc("TriggerIngest", args);
 
-const INITIAL_GuildsPage = {"Guilds":[],"InviteURL":"","Failure":"","SessionExpired":false};
+const INITIAL_GuildsPage = {"Guilds":[],"InviteURL":"","UserInstallURL":"","Failure":"","SessionExpired":false};
 
 export function mountGuildsPage(root, __gothicParentDispatch) {
   const saved = readComponentState(root);
@@ -53,93 +53,109 @@ export function mountGuildsPage(root, __gothicParentDispatch) {
    },
       (region) => {  });
     ifBlockLocal(root, "1",
+      model.UserInstallURL != "",
+      () => { const frag = document.createDocumentFragment();
+      const e1 = document.createElement("a");
+      e1.setAttribute("class", "button");
+      e1.setAttribute("data-gothic-attr-1", "href");
+      e1.setAttribute("target", "_blank");
+      e1.setAttribute("rel", "noopener");
+      e1.appendChild(document.createTextNode("Install user app"));
+    frag.appendChild(e1);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   attrLocal(region, "1", model.UserInstallURL);
+   },
+      (region) => {  });
+    ifBlockLocal(root, "2",
       model.SessionExpired,
       () => { const frag = document.createDocumentFragment();
-      const e1 = document.createElement("p");
-      e1.setAttribute("class", "error");
-      e1.appendChild(document.createComment("g:text:0:open"));
-      e1.appendChild(document.createTextNode(String(("Session expired."))));
-      e1.appendChild(document.createComment("g:text:0:close"));
-      const e2 = document.createElement("a");
-      e2.setAttribute("href", "/admin/login");
-      e2.appendChild(document.createTextNode("Log in again"));
-      e1.appendChild(e2);
-      e1.appendChild(document.createTextNode("."));
-    frag.appendChild(e1);
+      const e2 = document.createElement("p");
+      e2.setAttribute("class", "error");
+      e2.appendChild(document.createComment("g:text:0:open"));
+      e2.appendChild(document.createTextNode(String(("Session expired."))));
+      e2.appendChild(document.createComment("g:text:0:close"));
+      const e3 = document.createElement("a");
+      e3.setAttribute("href", "/admin/login");
+      e3.appendChild(document.createTextNode("Log in again"));
+      e2.appendChild(e3);
+      e2.appendChild(document.createTextNode("."));
+    frag.appendChild(e2);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
       (region) => {   textLocal(region, "0", ("Session expired."));
    },
       (region) => {  });
-    ifBlockLocal(root, "2",
+    ifBlockLocal(root, "3",
       model.Failure != "",
       () => { const frag = document.createDocumentFragment();
-      const e3 = document.createElement("p");
-      e3.setAttribute("class", "error");
-      e3.appendChild(document.createComment("g:text:1:open"));
-      e3.appendChild(document.createTextNode(String(model.Failure)));
-      e3.appendChild(document.createComment("g:text:1:close"));
-    frag.appendChild(e3);
+      const e4 = document.createElement("p");
+      e4.setAttribute("class", "error");
+      e4.appendChild(document.createComment("g:text:1:open"));
+      e4.appendChild(document.createTextNode(String(model.Failure)));
+      e4.appendChild(document.createComment("g:text:1:close"));
+    frag.appendChild(e4);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
       (region) => {   textLocal(region, "1", model.Failure);
    },
       (region) => {  });
-    ifBlockLocal(root, "3",
+    ifBlockLocal(root, "4",
       !model.SessionExpired,
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:4:open"));
-    frag.appendChild(document.createComment("g:if:4:close"));
+    frag.appendChild(document.createComment("g:if:5:open"));
+    frag.appendChild(document.createComment("g:if:5:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   ifBlockLocal(region, "4",
+      (region) => {   ifBlockLocal(region, "5",
       len(model.Guilds) == 0,
       () => { const frag = document.createDocumentFragment();
-      const e4 = document.createElement("p");
-      e4.setAttribute("class", "muted");
-      e4.appendChild(document.createTextNode("No guilds authorized yet."));
-    frag.appendChild(e4);
+      const e5 = document.createElement("p");
+      e5.setAttribute("class", "muted");
+      e5.appendChild(document.createTextNode("No guilds authorized yet."));
+    frag.appendChild(e5);
     return frag; },
       () => { const frag = document.createDocumentFragment();
-      const e5 = document.createElement("div");
-      e5.setAttribute("class", "table-wrap");
-      const e6 = document.createElement("table");
-      const e7 = document.createElement("thead");
-      const e8 = document.createElement("tr");
-      const e9 = document.createElement("th");
-      e9.appendChild(document.createTextNode("Guild"));
-      e8.appendChild(e9);
+      const e6 = document.createElement("div");
+      e6.setAttribute("class", "table-wrap");
+      const e7 = document.createElement("table");
+      const e8 = document.createElement("thead");
+      const e9 = document.createElement("tr");
       const e10 = document.createElement("th");
-      e10.appendChild(document.createTextNode("Name"));
-      e8.appendChild(e10);
+      e10.appendChild(document.createTextNode("Guild"));
+      e9.appendChild(e10);
       const e11 = document.createElement("th");
-      e11.appendChild(document.createTextNode("Key"));
-      e8.appendChild(e11);
+      e11.appendChild(document.createTextNode("Name"));
+      e9.appendChild(e11);
       const e12 = document.createElement("th");
-      e12.appendChild(document.createTextNode("Roles"));
-      e8.appendChild(e12);
+      e12.appendChild(document.createTextNode("Key"));
+      e9.appendChild(e12);
       const e13 = document.createElement("th");
-      e13.appendChild(document.createTextNode("Users"));
-      e8.appendChild(e13);
+      e13.appendChild(document.createTextNode("Roles"));
+      e9.appendChild(e13);
       const e14 = document.createElement("th");
-      e14.appendChild(document.createTextNode("Last use"));
-      e8.appendChild(e14);
+      e14.appendChild(document.createTextNode("Users"));
+      e9.appendChild(e14);
       const e15 = document.createElement("th");
-      e15.appendChild(document.createTextNode("Updated"));
-      e8.appendChild(e15);
+      e15.appendChild(document.createTextNode("Last use"));
+      e9.appendChild(e15);
       const e16 = document.createElement("th");
-      e8.appendChild(e16);
+      e16.appendChild(document.createTextNode("Updated"));
+      e9.appendChild(e16);
+      const e17 = document.createElement("th");
+      e9.appendChild(e17);
+      e8.appendChild(e9);
       e7.appendChild(e8);
+      const e18 = document.createElement("tbody");
+      e18.appendChild(document.createComment("g:each:0:open"));
+      e18.appendChild(document.createComment("g:each:0:close"));
+      e7.appendChild(e18);
       e6.appendChild(e7);
-      const e17 = document.createElement("tbody");
-      e17.appendChild(document.createComment("g:each:0:open"));
-      e17.appendChild(document.createComment("g:each:0:close"));
-      e6.appendChild(e17);
-      e5.appendChild(e6);
-    frag.appendChild(e5);
+    frag.appendChild(e6);
     return frag; },
       (region) => {  },
       (region) => {   const renderList0 = listLocal(region, "0", (guild, __i0) => {
@@ -429,19 +445,21 @@ export function createGuildsPage(id) {
     e3.setAttribute("class", "actions");
     e3.appendChild(document.createComment("g:if:0:open"));
     e3.appendChild(document.createComment("g:if:0:close"));
-    const e5 = document.createElement("a");
-    e5.setAttribute("class", "button");
-    e5.setAttribute("href", "/admin/guilds/new");
-    e5.appendChild(document.createTextNode("Add guild"));
-    e3.appendChild(e5);
+    e3.appendChild(document.createComment("g:if:1:open"));
+    e3.appendChild(document.createComment("g:if:1:close"));
+    const e6 = document.createElement("a");
+    e6.setAttribute("class", "button");
+    e6.setAttribute("href", "/admin/guilds/new");
+    e6.appendChild(document.createTextNode("Add guild"));
+    e3.appendChild(e6);
     e1.appendChild(e3);
     e0.appendChild(e1);
-    e0.appendChild(document.createComment("g:if:1:open"));
-    e0.appendChild(document.createComment("g:if:1:close"));
     e0.appendChild(document.createComment("g:if:2:open"));
     e0.appendChild(document.createComment("g:if:2:close"));
     e0.appendChild(document.createComment("g:if:3:open"));
     e0.appendChild(document.createComment("g:if:3:close"));
+    e0.appendChild(document.createComment("g:if:4:open"));
+    e0.appendChild(document.createComment("g:if:4:close"));
   wrapper.appendChild(e0);
   return wrapper;
 }

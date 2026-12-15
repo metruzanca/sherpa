@@ -12,7 +12,7 @@ This README is for anyone who wants to help with the project. You do not need to
 - When nothing covers a question, the bot says it has no sourced answer rather than guessing.
 - It remembers a few personal details you share, like your platform or main, so it does not ask again. Those are context, not game facts.
 
-In Discord you can mention it or reply to one of its messages, use `/lookup item:<name>` for a stat card, use `/memory` to see or clear what it remembers about you, and use `/about` for the short version of the above.
+In Discord you can mention it or reply to one of its messages, use `/ask question:<text>` where the app is installed (including DMs with a user install), use `/lookup item:<name>` for a stat card, use `/memory` to see or clear what it remembers about you, and use `/about` for the short version of the above.
 
 ## Screenshots
 

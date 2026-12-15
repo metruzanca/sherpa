@@ -15,10 +15,10 @@ const (
 )
 
 func aboutCommand() *discordgo.ApplicationCommand {
-	return &discordgo.ApplicationCommand{
+	return guildCommand(&discordgo.ApplicationCommand{
 		Name:        aboutCommandName,
 		Description: "Show what the bot can do",
-	}
+	})
 }
 
 func (b *Bot) handleAbout(s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -56,7 +56,7 @@ func aboutEmbed(profile *config.Profile, contact string, beta bool) *discordgo.M
 	fields := []*discordgo.MessageEmbedField{
 		{
 			Name:  "Ask a question",
-			Value: "Mention the bot or reply to one of its messages in a channel. Answers cite the sources they use.",
+			Value: "Mention the bot or reply to one of its messages in a channel, or run `/ask` where the app is installed, including DMs with a user install. Answers cite the sources they use.",
 		},
 		{
 			Name:  "Why an answer",

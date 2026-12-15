@@ -46,13 +46,14 @@ type Stats struct {
 
 // Runtime describes the running process for the status page.
 type Runtime struct {
-	Version   string
-	Commit    string
-	BuildTime string
-	StartedAt time.Time
-	Discord   func() bool
-	InviteURL func() string
-	Stats     func() Stats
+	Version        string
+	Commit         string
+	BuildTime      string
+	StartedAt      time.Time
+	Discord        func() bool
+	InviteURL      func() string
+	UserInstallURL func() string
+	Stats          func() Stats
 }
 
 // Environment is the read-only configuration shown on the status page.

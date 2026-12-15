@@ -150,6 +150,7 @@ type ExpiredProps struct {
 type GuildsModel struct {
 	Guilds         []GuildView
 	InviteURL      string
+	UserInstallURL string
 	Failure        string
 	SessionExpired bool
 }
@@ -172,7 +173,7 @@ func (m GuildsModel) Load(ctx context.Context, r *http.Request) (GuildsModel, er
 	if err != nil {
 		return GuildsModel{Failure: "Could not load guilds."}, nil
 	}
-	return GuildsModel{Guilds: data.Guilds, InviteURL: data.InviteURL}, nil
+	return GuildsModel{Guilds: data.Guilds, InviteURL: data.InviteURL, UserInstallURL: data.UserInstallURL}, nil
 }
 
 type StatusModel struct {
@@ -892,7 +893,7 @@ func Expired(props ExpiredProps) gothic.Component {
 }
 
 func (model GuildsModel) View() gothic.Component {
-	return html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.H1(html.Attrs{}, html.Static("Guilds")), html.Div(html.Attrs{html.Attr("class", "actions")}, html.If(model.InviteURL != "", html.A(html.Attrs{html.Attr("class", "button"), html.Bind("href", model.InviteURL), html.Attr("target", "_blank"), html.Attr("rel", "noopener")}, html.Static("Invite bot"))), html.A(html.Attrs{html.Attr("class", "button"), html.Attr("href", "/admin/guilds/new")}, html.Static("Add guild")))), html.If(model.SessionExpired, Expired(ExpiredProps{Message: "Session expired."})), html.If(model.Failure != "", html.P(html.Attrs{html.Attr("class", "error")}, html.Text(model.Failure))), html.If(!model.SessionExpired, html.If(len(model.Guilds) == 0, html.P(html.Attrs{html.Attr("class", "muted")}, html.Static("No guilds authorized yet.")), html.Div(html.Attrs{html.Attr("class", "table-wrap")}, html.Table(html.Attrs{}, html.Thead(html.Attrs{}, html.Tr(html.Attrs{}, html.Th(html.Attrs{}, html.Static("Guild")), html.Th(html.Attrs{}, html.Static("Name")), html.Th(html.Attrs{}, html.Static("Key")), html.Th(html.Attrs{}, html.Static("Roles")), html.Th(html.Attrs{}, html.Static("Users")), html.Th(html.Attrs{}, html.Static("Last use")), html.Th(html.Attrs{}, html.Static("Updated")), html.Th(html.Attrs{}))), html.Tbody(html.Attrs{}, html.For(model.Guilds, func(guild GuildView, _ int) gothic.Component {
+	return html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.H1(html.Attrs{}, html.Static("Guilds")), html.Div(html.Attrs{html.Attr("class", "actions")}, html.If(model.InviteURL != "", html.A(html.Attrs{html.Attr("class", "button"), html.Bind("href", model.InviteURL), html.Attr("target", "_blank"), html.Attr("rel", "noopener")}, html.Static("Invite bot"))), html.If(model.UserInstallURL != "", html.A(html.Attrs{html.Attr("class", "button"), html.Bind("href", model.UserInstallURL), html.Attr("target", "_blank"), html.Attr("rel", "noopener")}, html.Static("Install user app"))), html.A(html.Attrs{html.Attr("class", "button"), html.Attr("href", "/admin/guilds/new")}, html.Static("Add guild")))), html.If(model.SessionExpired, Expired(ExpiredProps{Message: "Session expired."})), html.If(model.Failure != "", html.P(html.Attrs{html.Attr("class", "error")}, html.Text(model.Failure))), html.If(!model.SessionExpired, html.If(len(model.Guilds) == 0, html.P(html.Attrs{html.Attr("class", "muted")}, html.Static("No guilds authorized yet.")), html.Div(html.Attrs{html.Attr("class", "table-wrap")}, html.Table(html.Attrs{}, html.Thead(html.Attrs{}, html.Tr(html.Attrs{}, html.Th(html.Attrs{}, html.Static("Guild")), html.Th(html.Attrs{}, html.Static("Name")), html.Th(html.Attrs{}, html.Static("Key")), html.Th(html.Attrs{}, html.Static("Roles")), html.Th(html.Attrs{}, html.Static("Users")), html.Th(html.Attrs{}, html.Static("Last use")), html.Th(html.Attrs{}, html.Static("Updated")), html.Th(html.Attrs{}))), html.Tbody(html.Attrs{}, html.For(model.Guilds, func(guild GuildView, _ int) gothic.Component {
 		return html.Tr(html.Attrs{}, html.Td(html.Attrs{}, html.Code(html.Attrs{}, html.Text(guild.ID))), html.Td(html.Attrs{}, html.If(guild.Name != "", html.Text(guild.Name), html.Span(html.Attrs{html.Attr("class", "muted")}, html.Static("(no name)"))), html.If(guild.HasError, html.Span(html.Attrs{html.Attr("class", "badge danger")}, html.Text(guild.LastErrorKind)))), html.Td(html.Attrs{}, html.Code(html.Attrs{}, html.Text(guild.MaskedKey))), html.Td(html.Attrs{}, html.If(guild.NoRoles, html.Span(html.Attrs{html.Attr("class", "warn")}, html.Static("No roles: owner and admins only")), html.For(guild.Roles, func(role string, _ int) gothic.Component {
 			return html.Code(html.Attrs{html.Attr("class", "chip")}, html.Text(role))
 		}))), html.Td(html.Attrs{}, html.Text(guild.Users)), html.Td(html.Attrs{}, html.If(guild.LastSeen != "", html.Text(guild.LastSeen), html.Span(html.Attrs{html.Attr("class", "muted")}, html.Static("never")))), html.Td(html.Attrs{}, html.Text(guild.Updated)), html.Td(html.Attrs{html.Attr("class", "actions")}, html.A(html.Attrs{html.Bind("href", "/admin/guilds/"+guild.ID)}, html.Static("Edit")), html.A(html.Attrs{html.Attr("class", "danger"), html.Bind("href", "/admin/guilds/"+guild.ID+"/delete")}, html.Static("Delete"))))

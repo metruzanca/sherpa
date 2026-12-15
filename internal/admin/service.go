@@ -32,8 +32,9 @@ type GuildView struct {
 
 // GuildsData is everything the guild list needs.
 type GuildsData struct {
-	Guilds    []GuildView
-	InviteURL string
+	Guilds         []GuildView
+	InviteURL      string
+	UserInstallURL string
 }
 
 // GuildUsageView is one guild row on the usage page.
@@ -206,6 +207,13 @@ func (s *Server) inviteURL() string {
 	return s.runtime.InviteURL()
 }
 
+func (s *Server) userInstallURL() string {
+	if s.runtime == nil || s.runtime.UserInstallURL == nil {
+		return ""
+	}
+	return s.runtime.UserInstallURL()
+}
+
 func (s *Server) loadGuilds(ctx context.Context) (GuildsData, error) {
 	guilds, err := s.store.ListGuilds(ctx)
 	if err != nil {
@@ -220,7 +228,7 @@ func (s *Server) loadGuilds(ctx context.Context) (GuildsData, error) {
 	for _, guild := range guilds {
 		views = append(views, guildViewFrom(guild).withUsage(usage[guild.ID]))
 	}
-	return GuildsData{Guilds: views, InviteURL: s.inviteURL()}, nil
+	return GuildsData{Guilds: views, InviteURL: s.inviteURL(), UserInstallURL: s.userInstallURL()}, nil
 }
 
 func guildViewFrom(guild kb.Guild) GuildView {

@@ -355,12 +355,16 @@ func TestAdminListShowsInviteLink(t *testing.T) {
 	}
 	defer store.Close()
 	invite := "https://discord.com/oauth2/authorize?client_id=123456789012345678"
+	userInstall := "https://discord.com/oauth2/authorize?client_id=123456789012345678&integration_type=1&scope=applications.commands"
 	server := New(Config{
 		Store:      store,
 		Username:   "admin",
 		Password:   "correct horse battery staple",
 		SessionTTL: time.Hour,
-		Runtime:    &Runtime{InviteURL: func() string { return invite }},
+		Runtime: &Runtime{
+			InviteURL:      func() string { return invite },
+			UserInstallURL: func() string { return userInstall },
+		},
 	})
 	client := newClient(t, server)
 	client.login()
@@ -368,6 +372,9 @@ func TestAdminListShowsInviteLink(t *testing.T) {
 	_, body := client.get("/admin/")
 	if !strings.Contains(body, invite) {
 		t.Fatal("list page does not show the invite link")
+	}
+	if !strings.Contains(body, strings.ReplaceAll(userInstall, "&", "&amp;")) {
+		t.Fatal("list page does not show the user install link")
 	}
 }
 

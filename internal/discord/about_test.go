@@ -42,6 +42,9 @@ func TestAboutEmbed(t *testing.T) {
 			t.Errorf("missing %q field", name)
 		}
 	}
+	if value, _ := embedField(embed, "Ask a question"); !strings.Contains(value, "/ask") {
+		t.Fatalf("ask field should name the /ask command: %q", value)
+	}
 	if value, _ := embedField(embed, "Opinions"); !strings.Contains(value, "gives a recommendation") {
 		t.Fatalf("opinions field should name curated guides: %q", value)
 	}

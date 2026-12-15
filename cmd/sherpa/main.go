@@ -175,12 +175,13 @@ func runBot() {
 		Settings:          ingestSettings,
 		Ingest:            ingestStatus,
 		Runtime: &admin.Runtime{
-			Version:   buildVersion,
-			Commit:    buildCommit,
-			BuildTime: builtAt,
-			StartedAt: started,
-			Discord:   bot.Connected,
-			InviteURL: bot.InviteLink,
+			Version:        buildVersion,
+			Commit:         buildCommit,
+			BuildTime:      builtAt,
+			StartedAt:      started,
+			Discord:        bot.Connected,
+			InviteURL:      bot.InviteLink,
+			UserInstallURL: bot.UserInstallLink,
 			Stats: func() admin.Stats {
 				stats := bot.Stats()
 				return admin.Stats{

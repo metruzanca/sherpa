@@ -64,6 +64,13 @@ type GuildAuthorizer interface {
 	GuildAccess(ctx context.Context, guildID string) (kb.GuildAccess, bool, error)
 }
 
+// GuildLister lists every authorized guild. User-installed commands in a DM
+// use it to find an authorized guild the invoking user belongs to, so the
+// guild's key and role allowlist still apply outside a guild context.
+type GuildLister interface {
+	ListGuilds(ctx context.Context) ([]kb.Guild, error)
+}
+
 // UserTracker records a use and the one-time beta notice.
 type UserTracker interface {
 	TrackUser(ctx context.Context, user kb.User) error
@@ -290,6 +297,14 @@ func (b *Bot) InviteLink() string {
 	return inviteLink(b.Session.State.User.ID)
 }
 
+// UserInstallLink returns the URL that installs the app to a user's account.
+func (b *Bot) UserInstallLink() string {
+	if b == nil || b.Session == nil || b.Session.State == nil || b.Session.State.User == nil {
+		return ""
+	}
+	return userInstallLink(b.Session.State.User.ID)
+}
+
 // Stats returns the in-memory counters shown in the admin UI.
 func (b *Bot) Stats() Stats {
 	if b == nil {
@@ -314,6 +329,7 @@ func (b *Bot) onReady(s *discordgo.Session, _ *discordgo.Ready) {
 	b.registerCommands(s)
 	if b.Config.StartupMessage {
 		fmt.Println("Invite Sherpa: ", inviteLink(s.State.User.ID))
+		fmt.Println("Install Sherpa as a user app: ", userInstallLink(s.State.User.ID))
 	}
 }
 
@@ -352,6 +368,58 @@ func (b *Bot) guildAccess(ctx context.Context, guildID string) (kb.GuildAccess, 
 		return kb.GuildAccess{}, false, nil
 	}
 	return access, true, nil
+}
+
+// userGuildAccess finds an authorized guild where a user is an allowed member.
+// User-installable commands used in a DM have no guild of their own, so they
+// borrow the first authorized guild that grants the user access. This keeps
+// the per-guild key and role gate intact instead of falling back to a global
+// key.
+func (b *Bot) userGuildAccess(ctx context.Context, s *discordgo.Session, userID string) (kb.GuildAccess, bool, error) {
+	lister, ok := b.Access.(GuildLister)
+	if !ok || strings.TrimSpace(userID) == "" {
+		return kb.GuildAccess{}, false, nil
+	}
+	guilds, err := lister.ListGuilds(ctx)
+	if err != nil {
+		return kb.GuildAccess{}, false, err
+	}
+	for _, guild := range guilds {
+		if err := ctx.Err(); err != nil {
+			return kb.GuildAccess{}, false, err
+		}
+		apiKey := strings.TrimSpace(guild.APIKey)
+		if apiKey == "" {
+			continue
+		}
+		member, err := b.memberForGuild(s, guild.ID, userID)
+		if err != nil || member == nil {
+			continue
+		}
+		allowed, err := b.memberAllowed(guild.ID, userID, member, guild.AllowedRoles)
+		if err != nil || !allowed {
+			continue
+		}
+		return kb.GuildAccess{
+			GuildID:      guild.ID,
+			Name:         guild.Name,
+			APIKey:       apiKey,
+			AllowedRoles: guild.AllowedRoles,
+		}, true, nil
+	}
+	return kb.GuildAccess{}, false, nil
+}
+
+func (b *Bot) memberForGuild(s *discordgo.Session, guildID, userID string) (*discordgo.Member, error) {
+	if s == nil {
+		return nil, fmt.Errorf("discord session is not configured")
+	}
+	if s.State != nil {
+		if cached, err := s.State.Member(guildID, userID); err == nil && cached != nil {
+			return cached, nil
+		}
+	}
+	return s.GuildMember(guildID, userID)
 }
 
 // memberAllowed checks the guild's role allowlist. The guild owner and members
@@ -737,21 +805,6 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 
-	query := retrievalQuery(prompt, referenced)
-	if b.Profile != nil {
-		query = b.Profile.ExpandAbbreviations(query)
-	}
-	factType := "mechanics"
-	if b.Profile != nil {
-		factType = b.Profile.DetectFactType(query)
-	}
-	resolvedPrompt := prompt
-	resolvedReply := replyText(referenced)
-	if b.Profile != nil {
-		resolvedPrompt = b.Profile.ExpandAbbreviations(resolvedPrompt)
-		resolvedReply = b.Profile.ExpandAbbreviations(resolvedReply)
-	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), b.Config.Timeout)
 	defer cancel()
 	ctx = llm.WithAPIKey(ctx, access.APIKey)
@@ -764,91 +817,28 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		go func() { historyCh <- b.replyHistory(s, m, referenced, botID) }()
 	}
 
-	var memoryStored userContext
-	var memoryLoaded bool
-	if b.Config.MemoryEnabled && b.Memory != nil {
-		// The stored turns feed the retrieval query, so this load cannot race
-		// the lookup. It is a local read, so the wait is negligible.
-		loadCtx, cancelLoad := context.WithTimeout(context.Background(), 2*time.Second)
-		memoryStored = b.loadUserContext(loadCtx, m.Author.ID, !replyToBot)
-		cancelLoad()
-		memoryLoaded = true
-	}
-
-	trace := &retrieve.Trace{}
-	// The agent asks for what it needs through the search tools. Only identity
-	// is resolved here, so the item, myth, and retired-page handling still runs
-	// before the model.
-	result, err := b.Retriever.Identify(ctx, query, factType, trace)
-	if err != nil {
-		b.errors.Add(1)
-		b.recordGuildError(m.GuildID, err)
-		log.Error("retrieval failed", "err", err, "guild", m.GuildID, "user", m.Author.ID, "channel", m.ChannelID, "message", m.ID, "link", link)
-		stopTyping()
-		b.reply(s, m, "I hit a problem looking that up. Try again in a moment.")
-		return
-	}
-	for _, warning := range result.Warnings {
-		log.Warn("retrieval warning", "warning", warning, "guild", m.GuildID, "channel", m.ChannelID, "message", m.ID, "link", link)
-	}
-	log.Debug("retrieval",
-		"guild", m.GuildID,
-		"channel", m.ChannelID,
-		"message", m.ID,
-		"link", link,
-		"fact_type", factType,
-		"facts", len(result.Facts),
-		"items", len(result.Items),
-		"guidance", len(result.Guidance),
-	)
-	retrievalDone := time.Now()
-	var history []agent.Turn
-	if historyCh != nil {
-		history = <-historyCh
-	}
-	var memory []string
-	if memoryLoaded {
-		memory = memoryStored.Facts
-		if history == nil && len(memoryStored.Turns) > 0 {
-			history = memoryTurns(memoryStored.Turns, m.Author.Username)
-		}
-	}
-
-	agentStart := time.Now()
-	response, err := b.Agent.Ask(ctx, agent.Request{
-		Prompt:            resolvedPrompt,
-		Author:            m.Author.Username,
-		UserID:            m.Author.ID,
-		Images:            images,
-		History:           history,
-		Memory:            memory,
-		Deprecated:        result.Deprecated,
-		Items:             result.Items,
-		Myth:              result.Myth,
-		GuidanceSuggested: result.GuidanceSuggested,
-		FactType:          factType,
-		AllowPrice:        factType == "prices",
-		ReplyToAuthor:     replyAuthor(referenced),
-		ReplyToText:       resolvedReply,
-		Now:               time.Now(),
+	answer := b.answer(ctx, answerRequest{
+		GuildID:       m.GuildID,
+		ChannelID:     m.ChannelID,
+		UserID:        m.Author.ID,
+		Username:      m.Author.Username,
+		Prompt:        prompt,
+		QueryText:     retrievalQuery(prompt, referenced),
+		Images:        images,
+		HistoryCh:     historyCh,
+		ReplyToAuthor: replyAuthor(referenced),
+		ReplyToText:   replyText(referenced),
+		SourceID:      m.ID,
+		Link:          link,
+		Start:         start,
 	})
-	agentDone := time.Now()
-	if err != nil {
+	if answer.Err != nil {
 		b.errors.Add(1)
-		b.recordGuildError(m.GuildID, err)
-		log.Error("answer failed",
-			"err", err,
-			"guild", m.GuildID,
-			"name", guildName(s, m.GuildID),
-			"user", m.Author.ID,
-			"channel", m.ChannelID,
-			"message", m.ID,
-			"link", link,
-			"retrieval", retrievalDone.Sub(start),
-			"agent", agentDone.Sub(agentStart),
-		)
+		b.recordGuildError(m.GuildID, answer.Err)
 		stopTyping()
-		if llm.IsKeyError(err) {
+		if answer.Stage == "retrieval" {
+			b.reply(s, m, "I hit a problem looking that up. Try again in a moment.")
+		} else if llm.IsKeyError(answer.Err) {
 			b.reply(s, m, b.keyErrorMessage())
 		} else {
 			b.reply(s, m, "I couldn't put an answer together just now. Try again in a moment.")
@@ -856,6 +846,7 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 
+	response := answer.Response
 	if strings.TrimSpace(response.Text) == "" {
 		b.errors.Add(1)
 		log.Warn("empty answer",
@@ -864,8 +855,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 			"channel", m.ChannelID,
 			"message", m.ID,
 			"link", link,
-			"retrieval", retrievalDone.Sub(start),
-			"agent", agentDone.Sub(agentStart),
+			"retrieval", answer.RetrievalTime,
+			"agent", answer.AgentTime,
 			"tool_calls", response.ToolCalls,
 		)
 		stopTyping()
@@ -875,10 +866,10 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	stopTyping()
 	last := b.reply(s, m, response.Text)
 	b.registerAnswer(s, m.GuildID, m.ChannelID, prompt, last)
-	b.saveTrace(m.GuildID, m.ChannelID, prompt, query, factType, result, trace, &response, last)
+	b.saveTrace(m.GuildID, m.ChannelID, prompt, answer.Query, answer.FactType, answer.Retrieval, answer.Trace, &response, last)
 	b.answered.Add(1)
 	b.clearGuildError(m.GuildID)
-	b.saveTurns(m, resolvedPrompt, response.Text)
+	b.saveTurns(m.GuildID, m.ChannelID, m.Author.ID, m.ID, answer.ResolvedPrompt, response.Text)
 
 	log.Info("answered",
 		"guild", m.GuildID,
@@ -888,12 +879,12 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"message", m.ID,
 		"link", link,
 		"kind", kind,
-		"fact_type", factType,
+		"fact_type", answer.FactType,
 		"searched", response.Searched,
 		"tool_events", len(response.ToolEvents),
-		"items", len(result.Items),
+		"items", len(answer.Retrieval.Items),
 		"tool_calls", response.ToolCalls,
-		"memory_facts", len(memory),
+		"memory_facts", answer.MemoryFacts,
 		"memory_writes", response.MemoryWrites,
 		"images", len(images),
 		"links", response.Links,
@@ -902,8 +893,8 @@ func (b *Bot) onMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 		"refusal_reason", response.RefusalReason,
 		"prompt_tokens", response.Usage.PromptTokens,
 		"completion_tokens", response.Usage.CompletionTokens,
-		"retrieval", retrievalDone.Sub(start),
-		"agent", agentDone.Sub(agentStart),
+		"retrieval", answer.RetrievalTime,
+		"agent", answer.AgentTime,
 		"latency", time.Since(start),
 	)
 }
@@ -1050,8 +1041,8 @@ func memoryTurns(turns []kb.UserTurn, username string) []agent.Turn {
 
 // saveTurns stores the exchange in the background. Storage failures never
 // delay or fail the reply.
-func (b *Bot) saveTurns(m *discordgo.MessageCreate, prompt, answer string) {
-	if !b.Config.MemoryEnabled || b.Memory == nil || m == nil || m.Author == nil {
+func (b *Bot) saveTurns(guildID, channelID, userID, sourceID, prompt, answer string) {
+	if !b.Config.MemoryEnabled || b.Memory == nil || strings.TrimSpace(userID) == "" {
 		return
 	}
 	limits := kb.TurnLimits{
@@ -1062,22 +1053,22 @@ func (b *Bot) saveTurns(m *discordgo.MessageCreate, prompt, answer string) {
 	user := kb.UserTurn{
 		Role:            "user",
 		Content:         prompt,
-		SourceMessageID: m.ID,
-		GuildID:         m.GuildID,
-		ChannelID:       m.ChannelID,
+		SourceMessageID: sourceID,
+		GuildID:         guildID,
+		ChannelID:       channelID,
 	}
 	assistant := kb.UserTurn{
 		Role:            "assistant",
 		Content:         answer,
-		SourceMessageID: m.ID,
-		GuildID:         m.GuildID,
-		ChannelID:       m.ChannelID,
+		SourceMessageID: sourceID,
+		GuildID:         guildID,
+		ChannelID:       channelID,
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		if err := b.storeTurns(ctx, m.Author.ID, user, assistant, limits); err != nil {
-			log.Error("cannot store conversation turns", "err", err, "user", m.Author.ID, "guild", m.GuildID)
+		if err := b.storeTurns(ctx, userID, user, assistant, limits); err != nil {
+			log.Error("cannot store conversation turns", "err", err, "user", userID, "guild", guildID)
 		}
 	}()
 }
@@ -1369,6 +1360,11 @@ const invitePermissions = discordgo.PermissionViewChannel |
 func inviteLink(botID string) string {
 	return "https://discord.com/oauth2/authorize?client_id=" + botID +
 		"&scope=bot%20applications.commands&permissions=" + fmt.Sprint(invitePermissions)
+}
+
+func userInstallLink(botID string) string {
+	return "https://discord.com/oauth2/authorize?client_id=" + botID +
+		"&integration_type=1&scope=applications.commands"
 }
 
 type rateLimiter struct {

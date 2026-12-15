@@ -13,7 +13,7 @@ import (
 const memoryCommandName = "memory"
 
 func memoryCommand() *discordgo.ApplicationCommand {
-	return &discordgo.ApplicationCommand{
+	return guildCommand(&discordgo.ApplicationCommand{
 		Name:        memoryCommandName,
 		Description: "View or clear what the bot remembers about you",
 		Options: []*discordgo.ApplicationCommandOption{
@@ -28,7 +28,7 @@ func memoryCommand() *discordgo.ApplicationCommand {
 				},
 			},
 		},
-	}
+	})
 }
 
 func (b *Bot) handleMemory(s *discordgo.Session, i *discordgo.InteractionCreate) {

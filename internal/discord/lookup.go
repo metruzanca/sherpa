@@ -18,7 +18,7 @@ const lookupCommandName = "lookup"
 var effectMarkupPattern = regexp.MustCompile(`<[^>]+>`)
 
 func lookupCommand() *discordgo.ApplicationCommand {
-	return &discordgo.ApplicationCommand{
+	return guildCommand(&discordgo.ApplicationCommand{
 		Name:        lookupCommandName,
 		Description: "Look up Warframe item stats",
 		Options: []*discordgo.ApplicationCommandOption{
@@ -30,7 +30,7 @@ func lookupCommand() *discordgo.ApplicationCommand {
 				Autocomplete: true,
 			},
 		},
-	}
+	})
 }
 
 func (b *Bot) registerCommands(s *discordgo.Session) {
@@ -40,7 +40,13 @@ func (b *Bot) registerCommands(s *discordgo.Session) {
 		return
 	}
 	guildID := strings.TrimSpace(b.Config.CommandGuildID)
-	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guildID, []*discordgo.ApplicationCommand{lookupCommand(), aboutCommand(), memoryCommand()}); err != nil {
+	commands := commandsForScope([]*discordgo.ApplicationCommand{
+		lookupCommand(),
+		aboutCommand(),
+		memoryCommand(),
+		askCommand(),
+	}, guildID)
+	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, guildID, commands); err != nil {
 		log.Error("cannot register slash commands", "err", err, "guild", guildID)
 		return
 	}
@@ -64,11 +70,30 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 
-	accessCtx, cancelAccess := context.WithTimeout(context.Background(), 2*time.Second)
-	access, ok, err := b.guildAccess(accessCtx, i.GuildID)
-	cancelAccess()
-	if err != nil {
-		log.Error("cannot check guild access", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
+	command := i.ApplicationCommandData().Name
+	guildID := i.GuildID
+	userAccessVerified := false
+	var access kb.GuildAccess
+	var ok bool
+	var err error
+	if command == askCommandName && i.Type == discordgo.InteractionApplicationCommand && strings.TrimSpace(i.GuildID) == "" {
+		accessCtx, cancelAccess := context.WithTimeout(context.Background(), 3*time.Second)
+		access, ok, err = b.userGuildAccess(accessCtx, s, interactionUserID(i))
+		cancelAccess()
+		if err != nil {
+			log.Error("cannot check user app access", "err", err, "channel", i.ChannelID, "user", interactionUserID(i))
+		}
+		if ok {
+			guildID = access.GuildID
+			userAccessVerified = true
+		}
+	} else {
+		accessCtx, cancelAccess := context.WithTimeout(context.Background(), 2*time.Second)
+		access, ok, err = b.guildAccess(accessCtx, i.GuildID)
+		cancelAccess()
+		if err != nil {
+			log.Error("cannot check guild access", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
+		}
 	}
 	if !ok {
 		if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
@@ -81,22 +106,21 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 			"name", guildName(s, i.GuildID),
 			"user", interactionUserID(i),
 			"channel", i.ChannelID,
-			"command", i.ApplicationCommandData().Name,
+			"command", command,
 		)
-		b.respondInteractionError(s, i, b.denialMessage())
+		message := b.denialMessage()
+		if strings.TrimSpace(i.GuildID) == "" {
+			message = b.userDenialMessage()
+		}
+		b.respondInteractionError(s, i, message)
 		return
-	}
-
-	command := ""
-	if i.Type == discordgo.InteractionApplicationCommand {
-		command = i.ApplicationCommandData().Name
 	}
 
 	// /about describes the bot without touching guild role data, so it skips the
 	// role allowlist. It still requires an authorized guild and key.
 	if command == aboutCommandName {
 		useCtx, cancelUse := context.WithTimeout(context.Background(), 2*time.Second)
-		notice := b.trackUse(useCtx, i.GuildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
+		notice := b.trackUse(useCtx, guildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
 		cancelUse()
 		b.handleAbout(s, i)
 		if notice {
@@ -105,31 +129,33 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 
-	allowed, err := b.memberAllowed(i.GuildID, interactionUserID(i), i.Member, access.AllowedRoles)
-	if err != nil {
-		log.Error("cannot check member roles", "err", err, "guild", i.GuildID, "user", interactionUserID(i))
-		allowed = false
-	}
-	if !allowed {
-		if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
-			b.respondAutocomplete(s, i, nil)
+	if !userAccessVerified {
+		allowed, err := b.memberAllowed(guildID, interactionUserID(i), i.Member, access.AllowedRoles)
+		if err != nil {
+			log.Error("cannot check member roles", "err", err, "guild", guildID, "user", interactionUserID(i))
+			allowed = false
+		}
+		if !allowed {
+			if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
+				b.respondAutocomplete(s, i, nil)
+				return
+			}
+			b.denied.Add(1)
+			log.Info("denied member role command",
+				"guild", guildID,
+				"name", guildName(s, guildID),
+				"user", interactionUserID(i),
+				"channel", i.ChannelID,
+				"command", command,
+			)
+			b.respondInteractionError(s, i, roleDenialMessage)
 			return
 		}
-		b.denied.Add(1)
-		log.Info("denied member role command",
-			"guild", i.GuildID,
-			"name", guildName(s, i.GuildID),
-			"user", interactionUserID(i),
-			"channel", i.ChannelID,
-			"command", i.ApplicationCommandData().Name,
-		)
-		b.respondInteractionError(s, i, roleDenialMessage)
-		return
 	}
 
 	if command == memoryCommandName {
 		useCtx, cancelUse := context.WithTimeout(context.Background(), 2*time.Second)
-		notice := b.trackUse(useCtx, i.GuildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
+		notice := b.trackUse(useCtx, guildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
 		cancelUse()
 		b.handleMemory(s, i)
 		if notice {
@@ -139,7 +165,7 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 	}
 
 	if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
-		if i.ApplicationCommandData().Name == lookupCommandName {
+		if command == lookupCommandName {
 			// Autocomplete fires on every keystroke. The database has a single
 			// connection, so light throttling keeps one fast typist from
 			// starving answer lookups for everyone else.
@@ -152,12 +178,16 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 
+	if command == askCommandName {
+		b.handleAsk(s, i, access, guildID)
+		return
+	}
 	if command != lookupCommandName {
 		return
 	}
 	if !allow(b.command, interactionUserID(i)) {
 		log.Debug("lookup rate limited",
-			"guild", i.GuildID,
+			"guild", guildID,
 			"user", interactionUserID(i),
 			"channel", i.ChannelID,
 		)
@@ -165,7 +195,7 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 	useCtx, cancelUse := context.WithTimeout(context.Background(), 2*time.Second)
-	notice := b.trackUse(useCtx, i.GuildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
+	notice := b.trackUse(useCtx, guildID, interactionUserID(i), interactionUserName(i), interactionDisplayName(i))
 	cancelUse()
 	b.handleLookup(s, i)
 	if notice {
