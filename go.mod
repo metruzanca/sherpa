@@ -6,8 +6,8 @@ require (
 	github.com/bwmarrin/discordgo v0.29.0
 	github.com/charmbracelet/log v0.4.2
 	github.com/joho/godotenv v1.5.1
-	github.com/metruzanca/cathedral v0.0.0
-	github.com/metruzanca/gothic v0.5.1-0.20261213175936-9c7067b1c1ff
+	github.com/metruzanca/cathedral v0.0.0-20261215060027-202f307ba108
+	github.com/metruzanca/gothic v0.6.0
 	github.com/metruzanca/gothic/browser v0.1.0
 	github.com/spf13/viper v1.21.0
 	golang.org/x/net v0.63.0
@@ -54,5 +54,3 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
-
-replace github.com/metruzanca/cathedral => ../cathedral
