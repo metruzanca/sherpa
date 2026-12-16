@@ -285,7 +285,7 @@ func loginModel(r *http.Request, username, message string) Model {
 func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, status int, model Model) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	if err := gothic.WriteDocument(w, r, s.doc, App(model)); err != nil {
+	if err := gothic.WriteDocument(w, r, s.doc, model.View()); err != nil {
 		log.Error("admin render failed", "err", err)
 	}
 }

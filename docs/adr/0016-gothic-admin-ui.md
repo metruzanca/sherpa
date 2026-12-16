@@ -8,7 +8,7 @@ The signed `sherpa_admin` cookie session, the password-derived signing key, logi
 
 The gothic dependency is pinned to a published pseudo-version after `v0.5.0`. The released `v0.5.0` does not include page-scoped loaders or `RegisterComponentLoaders`, and this UI depends on both. Generated Go and JavaScript are committed beside `app.gth`, so the Docker build does not run the gothic compiler. Do not point the module at `~/dev/gothic` with a `replace`: Railway builds the pushed repository and cannot see a local path.
 
-Two gothic limits shape the code. Route links are only supported in the App view, so page-to-page links inside components are ordinary anchors and perform a full page load. A selector named `Error` is lowered to JavaScript `.message`, so admin models use `Failure` for user-visible errors.
+Two gothic limits shape the code. Route links are only supported in the root view, so page-to-page links inside components are ordinary anchors and perform a full page load. A selector named `Error` is lowered to JavaScript `.message`, so admin models use `Failure` for user-visible errors.
 
 The cost is a larger client bundle and a framework pin that must be regenerated when upgraded. The benefit is one source file for the UI, typed procedures instead of form handlers, server-rendered deep links, and no more template duplication.
 

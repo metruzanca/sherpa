@@ -54,6 +54,8 @@ github.com/metruzanca/cathedral v0.0.0-20261215060027-202f307ba108 h1:X9lNUkRNH8
 github.com/metruzanca/cathedral v0.0.0-20261215060027-202f307ba108/go.mod h1:zdCZC4roMf/oTl3IpJHgJXt2P4QagaVKuVNkhHDLfK4=
 github.com/metruzanca/gothic v0.6.0 h1:vsyQBRXbhcJseIpUR8pF/20Suw551A9ZSulsD+YjeeU=
 github.com/metruzanca/gothic v0.6.0/go.mod h1:XI9Z3ckEkiXSeEtu/Em0W3AIyMjv0BdgsN4Xqm2HPVo=
+github.com/metruzanca/gothic v0.6.1-0.20261216155753-76e606fe8084 h1:Llopb3r3wf6RYc3Oy2r6N20et4znSJpEgEc0NlL7ZDU=
+github.com/metruzanca/gothic v0.6.1-0.20261216155753-76e606fe8084/go.mod h1:XI9Z3ckEkiXSeEtu/Em0W3AIyMjv0BdgsN4Xqm2HPVo=
 github.com/metruzanca/gothic/browser v0.1.0 h1:Z6QRzLMCHfPjqUrlyzX5ujmV2Kn4NGMqoZUEEQL9KTw=
 github.com/metruzanca/gothic/browser v0.1.0/go.mod h1:e6uMHcjR27jczK2+iYCO9Tpl0anbg0RYCKBHHFRISYk=
 github.com/muesli/termenv v0.16.0 h1:S5AlUN9dENB57rsbnkPyfdGuWIlkmzJjbFf0Tf5FWUc=
