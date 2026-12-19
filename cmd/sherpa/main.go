@@ -1549,14 +1549,11 @@ func runBackup(args []string) {
 	}
 	defer store.Close()
 
-	info, err := backup.Create(context.Background(), store, *dir)
+	info, err := backup.Snapshot(context.Background(), store, *dir, config.Int("BACKUP_KEEP"))
 	if err != nil {
 		log.Fatal("backup failed", "err", err)
 	}
 	log.Info("backup written", "path", info.Path)
-	if err := backup.Prune(*dir, config.Int("BACKUP_KEEP")); err != nil {
-		log.Warn("cannot prune backups", "err", err)
-	}
 }
 
 func startBackups(ctx context.Context, store *kb.Store) {
@@ -1565,6 +1562,9 @@ func startBackups(ctx context.Context, store *kb.Store) {
 		return
 	}
 	keep := config.Int("BACKUP_KEEP")
+	if err := backup.Prune(dir, keep); err != nil {
+		log.Warn("cannot prune backups", "err", err)
+	}
 	go func() {
 		ticker := time.NewTicker(24 * time.Hour)
 		defer ticker.Stop()
@@ -1573,15 +1573,12 @@ func startBackups(ctx context.Context, store *kb.Store) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				info, err := backup.Create(ctx, store, dir)
+				info, err := backup.Snapshot(ctx, store, dir, keep)
 				if err != nil {
 					log.Error("scheduled backup failed", "err", err)
 					continue
 				}
 				log.Info("scheduled backup written", "path", info.Path)
-				if err := backup.Prune(dir, keep); err != nil {
-					log.Warn("cannot prune backups", "err", err)
-				}
 			}
 		}
 	}()

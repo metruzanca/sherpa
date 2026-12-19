@@ -104,7 +104,7 @@ func setDefaults() {
 	viper.SetDefault("INGEST_CHANGES_LOOKBACK_DAYS", 7)
 
 	viper.SetDefault("BACKUP_DIR", "./data/backups")
-	viper.SetDefault("BACKUP_KEEP", 7)
+	viper.SetDefault("BACKUP_KEEP", 3)
 }
 
 // String returns a trimmed environment string.

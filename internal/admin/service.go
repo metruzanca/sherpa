@@ -405,15 +405,10 @@ func (s *Server) backupNow(ctx context.Context) (StatusData, error) {
 	if s.backupDir == "" {
 		return StatusData{}, gothic.BadRequest("Backups are disabled: BACKUP_DIR is empty.")
 	}
-	info, err := backup.Create(ctx, s.store, s.backupDir)
+	info, err := backup.Snapshot(ctx, s.store, s.backupDir, s.backupKeep)
 	if err != nil {
 		log.Error("admin backup failed", "err", err)
 		return StatusData{}, gothic.Internal("Backup failed. Check the logs.", err)
-	}
-	if s.backupKeep > 0 {
-		if err := backup.Prune(s.backupDir, s.backupKeep); err != nil {
-			log.Warn("admin backup prune failed", "err", err)
-		}
 	}
 	log.Info("admin backup written", "path", info.Path, "size", info.Size)
 	return s.loadStatus(ctx)
