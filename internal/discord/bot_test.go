@@ -735,6 +735,20 @@ func TestStoreTurns(t *testing.T) {
 	}
 }
 
+func TestAnswerReactions(t *testing.T) {
+	link := messageLink(testGuildID, "chan", "123456789012345678")
+	got := answerReactions(true, link)
+	if len(got) != 3 || got[0] != traceEmoji || got[1] != thumbsUp || got[2] != thumbsDown {
+		t.Fatalf("unexpected reactions: %v", got)
+	}
+	if got := answerReactions(false, link); len(got) != 1 || got[0] != traceEmoji {
+		t.Fatalf("ratings off should seed only the trace: %v", got)
+	}
+	if got := answerReactions(true, ""); len(got) != 1 || got[0] != traceEmoji {
+		t.Fatalf("missing link should seed only the trace: %v", got)
+	}
+}
+
 func TestRatingVote(t *testing.T) {
 	tests := []struct {
 		name string

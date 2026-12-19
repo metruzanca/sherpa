@@ -1118,24 +1118,21 @@ const (
 )
 
 // registerAnswer seeds the reaction menu and, when ratings are enabled, stores
-// the answer so votes can be recorded. The trace reaction works without
-// ratings, so the seed and the rating record are separate steps.
+// the answer so votes can be recorded. The reaction seed does not depend on
+// the rating record, so a storage failure still leaves the vote controls
+// visible.
 func (b *Bot) registerAnswer(s *discordgo.Session, guildID, channelID, question string, message *discordgo.Message) {
 	if message == nil || message.ID == "" {
 		return
 	}
-	emojis := []string{traceEmoji}
-	if b.Config.RatingsEnabled && b.Ratings != nil {
-		link := messageLink(guildID, channelID, message.ID)
-		if link != "" {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link, question, normalizeChatLinks(message.Content))
-			cancel()
-			if err != nil {
-				log.Error("cannot record answer for rating", "err", err, "guild", guildID, "channel", channelID, "message", message.ID, "link", link)
-			} else {
-				emojis = append(emojis, thumbsUp, thumbsDown)
-			}
+	link := messageLink(guildID, channelID, message.ID)
+	emojis := answerReactions(b.Config.RatingsEnabled && b.Ratings != nil, link)
+	if b.Config.RatingsEnabled && b.Ratings != nil && link != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		err := b.Ratings.RecordAnswer(ctx, message.ID, guildID, channelID, link, question, normalizeChatLinks(message.Content))
+		cancel()
+		if err != nil {
+			log.Error("cannot record answer for rating", "err", err, "guild", guildID, "channel", channelID, "message", message.ID, "link", link)
 		}
 	}
 	go func() {
@@ -1183,6 +1180,16 @@ func (b *Bot) onReactionAdd(s *discordgo.Session, r *discordgo.MessageReactionAd
 			log.Info("answer rated", "message", messageID, "vote", vote, "guild", guildID, "user", userID)
 		}
 	}()
+}
+
+// answerReactions returns the reactions seeded on an answer message. The vote
+// reactions need an answer link so a vote can be tied back to the message.
+func answerReactions(ratingsEnabled bool, link string) []string {
+	emojis := []string{traceEmoji}
+	if ratingsEnabled && link != "" {
+		emojis = append(emojis, thumbsUp, thumbsDown)
+	}
+	return emojis
 }
 
 func ratingVote(name string) string {
