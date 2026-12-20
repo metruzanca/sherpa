@@ -12,7 +12,7 @@ Every change follows one loop. Do not commit or push before it is green locally.
 2. `go build ./...`, `go test ./...`, `go vet ./...`.
 3. `go run ./cmd/sherpa ingest`.
 4. `go run ./cmd/sherpa eval -changed main -strict`.
-5. Commit with a conventional commit.
+5. Commit with a conventional commit, then push straight to `main`.
 
 An answer or retrieval change starts from a failing eval case: add or update the case, watch it fail, then make it pass. The eval is the spec for this repo.
 
