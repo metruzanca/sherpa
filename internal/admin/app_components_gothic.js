@@ -15,7 +15,6 @@ function readComponentState(root) {
 const SaveGuild = (args) => rpc("SaveGuild", args);
 const DeleteGuild = (args) => rpc("DeleteGuild", args);
 const TestGuildKey = (args) => rpc("TestGuildKey", args);
-const BackupNow = () => rpc("BackupNow");
 const ForgetUser = (...args) => rpc("ForgetUser", ...args);
 const ForgetMemoryFact = (...args) => rpc("ForgetMemoryFact", ...args);
 const ResolveRating = (args) => rpc("ResolveRating", args);
@@ -464,7 +463,7 @@ export function createGuildsPage(id) {
   return wrapper;
 }
 
-const INITIAL_StatusPage = {"Version":"","Commit":"","BuildTime":"","Uptime":"","DiscordOK":false,"Answered":0,"Errors":0,"Denied":0,"QueueDrops":0,"DatabaseOK":false,"DatabaseError":"","Documents":0,"Chunks":0,"ItemVersion":"","ItemDataVersion":0,"ItemFetched":"","ItemItems":0,"Runs":[],"Sources":[],"Backups":[],"LastBackup":"","HasBackup":false,"Warnings":[],"Notices":[],"BetaMode":false,"VectorSearch":false,"ItemsSync":false,"ChatModel":"","EmbeddingModel":"","BackupDir":"","BackupKeep":0,"Message":"","Failure":"","BackingUp":false,"SessionExpired":false};
+const INITIAL_StatusPage = {"Version":"","Commit":"","BuildTime":"","Uptime":"","DiscordOK":false,"Answered":0,"Errors":0,"Denied":0,"QueueDrops":0,"DatabaseOK":false,"DatabaseError":"","Documents":0,"Chunks":0,"ItemVersion":"","ItemDataVersion":0,"ItemFetched":"","ItemItems":0,"Runs":[],"Sources":[],"Warnings":[],"Notices":[],"BetaMode":false,"VectorSearch":false,"ItemsSync":false,"ChatModel":"","EmbeddingModel":"","Failure":"","SessionExpired":false};
 
 export function mountStatusPage(root, __gothicParentDispatch) {
   const saved = readComponentState(root);
@@ -475,33 +474,15 @@ export function mountStatusPage(root, __gothicParentDispatch) {
   function emit(msg) {
     if (__gothicParentDispatch && msg != null) __gothicParentDispatch(msg);
   }
-  onLocal(root, "0", "click", (event) => dispatch({tag: "BackupClicked"}));
   function render(model) {
-    attrLocal(root, "0", model.BackingUp);
     ifBlockLocal(root, "0",
-      model.BackingUp,
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:0:open"));
-    frag.appendChild(document.createTextNode(String("Backing up...")));
-    frag.appendChild(document.createComment("g:text:0:close"));
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:1:open"));
-    frag.appendChild(document.createTextNode(String("Back up now")));
-    frag.appendChild(document.createComment("g:text:1:close"));
-    return frag; },
-      (region) => {   textLocal(region, "0", "Backing up...");
-   },
-      (region) => {   textLocal(region, "1", "Back up now");
-   });
-    ifBlockLocal(root, "1",
       model.SessionExpired,
       () => { const frag = document.createDocumentFragment();
       const e0 = document.createElement("p");
       e0.setAttribute("class", "error");
-      e0.appendChild(document.createComment("g:text:2:open"));
+      e0.appendChild(document.createComment("g:text:0:open"));
       e0.appendChild(document.createTextNode(String(("Session expired."))));
-      e0.appendChild(document.createComment("g:text:2:close"));
+      e0.appendChild(document.createComment("g:text:0:close"));
       const e1 = document.createElement("a");
       e1.setAttribute("href", "/admin/login");
       e1.appendChild(document.createTextNode("Log in again"));
@@ -511,365 +492,311 @@ export function mountStatusPage(root, __gothicParentDispatch) {
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   textLocal(region, "2", ("Session expired."));
+      (region) => {   textLocal(region, "0", ("Session expired."));
    },
       (region) => {  });
-    ifBlockLocal(root, "2",
+    ifBlockLocal(root, "1",
       model.Failure != "",
       () => { const frag = document.createDocumentFragment();
       const e2 = document.createElement("p");
       e2.setAttribute("class", "error");
-      e2.appendChild(document.createComment("g:text:3:open"));
+      e2.appendChild(document.createComment("g:text:1:open"));
       e2.appendChild(document.createTextNode(String(model.Failure)));
-      e2.appendChild(document.createComment("g:text:3:close"));
+      e2.appendChild(document.createComment("g:text:1:close"));
     frag.appendChild(e2);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
-      (region) => {   textLocal(region, "3", model.Failure);
+      (region) => {   textLocal(region, "1", model.Failure);
    },
       (region) => {  });
-    ifBlockLocal(root, "3",
-      model.Message != "",
-      () => { const frag = document.createDocumentFragment();
-      const e3 = document.createElement("p");
-      e3.setAttribute("class", "flash");
-      e3.appendChild(document.createComment("g:text:4:open"));
-      e3.appendChild(document.createTextNode(String(model.Message)));
-      e3.appendChild(document.createComment("g:text:4:close"));
-    frag.appendChild(e3);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    return frag; },
-      (region) => {   textLocal(region, "4", model.Message);
-   },
-      (region) => {  });
-    ifBlockLocal(root, "4",
+    ifBlockLocal(root, "2",
       !model.SessionExpired,
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:if:5:open"));
-    frag.appendChild(document.createComment("g:if:5:close"));
+    frag.appendChild(document.createComment("g:if:3:open"));
+    frag.appendChild(document.createComment("g:if:3:close"));
     frag.appendChild(document.createComment("g:each:1:open"));
     frag.appendChild(document.createComment("g:each:1:close"));
+      const e4 = document.createElement("div");
+      e4.setAttribute("class", "stat-grid");
       const e5 = document.createElement("div");
-      e5.setAttribute("class", "stat-grid");
+      e5.setAttribute("class", "stat");
       const e6 = document.createElement("div");
-      e6.setAttribute("class", "stat");
-      const e7 = document.createElement("div");
-      e7.setAttribute("class", "label");
-      e7.appendChild(document.createTextNode("Database"));
-      e6.appendChild(e7);
-      const e8 = document.createElement("div");
-      e8.setAttribute("class", "value");
-      e8.appendChild(document.createComment("g:if:6:open"));
-      e8.appendChild(document.createComment("g:if:6:close"));
-      e6.appendChild(e8);
-      e6.appendChild(document.createComment("g:if:7:open"));
-      e6.appendChild(document.createComment("g:if:7:close"));
+      e6.setAttribute("class", "label");
+      e6.appendChild(document.createTextNode("Database"));
       e5.appendChild(e6);
+      const e7 = document.createElement("div");
+      e7.setAttribute("class", "value");
+      e7.appendChild(document.createComment("g:if:4:open"));
+      e7.appendChild(document.createComment("g:if:4:close"));
+      e5.appendChild(e7);
+      e5.appendChild(document.createComment("g:if:5:open"));
+      e5.appendChild(document.createComment("g:if:5:close"));
+      e4.appendChild(e5);
+      const e9 = document.createElement("div");
+      e9.setAttribute("class", "stat");
       const e10 = document.createElement("div");
-      e10.setAttribute("class", "stat");
+      e10.setAttribute("class", "label");
+      e10.appendChild(document.createTextNode("Discord gateway"));
+      e9.appendChild(e10);
       const e11 = document.createElement("div");
-      e11.setAttribute("class", "label");
-      e11.appendChild(document.createTextNode("Discord gateway"));
-      e10.appendChild(e11);
+      e11.setAttribute("class", "value");
+      e11.appendChild(document.createComment("g:if:6:open"));
+      e11.appendChild(document.createComment("g:if:6:close"));
+      e9.appendChild(e11);
+      e4.appendChild(e9);
       const e12 = document.createElement("div");
-      e12.setAttribute("class", "value");
-      e12.appendChild(document.createComment("g:if:8:open"));
-      e12.appendChild(document.createComment("g:if:8:close"));
-      e10.appendChild(e12);
-      e5.appendChild(e10);
+      e12.setAttribute("class", "stat");
       const e13 = document.createElement("div");
-      e13.setAttribute("class", "stat");
+      e13.setAttribute("class", "label");
+      e13.appendChild(document.createTextNode("Uptime"));
+      e12.appendChild(e13);
       const e14 = document.createElement("div");
-      e14.setAttribute("class", "label");
-      e14.appendChild(document.createTextNode("Uptime"));
-      e13.appendChild(e14);
+      e14.setAttribute("class", "value");
+      e14.appendChild(document.createComment("g:text:7:open"));
+      e14.appendChild(document.createTextNode(String(model.Uptime)));
+      e14.appendChild(document.createComment("g:text:7:close"));
+      e12.appendChild(e14);
+      e4.appendChild(e12);
       const e15 = document.createElement("div");
-      e15.setAttribute("class", "value");
-      e15.appendChild(document.createComment("g:text:10:open"));
-      e15.appendChild(document.createTextNode(String(model.Uptime)));
-      e15.appendChild(document.createComment("g:text:10:close"));
-      e13.appendChild(e15);
-      e5.appendChild(e13);
+      e15.setAttribute("class", "stat");
       const e16 = document.createElement("div");
-      e16.setAttribute("class", "stat");
+      e16.setAttribute("class", "label");
+      e16.appendChild(document.createTextNode("Answers"));
+      e15.appendChild(e16);
       const e17 = document.createElement("div");
-      e17.setAttribute("class", "label");
-      e17.appendChild(document.createTextNode("Answers"));
-      e16.appendChild(e17);
+      e17.setAttribute("class", "value");
+      e17.appendChild(document.createComment("g:text:8:open"));
+      e17.appendChild(document.createTextNode(String(model.Answered)));
+      e17.appendChild(document.createComment("g:text:8:close"));
+      e15.appendChild(e17);
       const e18 = document.createElement("div");
-      e18.setAttribute("class", "value");
-      e18.appendChild(document.createComment("g:text:11:open"));
-      e18.appendChild(document.createTextNode(String(model.Answered)));
-      e18.appendChild(document.createComment("g:text:11:close"));
-      e16.appendChild(e18);
+      e18.setAttribute("class", "muted");
+      e18.appendChild(document.createTextNode("since restart"));
+      e15.appendChild(e18);
+      e4.appendChild(e15);
       const e19 = document.createElement("div");
-      e19.setAttribute("class", "muted");
-      e19.appendChild(document.createTextNode("since restart"));
-      e16.appendChild(e19);
-      e5.appendChild(e16);
+      e19.setAttribute("class", "stat");
       const e20 = document.createElement("div");
-      e20.setAttribute("class", "stat");
+      e20.setAttribute("class", "label");
+      e20.appendChild(document.createTextNode("Errors"));
+      e19.appendChild(e20);
       const e21 = document.createElement("div");
-      e21.setAttribute("class", "label");
-      e21.appendChild(document.createTextNode("Errors"));
-      e20.appendChild(e21);
+      e21.setAttribute("class", "value");
+      e21.appendChild(document.createComment("g:text:9:open"));
+      e21.appendChild(document.createTextNode(String(model.Errors)));
+      e21.appendChild(document.createComment("g:text:9:close"));
+      e19.appendChild(e21);
       const e22 = document.createElement("div");
-      e22.setAttribute("class", "value");
-      e22.appendChild(document.createComment("g:text:12:open"));
-      e22.appendChild(document.createTextNode(String(model.Errors)));
-      e22.appendChild(document.createComment("g:text:12:close"));
-      e20.appendChild(e22);
+      e22.setAttribute("class", "muted");
+      e22.appendChild(document.createTextNode("since restart"));
+      e19.appendChild(e22);
+      e4.appendChild(e19);
       const e23 = document.createElement("div");
-      e23.setAttribute("class", "muted");
-      e23.appendChild(document.createTextNode("since restart"));
-      e20.appendChild(e23);
-      e5.appendChild(e20);
+      e23.setAttribute("class", "stat");
       const e24 = document.createElement("div");
-      e24.setAttribute("class", "stat");
+      e24.setAttribute("class", "label");
+      e24.appendChild(document.createTextNode("Denials"));
+      e23.appendChild(e24);
       const e25 = document.createElement("div");
-      e25.setAttribute("class", "label");
-      e25.appendChild(document.createTextNode("Denials"));
-      e24.appendChild(e25);
+      e25.setAttribute("class", "value");
+      e25.appendChild(document.createComment("g:text:10:open"));
+      e25.appendChild(document.createTextNode(String(model.Denied)));
+      e25.appendChild(document.createComment("g:text:10:close"));
+      e23.appendChild(e25);
       const e26 = document.createElement("div");
-      e26.setAttribute("class", "value");
-      e26.appendChild(document.createComment("g:text:13:open"));
-      e26.appendChild(document.createTextNode(String(model.Denied)));
-      e26.appendChild(document.createComment("g:text:13:close"));
-      e24.appendChild(e26);
+      e26.setAttribute("class", "muted");
+      e26.appendChild(document.createTextNode("since restart"));
+      e23.appendChild(e26);
+      e4.appendChild(e23);
       const e27 = document.createElement("div");
-      e27.setAttribute("class", "muted");
-      e27.appendChild(document.createTextNode("since restart"));
-      e24.appendChild(e27);
-      e5.appendChild(e24);
+      e27.setAttribute("class", "stat");
       const e28 = document.createElement("div");
-      e28.setAttribute("class", "stat");
+      e28.setAttribute("class", "label");
+      e28.appendChild(document.createTextNode("Queue drops"));
+      e27.appendChild(e28);
       const e29 = document.createElement("div");
-      e29.setAttribute("class", "label");
-      e29.appendChild(document.createTextNode("Queue drops"));
-      e28.appendChild(e29);
+      e29.setAttribute("class", "value");
+      e29.appendChild(document.createComment("g:text:11:open"));
+      e29.appendChild(document.createTextNode(String(model.QueueDrops)));
+      e29.appendChild(document.createComment("g:text:11:close"));
+      e27.appendChild(e29);
       const e30 = document.createElement("div");
-      e30.setAttribute("class", "value");
-      e30.appendChild(document.createComment("g:text:14:open"));
-      e30.appendChild(document.createTextNode(String(model.QueueDrops)));
-      e30.appendChild(document.createComment("g:text:14:close"));
-      e28.appendChild(e30);
+      e30.setAttribute("class", "muted");
+      e30.appendChild(document.createTextNode("since restart"));
+      e27.appendChild(e30);
+      e4.appendChild(e27);
+    frag.appendChild(e4);
       const e31 = document.createElement("div");
-      e31.setAttribute("class", "muted");
-      e31.appendChild(document.createTextNode("since restart"));
-      e28.appendChild(e31);
-      e5.appendChild(e28);
-    frag.appendChild(e5);
-      const e32 = document.createElement("div");
-      e32.setAttribute("class", "card");
-      const e33 = document.createElement("h2");
-      e33.appendChild(document.createTextNode("Knowledge base"));
-      e32.appendChild(e33);
-      const e34 = document.createElement("dl");
-      e34.setAttribute("class", "facts");
-      const e35 = document.createElement("div");
-      const e36 = document.createElement("dt");
-      e36.appendChild(document.createTextNode("Active documents"));
-      e35.appendChild(e36);
-      const e37 = document.createElement("dd");
-      e37.appendChild(document.createComment("g:text:15:open"));
-      e37.appendChild(document.createTextNode(String(model.Documents)));
-      e37.appendChild(document.createComment("g:text:15:close"));
-      e35.appendChild(e37);
+      e31.setAttribute("class", "card");
+      const e32 = document.createElement("h2");
+      e32.appendChild(document.createTextNode("Knowledge base"));
+      e31.appendChild(e32);
+      const e33 = document.createElement("dl");
+      e33.setAttribute("class", "facts");
+      const e34 = document.createElement("div");
+      const e35 = document.createElement("dt");
+      e35.appendChild(document.createTextNode("Active documents"));
       e34.appendChild(e35);
-      const e38 = document.createElement("div");
-      const e39 = document.createElement("dt");
-      e39.appendChild(document.createTextNode("Chunks"));
-      e38.appendChild(e39);
-      const e40 = document.createElement("dd");
-      e40.appendChild(document.createComment("g:text:16:open"));
-      e40.appendChild(document.createTextNode(String(model.Chunks)));
-      e40.appendChild(document.createComment("g:text:16:close"));
-      e38.appendChild(e40);
-      e34.appendChild(e38);
-      const e41 = document.createElement("div");
-      const e42 = document.createElement("dt");
-      e42.appendChild(document.createTextNode("Items"));
-      e41.appendChild(e42);
-      const e43 = document.createElement("dd");
-      e43.appendChild(document.createComment("g:text:17:open"));
-      e43.appendChild(document.createTextNode(String(model.ItemItems)));
-      e43.appendChild(document.createComment("g:text:17:close"));
-      e41.appendChild(e43);
-      e34.appendChild(e41);
-      const e44 = document.createElement("div");
-      const e45 = document.createElement("dt");
-      e45.appendChild(document.createTextNode("Item data version"));
-      e44.appendChild(e45);
-      const e46 = document.createElement("dd");
-      e46.appendChild(document.createComment("g:if:9:open"));
-      e46.appendChild(document.createComment("g:if:9:close"));
-      e44.appendChild(e46);
-      e34.appendChild(e44);
-      const e47 = document.createElement("div");
-      const e48 = document.createElement("dt");
-      e48.appendChild(document.createTextNode("Item data fetched"));
-      e47.appendChild(e48);
-      const e49 = document.createElement("dd");
-      e49.appendChild(document.createComment("g:text:20:open"));
-      e49.appendChild(document.createTextNode(String(model.ItemFetched)));
-      e49.appendChild(document.createComment("g:text:20:close"));
-      e47.appendChild(e49);
-      e34.appendChild(e47);
-      const e50 = document.createElement("div");
-      const e51 = document.createElement("dt");
-      e51.appendChild(document.createTextNode("Parser data version"));
-      e50.appendChild(e51);
-      const e52 = document.createElement("dd");
-      e52.appendChild(document.createComment("g:text:21:open"));
-      e52.appendChild(document.createTextNode(String(model.ItemDataVersion)));
-      e52.appendChild(document.createComment("g:text:21:close"));
-      e50.appendChild(e52);
-      e34.appendChild(e50);
-      e32.appendChild(e34);
-      e32.appendChild(document.createComment("g:if:10:open"));
-      e32.appendChild(document.createComment("g:if:10:close"));
-    frag.appendChild(e32);
-      const e61 = document.createElement("div");
-      e61.setAttribute("class", "card");
-      const e62 = document.createElement("h2");
-      e62.appendChild(document.createTextNode("Recent ingestion runs"));
-      e61.appendChild(e62);
-      e61.appendChild(document.createComment("g:if:11:open"));
-      e61.appendChild(document.createComment("g:if:11:close"));
-    frag.appendChild(e61);
-      const e76 = document.createElement("div");
-      e76.setAttribute("class", "card");
-      const e77 = document.createElement("h2");
-      e77.appendChild(document.createTextNode("Backups"));
-      e76.appendChild(e77);
-      const e78 = document.createElement("dl");
-      e78.setAttribute("class", "facts");
-      const e79 = document.createElement("div");
-      const e80 = document.createElement("dt");
-      e80.appendChild(document.createTextNode("Directory"));
-      e79.appendChild(e80);
-      const e81 = document.createElement("dd");
-      e81.appendChild(document.createComment("g:if:12:open"));
-      e81.appendChild(document.createComment("g:if:12:close"));
-      e79.appendChild(e81);
+      const e36 = document.createElement("dd");
+      e36.appendChild(document.createComment("g:text:12:open"));
+      e36.appendChild(document.createTextNode(String(model.Documents)));
+      e36.appendChild(document.createComment("g:text:12:close"));
+      e34.appendChild(e36);
+      e33.appendChild(e34);
+      const e37 = document.createElement("div");
+      const e38 = document.createElement("dt");
+      e38.appendChild(document.createTextNode("Chunks"));
+      e37.appendChild(e38);
+      const e39 = document.createElement("dd");
+      e39.appendChild(document.createComment("g:text:13:open"));
+      e39.appendChild(document.createTextNode(String(model.Chunks)));
+      e39.appendChild(document.createComment("g:text:13:close"));
+      e37.appendChild(e39);
+      e33.appendChild(e37);
+      const e40 = document.createElement("div");
+      const e41 = document.createElement("dt");
+      e41.appendChild(document.createTextNode("Items"));
+      e40.appendChild(e41);
+      const e42 = document.createElement("dd");
+      e42.appendChild(document.createComment("g:text:14:open"));
+      e42.appendChild(document.createTextNode(String(model.ItemItems)));
+      e42.appendChild(document.createComment("g:text:14:close"));
+      e40.appendChild(e42);
+      e33.appendChild(e40);
+      const e43 = document.createElement("div");
+      const e44 = document.createElement("dt");
+      e44.appendChild(document.createTextNode("Item data version"));
+      e43.appendChild(e44);
+      const e45 = document.createElement("dd");
+      e45.appendChild(document.createComment("g:if:7:open"));
+      e45.appendChild(document.createComment("g:if:7:close"));
+      e43.appendChild(e45);
+      e33.appendChild(e43);
+      const e46 = document.createElement("div");
+      const e47 = document.createElement("dt");
+      e47.appendChild(document.createTextNode("Item data fetched"));
+      e46.appendChild(e47);
+      const e48 = document.createElement("dd");
+      e48.appendChild(document.createComment("g:text:17:open"));
+      e48.appendChild(document.createTextNode(String(model.ItemFetched)));
+      e48.appendChild(document.createComment("g:text:17:close"));
+      e46.appendChild(e48);
+      e33.appendChild(e46);
+      const e49 = document.createElement("div");
+      const e50 = document.createElement("dt");
+      e50.appendChild(document.createTextNode("Parser data version"));
+      e49.appendChild(e50);
+      const e51 = document.createElement("dd");
+      e51.appendChild(document.createComment("g:text:18:open"));
+      e51.appendChild(document.createTextNode(String(model.ItemDataVersion)));
+      e51.appendChild(document.createComment("g:text:18:close"));
+      e49.appendChild(e51);
+      e33.appendChild(e49);
+      e31.appendChild(e33);
+      e31.appendChild(document.createComment("g:if:8:open"));
+      e31.appendChild(document.createComment("g:if:8:close"));
+    frag.appendChild(e31);
+      const e60 = document.createElement("div");
+      e60.setAttribute("class", "card");
+      const e61 = document.createElement("h2");
+      e61.appendChild(document.createTextNode("Recent ingestion runs"));
+      e60.appendChild(e61);
+      e60.appendChild(document.createComment("g:if:9:open"));
+      e60.appendChild(document.createComment("g:if:9:close"));
+    frag.appendChild(e60);
+      const e75 = document.createElement("div");
+      e75.setAttribute("class", "card");
+      const e76 = document.createElement("h2");
+      e76.appendChild(document.createTextNode("Build and configuration"));
+      e75.appendChild(e76);
+      const e77 = document.createElement("dl");
+      e77.setAttribute("class", "facts");
+      const e78 = document.createElement("div");
+      const e79 = document.createElement("dt");
+      e79.appendChild(document.createTextNode("Version"));
       e78.appendChild(e79);
-      const e83 = document.createElement("div");
-      const e84 = document.createElement("dt");
-      e84.appendChild(document.createTextNode("Newest backup"));
+      const e80 = document.createElement("dd");
+      e80.appendChild(document.createComment("g:text:19:open"));
+      e80.appendChild(document.createTextNode(String(model.Version)));
+      e80.appendChild(document.createComment("g:text:19:close"));
+      e78.appendChild(e80);
+      e77.appendChild(e78);
+      const e81 = document.createElement("div");
+      const e82 = document.createElement("dt");
+      e82.appendChild(document.createTextNode("Commit"));
+      e81.appendChild(e82);
+      const e83 = document.createElement("dd");
+      const e84 = document.createElement("code");
+      e84.appendChild(document.createComment("g:text:20:open"));
+      e84.appendChild(document.createTextNode(String(model.Commit)));
+      e84.appendChild(document.createComment("g:text:20:close"));
       e83.appendChild(e84);
-      const e85 = document.createElement("dd");
-      e85.appendChild(document.createComment("g:if:13:open"));
-      e85.appendChild(document.createComment("g:if:13:close"));
-      e83.appendChild(e85);
-      e78.appendChild(e83);
-      const e86 = document.createElement("div");
-      const e87 = document.createElement("dt");
-      e87.appendChild(document.createTextNode("Keep"));
-      e86.appendChild(e87);
-      const e88 = document.createElement("dd");
-      e88.appendChild(document.createComment("g:text:26:open"));
-      e88.appendChild(document.createTextNode(String(model.BackupKeep)));
-      e88.appendChild(document.createComment("g:text:26:close"));
-      e86.appendChild(e88);
-      e78.appendChild(e86);
-      e76.appendChild(e78);
-      e76.appendChild(document.createComment("g:if:14:open"));
-      e76.appendChild(document.createComment("g:if:14:close"));
-    frag.appendChild(e76);
-      const e98 = document.createElement("div");
-      e98.setAttribute("class", "card");
-      const e99 = document.createElement("h2");
-      e99.appendChild(document.createTextNode("Build and configuration"));
-      e98.appendChild(e99);
-      const e100 = document.createElement("dl");
-      e100.setAttribute("class", "facts");
-      const e101 = document.createElement("div");
-      const e102 = document.createElement("dt");
-      e102.appendChild(document.createTextNode("Version"));
-      e101.appendChild(e102);
-      const e103 = document.createElement("dd");
-      e103.appendChild(document.createComment("g:text:27:open"));
-      e103.appendChild(document.createTextNode(String(model.Version)));
-      e103.appendChild(document.createComment("g:text:27:close"));
-      e101.appendChild(e103);
-      e100.appendChild(e101);
-      const e104 = document.createElement("div");
-      const e105 = document.createElement("dt");
-      e105.appendChild(document.createTextNode("Commit"));
-      e104.appendChild(e105);
-      const e106 = document.createElement("dd");
-      const e107 = document.createElement("code");
-      e107.appendChild(document.createComment("g:text:28:open"));
-      e107.appendChild(document.createTextNode(String(model.Commit)));
-      e107.appendChild(document.createComment("g:text:28:close"));
-      e106.appendChild(e107);
-      e104.appendChild(e106);
-      e100.appendChild(e104);
-      const e108 = document.createElement("div");
-      const e109 = document.createElement("dt");
-      e109.appendChild(document.createTextNode("Built"));
-      e108.appendChild(e109);
-      const e110 = document.createElement("dd");
-      e110.appendChild(document.createComment("g:text:29:open"));
-      e110.appendChild(document.createTextNode(String(model.BuildTime)));
-      e110.appendChild(document.createComment("g:text:29:close"));
-      e108.appendChild(e110);
-      e100.appendChild(e108);
-      const e111 = document.createElement("div");
-      const e112 = document.createElement("dt");
-      e112.appendChild(document.createTextNode("Chat model"));
-      e111.appendChild(e112);
-      const e113 = document.createElement("dd");
-      const e114 = document.createElement("code");
-      e114.appendChild(document.createComment("g:text:30:open"));
-      e114.appendChild(document.createTextNode(String(model.ChatModel)));
-      e114.appendChild(document.createComment("g:text:30:close"));
-      e113.appendChild(e114);
-      e111.appendChild(e113);
-      e100.appendChild(e111);
-      const e115 = document.createElement("div");
-      const e116 = document.createElement("dt");
-      e116.appendChild(document.createTextNode("Embedding model"));
-      e115.appendChild(e116);
-      const e117 = document.createElement("dd");
-      const e118 = document.createElement("code");
-      e118.appendChild(document.createComment("g:text:31:open"));
-      e118.appendChild(document.createTextNode(String(model.EmbeddingModel)));
-      e118.appendChild(document.createComment("g:text:31:close"));
-      e117.appendChild(e118);
-      e115.appendChild(e117);
-      e100.appendChild(e115);
-      const e119 = document.createElement("div");
-      const e120 = document.createElement("dt");
-      e120.appendChild(document.createTextNode("Vector search"));
-      e119.appendChild(e120);
-      const e121 = document.createElement("dd");
-      e121.appendChild(document.createComment("g:if:15:open"));
-      e121.appendChild(document.createComment("g:if:15:close"));
-      e119.appendChild(e121);
-      e100.appendChild(e119);
-      const e122 = document.createElement("div");
-      const e123 = document.createElement("dt");
-      e123.appendChild(document.createTextNode("Item sync"));
-      e122.appendChild(e123);
-      const e124 = document.createElement("dd");
-      e124.appendChild(document.createComment("g:if:16:open"));
-      e124.appendChild(document.createComment("g:if:16:close"));
-      e122.appendChild(e124);
-      e100.appendChild(e122);
-      const e125 = document.createElement("div");
-      const e126 = document.createElement("dt");
-      e126.appendChild(document.createTextNode("Beta mode"));
-      e125.appendChild(e126);
-      const e127 = document.createElement("dd");
-      e127.appendChild(document.createComment("g:if:17:open"));
-      e127.appendChild(document.createComment("g:if:17:close"));
-      e125.appendChild(e127);
-      e100.appendChild(e125);
-      e98.appendChild(e100);
-    frag.appendChild(e98);
+      e81.appendChild(e83);
+      e77.appendChild(e81);
+      const e85 = document.createElement("div");
+      const e86 = document.createElement("dt");
+      e86.appendChild(document.createTextNode("Built"));
+      e85.appendChild(e86);
+      const e87 = document.createElement("dd");
+      e87.appendChild(document.createComment("g:text:21:open"));
+      e87.appendChild(document.createTextNode(String(model.BuildTime)));
+      e87.appendChild(document.createComment("g:text:21:close"));
+      e85.appendChild(e87);
+      e77.appendChild(e85);
+      const e88 = document.createElement("div");
+      const e89 = document.createElement("dt");
+      e89.appendChild(document.createTextNode("Chat model"));
+      e88.appendChild(e89);
+      const e90 = document.createElement("dd");
+      const e91 = document.createElement("code");
+      e91.appendChild(document.createComment("g:text:22:open"));
+      e91.appendChild(document.createTextNode(String(model.ChatModel)));
+      e91.appendChild(document.createComment("g:text:22:close"));
+      e90.appendChild(e91);
+      e88.appendChild(e90);
+      e77.appendChild(e88);
+      const e92 = document.createElement("div");
+      const e93 = document.createElement("dt");
+      e93.appendChild(document.createTextNode("Embedding model"));
+      e92.appendChild(e93);
+      const e94 = document.createElement("dd");
+      const e95 = document.createElement("code");
+      e95.appendChild(document.createComment("g:text:23:open"));
+      e95.appendChild(document.createTextNode(String(model.EmbeddingModel)));
+      e95.appendChild(document.createComment("g:text:23:close"));
+      e94.appendChild(e95);
+      e92.appendChild(e94);
+      e77.appendChild(e92);
+      const e96 = document.createElement("div");
+      const e97 = document.createElement("dt");
+      e97.appendChild(document.createTextNode("Vector search"));
+      e96.appendChild(e97);
+      const e98 = document.createElement("dd");
+      e98.appendChild(document.createComment("g:if:10:open"));
+      e98.appendChild(document.createComment("g:if:10:close"));
+      e96.appendChild(e98);
+      e77.appendChild(e96);
+      const e99 = document.createElement("div");
+      const e100 = document.createElement("dt");
+      e100.appendChild(document.createTextNode("Item sync"));
+      e99.appendChild(e100);
+      const e101 = document.createElement("dd");
+      e101.appendChild(document.createComment("g:if:11:open"));
+      e101.appendChild(document.createComment("g:if:11:close"));
+      e99.appendChild(e101);
+      e77.appendChild(e99);
+      const e102 = document.createElement("div");
+      const e103 = document.createElement("dt");
+      e103.appendChild(document.createTextNode("Beta mode"));
+      e102.appendChild(e103);
+      const e104 = document.createElement("dd");
+      e104.appendChild(document.createComment("g:if:12:open"));
+      e104.appendChild(document.createComment("g:if:12:close"));
+      e102.appendChild(e104);
+      e77.appendChild(e102);
+      e75.appendChild(e77);
+    frag.appendChild(e75);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
@@ -885,104 +812,104 @@ export function mountStatusPage(root, __gothicParentDispatch) {
     textLocal(node, "0", notice);
   });
   renderList1(model.Notices);
-    ifBlockLocal(region, "6",
+    ifBlockLocal(region, "4",
       model.DatabaseOK,
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:5:open"));
+    frag.appendChild(document.createComment("g:text:2:open"));
     frag.appendChild(document.createTextNode(String("OK")));
+    frag.appendChild(document.createComment("g:text:2:close"));
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:3:open"));
+    frag.appendChild(document.createTextNode(String("Down")));
+    frag.appendChild(document.createComment("g:text:3:close"));
+    return frag; },
+      (region) => {   textLocal(region, "2", "OK");
+   },
+      (region) => {   textLocal(region, "3", "Down");
+   });
+    ifBlockLocal(region, "5",
+      model.DatabaseError != "",
+      () => { const frag = document.createDocumentFragment();
+      const e8 = document.createElement("div");
+      e8.setAttribute("class", "muted");
+      e8.appendChild(document.createComment("g:text:4:open"));
+      e8.appendChild(document.createTextNode(String(model.DatabaseError)));
+      e8.appendChild(document.createComment("g:text:4:close"));
+    frag.appendChild(e8);
+    return frag; },
+      () => { const frag = document.createDocumentFragment();
+    return frag; },
+      (region) => {   textLocal(region, "4", model.DatabaseError);
+   },
+      (region) => {  });
+    ifBlockLocal(region, "6",
+      model.DiscordOK,
+      () => { const frag = document.createDocumentFragment();
+    frag.appendChild(document.createComment("g:text:5:open"));
+    frag.appendChild(document.createTextNode(String("Ready")));
     frag.appendChild(document.createComment("g:text:5:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
     frag.appendChild(document.createComment("g:text:6:open"));
-    frag.appendChild(document.createTextNode(String("Down")));
+    frag.appendChild(document.createTextNode(String("Not ready")));
     frag.appendChild(document.createComment("g:text:6:close"));
     return frag; },
-      (region) => {   textLocal(region, "5", "OK");
+      (region) => {   textLocal(region, "5", "Ready");
    },
-      (region) => {   textLocal(region, "6", "Down");
+      (region) => {   textLocal(region, "6", "Not ready");
    });
+    textLocal(region, "7", model.Uptime);
+    textLocal(region, "8", model.Answered);
+    textLocal(region, "9", model.Errors);
+    textLocal(region, "10", model.Denied);
+    textLocal(region, "11", model.QueueDrops);
+    textLocal(region, "12", model.Documents);
+    textLocal(region, "13", model.Chunks);
+    textLocal(region, "14", model.ItemItems);
     ifBlockLocal(region, "7",
-      model.DatabaseError != "",
-      () => { const frag = document.createDocumentFragment();
-      const e9 = document.createElement("div");
-      e9.setAttribute("class", "muted");
-      e9.appendChild(document.createComment("g:text:7:open"));
-      e9.appendChild(document.createTextNode(String(model.DatabaseError)));
-      e9.appendChild(document.createComment("g:text:7:close"));
-    frag.appendChild(e9);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    return frag; },
-      (region) => {   textLocal(region, "7", model.DatabaseError);
-   },
-      (region) => {  });
-    ifBlockLocal(region, "8",
-      model.DiscordOK,
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:8:open"));
-    frag.appendChild(document.createTextNode(String("Ready")));
-    frag.appendChild(document.createComment("g:text:8:close"));
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:9:open"));
-    frag.appendChild(document.createTextNode(String("Not ready")));
-    frag.appendChild(document.createComment("g:text:9:close"));
-    return frag; },
-      (region) => {   textLocal(region, "8", "Ready");
-   },
-      (region) => {   textLocal(region, "9", "Not ready");
-   });
-    textLocal(region, "10", model.Uptime);
-    textLocal(region, "11", model.Answered);
-    textLocal(region, "12", model.Errors);
-    textLocal(region, "13", model.Denied);
-    textLocal(region, "14", model.QueueDrops);
-    textLocal(region, "15", model.Documents);
-    textLocal(region, "16", model.Chunks);
-    textLocal(region, "17", model.ItemItems);
-    ifBlockLocal(region, "9",
       model.ItemVersion != "",
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:18:open"));
+    frag.appendChild(document.createComment("g:text:15:open"));
     frag.appendChild(document.createTextNode(String(model.ItemVersion)));
-    frag.appendChild(document.createComment("g:text:18:close"));
+    frag.appendChild(document.createComment("g:text:15:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:19:open"));
+    frag.appendChild(document.createComment("g:text:16:open"));
     frag.appendChild(document.createTextNode(String("not synced")));
-    frag.appendChild(document.createComment("g:text:19:close"));
+    frag.appendChild(document.createComment("g:text:16:close"));
     return frag; },
-      (region) => {   textLocal(region, "18", model.ItemVersion);
+      (region) => {   textLocal(region, "15", model.ItemVersion);
    },
-      (region) => {   textLocal(region, "19", "not synced");
+      (region) => {   textLocal(region, "16", "not synced");
    });
-    textLocal(region, "20", model.ItemFetched);
-    textLocal(region, "21", model.ItemDataVersion);
-    ifBlockLocal(region, "10",
+    textLocal(region, "17", model.ItemFetched);
+    textLocal(region, "18", model.ItemDataVersion);
+    ifBlockLocal(region, "8",
       len(model.Sources) > 0,
       () => { const frag = document.createDocumentFragment();
-      const e53 = document.createElement("div");
-      e53.setAttribute("class", "table-wrap");
-      const e54 = document.createElement("table");
-      const e55 = document.createElement("thead");
-      const e56 = document.createElement("tr");
-      const e57 = document.createElement("th");
-      e57.appendChild(document.createTextNode("Source"));
-      e56.appendChild(e57);
-      const e58 = document.createElement("th");
-      e58.appendChild(document.createTextNode("Documents"));
-      e56.appendChild(e58);
-      const e59 = document.createElement("th");
-      e59.appendChild(document.createTextNode("Newest fetch"));
-      e56.appendChild(e59);
+      const e52 = document.createElement("div");
+      e52.setAttribute("class", "table-wrap");
+      const e53 = document.createElement("table");
+      const e54 = document.createElement("thead");
+      const e55 = document.createElement("tr");
+      const e56 = document.createElement("th");
+      e56.appendChild(document.createTextNode("Source"));
       e55.appendChild(e56);
+      const e57 = document.createElement("th");
+      e57.appendChild(document.createTextNode("Documents"));
+      e55.appendChild(e57);
+      const e58 = document.createElement("th");
+      e58.appendChild(document.createTextNode("Newest fetch"));
+      e55.appendChild(e58);
       e54.appendChild(e55);
-      const e60 = document.createElement("tbody");
-      e60.appendChild(document.createComment("g:each:2:open"));
-      e60.appendChild(document.createComment("g:each:2:close"));
-      e54.appendChild(e60);
       e53.appendChild(e54);
-    frag.appendChild(e53);
+      const e59 = document.createElement("tbody");
+      e59.appendChild(document.createComment("g:each:2:open"));
+      e59.appendChild(document.createComment("g:each:2:close"));
+      e53.appendChild(e59);
+      e52.appendChild(e53);
+    frag.appendChild(e52);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
@@ -1017,49 +944,49 @@ export function mountStatusPage(root, __gothicParentDispatch) {
   renderList2(model.Sources);
    },
       (region) => {  });
-    ifBlockLocal(region, "11",
+    ifBlockLocal(region, "9",
       len(model.Runs) > 0,
       () => { const frag = document.createDocumentFragment();
-      const e63 = document.createElement("div");
-      e63.setAttribute("class", "table-wrap");
-      const e64 = document.createElement("table");
-      const e65 = document.createElement("thead");
-      const e66 = document.createElement("tr");
-      const e67 = document.createElement("th");
-      e67.appendChild(document.createTextNode("Source"));
-      e66.appendChild(e67);
-      const e68 = document.createElement("th");
-      e68.appendChild(document.createTextNode("Started"));
-      e66.appendChild(e68);
-      const e69 = document.createElement("th");
-      e69.appendChild(document.createTextNode("Status"));
-      e66.appendChild(e69);
-      const e70 = document.createElement("th");
-      e70.appendChild(document.createTextNode("Seen"));
-      e66.appendChild(e70);
-      const e71 = document.createElement("th");
-      e71.appendChild(document.createTextNode("Changed"));
-      e66.appendChild(e71);
-      const e72 = document.createElement("th");
-      e72.appendChild(document.createTextNode("Chunks"));
-      e66.appendChild(e72);
-      const e73 = document.createElement("th");
-      e73.appendChild(document.createTextNode("Errors"));
-      e66.appendChild(e73);
+      const e62 = document.createElement("div");
+      e62.setAttribute("class", "table-wrap");
+      const e63 = document.createElement("table");
+      const e64 = document.createElement("thead");
+      const e65 = document.createElement("tr");
+      const e66 = document.createElement("th");
+      e66.appendChild(document.createTextNode("Source"));
       e65.appendChild(e66);
+      const e67 = document.createElement("th");
+      e67.appendChild(document.createTextNode("Started"));
+      e65.appendChild(e67);
+      const e68 = document.createElement("th");
+      e68.appendChild(document.createTextNode("Status"));
+      e65.appendChild(e68);
+      const e69 = document.createElement("th");
+      e69.appendChild(document.createTextNode("Seen"));
+      e65.appendChild(e69);
+      const e70 = document.createElement("th");
+      e70.appendChild(document.createTextNode("Changed"));
+      e65.appendChild(e70);
+      const e71 = document.createElement("th");
+      e71.appendChild(document.createTextNode("Chunks"));
+      e65.appendChild(e71);
+      const e72 = document.createElement("th");
+      e72.appendChild(document.createTextNode("Errors"));
+      e65.appendChild(e72);
       e64.appendChild(e65);
-      const e74 = document.createElement("tbody");
-      e74.appendChild(document.createComment("g:each:3:open"));
-      e74.appendChild(document.createComment("g:each:3:close"));
-      e64.appendChild(e74);
       e63.appendChild(e64);
-    frag.appendChild(e63);
+      const e73 = document.createElement("tbody");
+      e73.appendChild(document.createComment("g:each:3:open"));
+      e73.appendChild(document.createComment("g:each:3:close"));
+      e63.appendChild(e73);
+      e62.appendChild(e63);
+    frag.appendChild(e62);
     return frag; },
       () => { const frag = document.createDocumentFragment();
-      const e75 = document.createElement("p");
-      e75.setAttribute("class", "muted");
-      e75.appendChild(document.createTextNode("No ingestion runs recorded. Run sherpa ingest."));
-    frag.appendChild(e75);
+      const e74 = document.createElement("p");
+      e74.setAttribute("class", "muted");
+      e74.appendChild(document.createTextNode("No ingestion runs recorded. Run sherpa ingest."));
+    frag.appendChild(e74);
     return frag; },
       (region) => {   const renderList3 = listLocal(region, "3", (run, __i3) => {
     const e0 = document.createElement("tr");
@@ -1120,165 +1047,67 @@ export function mountStatusPage(root, __gothicParentDispatch) {
   renderList3(model.Runs);
    },
       (region) => {  });
-    ifBlockLocal(region, "12",
-      model.BackupDir != "",
-      () => { const frag = document.createDocumentFragment();
-      const e82 = document.createElement("code");
-      e82.appendChild(document.createComment("g:text:22:open"));
-      e82.appendChild(document.createTextNode(String(model.BackupDir)));
-      e82.appendChild(document.createComment("g:text:22:close"));
-    frag.appendChild(e82);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:23:open"));
-    frag.appendChild(document.createTextNode(String("disabled")));
-    frag.appendChild(document.createComment("g:text:23:close"));
-    return frag; },
-      (region) => {   textLocal(region, "22", model.BackupDir);
-   },
-      (region) => {   textLocal(region, "23", "disabled");
-   });
-    ifBlockLocal(region, "13",
-      model.HasBackup,
+    textLocal(region, "19", model.Version);
+    textLocal(region, "20", model.Commit);
+    textLocal(region, "21", model.BuildTime);
+    textLocal(region, "22", model.ChatModel);
+    textLocal(region, "23", model.EmbeddingModel);
+    ifBlockLocal(region, "10",
+      model.VectorSearch,
       () => { const frag = document.createDocumentFragment();
     frag.appendChild(document.createComment("g:text:24:open"));
-    frag.appendChild(document.createTextNode(String(model.LastBackup)));
+    frag.appendChild(document.createTextNode(String("on")));
     frag.appendChild(document.createComment("g:text:24:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
     frag.appendChild(document.createComment("g:text:25:open"));
-    frag.appendChild(document.createTextNode(String("none")));
+    frag.appendChild(document.createTextNode(String("off")));
     frag.appendChild(document.createComment("g:text:25:close"));
     return frag; },
-      (region) => {   textLocal(region, "24", model.LastBackup);
+      (region) => {   textLocal(region, "24", "on");
    },
-      (region) => {   textLocal(region, "25", "none");
+      (region) => {   textLocal(region, "25", "off");
    });
-    textLocal(region, "26", model.BackupKeep);
-    ifBlockLocal(region, "14",
-      len(model.Backups) > 0,
-      () => { const frag = document.createDocumentFragment();
-      const e89 = document.createElement("div");
-      e89.setAttribute("class", "table-wrap");
-      const e90 = document.createElement("table");
-      const e91 = document.createElement("thead");
-      const e92 = document.createElement("tr");
-      const e93 = document.createElement("th");
-      e93.appendChild(document.createTextNode("File"));
-      e92.appendChild(e93);
-      const e94 = document.createElement("th");
-      e94.appendChild(document.createTextNode("Size"));
-      e92.appendChild(e94);
-      const e95 = document.createElement("th");
-      e95.appendChild(document.createTextNode("Written"));
-      e92.appendChild(e95);
-      e91.appendChild(e92);
-      e90.appendChild(e91);
-      const e96 = document.createElement("tbody");
-      e96.appendChild(document.createComment("g:each:4:open"));
-      e96.appendChild(document.createComment("g:each:4:close"));
-      e90.appendChild(e96);
-      e89.appendChild(e90);
-    frag.appendChild(e89);
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-      const e97 = document.createElement("p");
-      e97.setAttribute("class", "muted");
-      e97.appendChild(document.createTextNode("No backups found."));
-    frag.appendChild(e97);
-    return frag; },
-      (region) => {   const renderList4 = listLocal(region, "4", (item, __i4) => {
-    const e0 = document.createElement("tr");
-    const e1 = document.createElement("td");
-    const e2 = document.createElement("code");
-    e2.appendChild(document.createComment("g:text:0:open"));
-    e2.appendChild(document.createTextNode(String(item.Name)));
-    e2.appendChild(document.createComment("g:text:0:close"));
-    e1.appendChild(e2);
-    e0.appendChild(e1);
-    const e3 = document.createElement("td");
-    e3.appendChild(document.createComment("g:text:1:open"));
-    e3.appendChild(document.createTextNode(String(item.Size)));
-    e3.appendChild(document.createComment("g:text:1:close"));
-    e0.appendChild(e3);
-    const e4 = document.createElement("td");
-    e4.appendChild(document.createComment("g:text:2:open"));
-    e4.appendChild(document.createTextNode(String(item.Written)));
-    e4.appendChild(document.createComment("g:text:2:close"));
-    e0.appendChild(e4);
-    textLocal(e0, "0", item.Name);
-    textLocal(e0, "1", item.Size);
-    textLocal(e0, "2", item.Written);
-    return e0;
-  }, (node, item, __i4) => {
-    textLocal(node, "0", item.Name);
-    textLocal(node, "1", item.Size);
-    textLocal(node, "2", item.Written);
-  });
-  renderList4(model.Backups);
-   },
-      (region) => {  });
-    textLocal(region, "27", model.Version);
-    textLocal(region, "28", model.Commit);
-    textLocal(region, "29", model.BuildTime);
-    textLocal(region, "30", model.ChatModel);
-    textLocal(region, "31", model.EmbeddingModel);
-    ifBlockLocal(region, "15",
-      model.VectorSearch,
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:32:open"));
-    frag.appendChild(document.createTextNode(String("on")));
-    frag.appendChild(document.createComment("g:text:32:close"));
-    return frag; },
-      () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:33:open"));
-    frag.appendChild(document.createTextNode(String("off")));
-    frag.appendChild(document.createComment("g:text:33:close"));
-    return frag; },
-      (region) => {   textLocal(region, "32", "on");
-   },
-      (region) => {   textLocal(region, "33", "off");
-   });
-    ifBlockLocal(region, "16",
+    ifBlockLocal(region, "11",
       model.ItemsSync,
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:34:open"));
+    frag.appendChild(document.createComment("g:text:26:open"));
     frag.appendChild(document.createTextNode(String("on")));
-    frag.appendChild(document.createComment("g:text:34:close"));
+    frag.appendChild(document.createComment("g:text:26:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:35:open"));
+    frag.appendChild(document.createComment("g:text:27:open"));
     frag.appendChild(document.createTextNode(String("off")));
-    frag.appendChild(document.createComment("g:text:35:close"));
+    frag.appendChild(document.createComment("g:text:27:close"));
     return frag; },
-      (region) => {   textLocal(region, "34", "on");
+      (region) => {   textLocal(region, "26", "on");
    },
-      (region) => {   textLocal(region, "35", "off");
+      (region) => {   textLocal(region, "27", "off");
    });
-    ifBlockLocal(region, "17",
+    ifBlockLocal(region, "12",
       model.BetaMode,
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:36:open"));
+    frag.appendChild(document.createComment("g:text:28:open"));
     frag.appendChild(document.createTextNode(String("on")));
-    frag.appendChild(document.createComment("g:text:36:close"));
+    frag.appendChild(document.createComment("g:text:28:close"));
     return frag; },
       () => { const frag = document.createDocumentFragment();
-    frag.appendChild(document.createComment("g:text:37:open"));
+    frag.appendChild(document.createComment("g:text:29:open"));
     frag.appendChild(document.createTextNode(String("off")));
-    frag.appendChild(document.createComment("g:text:37:close"));
+    frag.appendChild(document.createComment("g:text:29:close"));
     return frag; },
-      (region) => {   textLocal(region, "36", "on");
+      (region) => {   textLocal(region, "28", "on");
    },
-      (region) => {   textLocal(region, "37", "off");
+      (region) => {   textLocal(region, "29", "off");
    });
-    ifBlockLocal(region, "5",
+    ifBlockLocal(region, "3",
       len(model.Warnings) > 0,
       () => { const frag = document.createDocumentFragment();
-      const e4 = document.createElement("ul");
-      e4.setAttribute("class", "warnings");
-      e4.appendChild(document.createComment("g:each:0:open"));
-      e4.appendChild(document.createComment("g:each:0:close"));
-    frag.appendChild(e4);
+      const e3 = document.createElement("ul");
+      e3.setAttribute("class", "warnings");
+      e3.appendChild(document.createComment("g:each:0:open"));
+      e3.appendChild(document.createComment("g:each:0:close"));
+    frag.appendChild(e3);
     return frag; },
       () => { const frag = document.createDocumentFragment();
     return frag; },
@@ -1300,43 +1129,6 @@ export function mountStatusPage(root, __gothicParentDispatch) {
   }
 
   function update(m, msg) {
-    switch (msg.tag) {
-    case "BackupClicked":
-    {
-      if (m.BackingUp) {
-        return [m, null];
-      }
-      m.BackingUp = true;
-      m.Message = "";
-      m.Failure = "";
-      return [m, async () => {
-    let model, err;
-    try {
-      model = await BackupNow();
-    } catch (__gothicErr1) {
-      err = __gothicErr1;
-    }
-    if (err != null) {
-      return {tag: "BackupFailed", Message: err.message};
-    }
-    return {tag: "BackupDone", Model: model};
-  }];
-      break;
-    }
-    case "BackupDone":
-    {
-      m = msg.Model;
-      m.BackingUp = false;
-      m.Message = "Backup written.";
-      break;
-    }
-    case "BackupFailed":
-    {
-      m.BackingUp = false;
-      m.Failure = msg.Message;
-      break;
-    }
-    }
     return [m, null];
   }
 
@@ -1400,21 +1192,13 @@ export function createStatusPage(id) {
     const e2 = document.createElement("h1");
     e2.appendChild(document.createTextNode("Status"));
     e1.appendChild(e2);
-    const e3 = document.createElement("button");
-    e3.setAttribute("data-gothic-attr-0", "disabled");
-    e3.setAttribute("data-gothic-on", "0");
-    e3.appendChild(document.createComment("g:if:0:open"));
-    e3.appendChild(document.createComment("g:if:0:close"));
-    e1.appendChild(e3);
     e0.appendChild(e1);
+    e0.appendChild(document.createComment("g:if:0:open"));
+    e0.appendChild(document.createComment("g:if:0:close"));
     e0.appendChild(document.createComment("g:if:1:open"));
     e0.appendChild(document.createComment("g:if:1:close"));
     e0.appendChild(document.createComment("g:if:2:open"));
     e0.appendChild(document.createComment("g:if:2:close"));
-    e0.appendChild(document.createComment("g:if:3:open"));
-    e0.appendChild(document.createComment("g:if:3:close"));
-    e0.appendChild(document.createComment("g:if:4:open"));
-    e0.appendChild(document.createComment("g:if:4:close"));
   wrapper.appendChild(e0);
   return wrapper;
 }

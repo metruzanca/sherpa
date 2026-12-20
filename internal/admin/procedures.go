@@ -38,19 +38,6 @@ func (p procedures) TestGuildKey(ctx context.Context, id string) (KeyTestResult,
 	return p.server.testGuildKey(ctx, id)
 }
 
-func (p procedures) BackupNow(ctx context.Context) (StatusModel, error) {
-	if err := p.session(ctx); err != nil {
-		return StatusModel{}, err
-	}
-	data, err := p.server.backupNow(ctx)
-	if err != nil {
-		return StatusModel{}, err
-	}
-	model := statusModel(data)
-	model.Message = "Backup written."
-	return model, nil
-}
-
 func (p procedures) ForgetUser(ctx context.Context, id, query string) (UsageModel, error) {
 	if err := p.session(ctx); err != nil {
 		return UsageModel{}, err

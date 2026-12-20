@@ -6,7 +6,6 @@ import { mountGuildsPage, createGuildsPage, mountStatusPage, createStatusPage, m
 const SaveGuild = (args) => rpc("SaveGuild", args);
 const DeleteGuild = (args) => rpc("DeleteGuild", args);
 const TestGuildKey = (args) => rpc("TestGuildKey", args);
-const BackupNow = () => rpc("BackupNow");
 const ForgetUser = (...args) => rpc("ForgetUser", ...args);
 const ForgetMemoryFact = (...args) => rpc("ForgetMemoryFact", ...args);
 const ResolveRating = (args) => rpc("ResolveRating", args);

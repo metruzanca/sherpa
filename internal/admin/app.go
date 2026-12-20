@@ -69,7 +69,6 @@ type Procedures interface {
 	SaveGuild(ctx context.Context, input GuildInput) (GuildSaveResult, error)
 	DeleteGuild(ctx context.Context, id string) error
 	TestGuildKey(ctx context.Context, id string) (KeyTestResult, error)
-	BackupNow(ctx context.Context) (StatusModel, error)
 	ForgetUser(ctx context.Context, id string, query string) (UsageModel, error)
 	ForgetMemoryFact(ctx context.Context, userID string, fact string) (MemoryModel, error)
 	ResolveRating(ctx context.Context, messageID string) (RatingsModel, error)
@@ -196,9 +195,6 @@ type StatusModel struct {
 	ItemItems       int
 	Runs            []RunView
 	Sources         []SourceView
-	Backups         []BackupView
-	LastBackup      string
-	HasBackup       bool
 	Warnings        []string
 	Notices         []string
 	BetaMode        bool
@@ -206,44 +202,13 @@ type StatusModel struct {
 	ItemsSync       bool
 	ChatModel       string
 	EmbeddingModel  string
-	BackupDir       string
-	BackupKeep      int
-	Message         string
 	Failure         string
-	BackingUp       bool
 	SessionExpired  bool
 }
-
-type BackupClicked struct{}
-type BackupDone struct{ Model StatusModel }
-type BackupFailed struct{ Message string }
 
 func (m StatusModel) Init() gothic.Cmd { return nil }
 
 func (m StatusModel) Update(msg gothic.Msg) (StatusModel, gothic.Cmd) {
-	switch msg := msg.(type) {
-	case BackupClicked:
-		if m.BackingUp {
-			return m, nil
-		}
-		m.BackingUp = true
-		m.Message = ""
-		m.Failure = ""
-		return m, func() gothic.Msg {
-			model, err := BackupNow()
-			if err != nil {
-				return BackupFailed{Message: err.Error()}
-			}
-			return BackupDone{Model: model}
-		}
-	case BackupDone:
-		m = msg.Model
-		m.BackingUp = false
-		m.Message = "Backup written."
-	case BackupFailed:
-		m.BackingUp = false
-		m.Failure = msg.Message
-	}
 	return m, nil
 }
 
@@ -905,15 +870,13 @@ func GuildsPage() gothic.Component {
 }
 
 func (model StatusModel) View() gothic.Component {
-	return html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.H1(html.Attrs{}, html.Static("Status")), html.Button(html.Attrs{html.On("click", BackupClicked{}), html.Bind("disabled", model.BackingUp)}, html.If(model.BackingUp, html.Text("Backing up..."), html.Text("Back up now")))), html.If(model.SessionExpired, Expired(ExpiredProps{Message: "Session expired."})), html.If(model.Failure != "", html.P(html.Attrs{html.Attr("class", "error")}, html.Text(model.Failure))), html.If(model.Message != "", html.P(html.Attrs{html.Attr("class", "flash")}, html.Text(model.Message))), html.If(!model.SessionExpired, html.Group(html.If(len(model.Warnings) > 0, html.Ul(html.Attrs{html.Attr("class", "warnings")}, html.For(model.Warnings, func(warning string, _ int) gothic.Component { return html.Li(html.Attrs{}, html.Text(warning)) }))), html.For(model.Notices, func(notice string, _ int) gothic.Component {
+	return html.Section(html.Attrs{html.Attr("class", "page")}, html.Div(html.Attrs{html.Attr("class", "page-head")}, html.H1(html.Attrs{}, html.Static("Status"))), html.If(model.SessionExpired, Expired(ExpiredProps{Message: "Session expired."})), html.If(model.Failure != "", html.P(html.Attrs{html.Attr("class", "error")}, html.Text(model.Failure))), html.If(!model.SessionExpired, html.Group(html.If(len(model.Warnings) > 0, html.Ul(html.Attrs{html.Attr("class", "warnings")}, html.For(model.Warnings, func(warning string, _ int) gothic.Component { return html.Li(html.Attrs{}, html.Text(warning)) }))), html.For(model.Notices, func(notice string, _ int) gothic.Component {
 		return html.P(html.Attrs{html.Attr("class", "notice")}, html.Text(notice))
 	}), html.Div(html.Attrs{html.Attr("class", "stat-grid")}, html.Div(html.Attrs{html.Attr("class", "stat")}, html.Div(html.Attrs{html.Attr("class", "label")}, html.Static("Database")), html.Div(html.Attrs{html.Attr("class", "value")}, html.If(model.DatabaseOK, html.Text("OK"), html.Text("Down"))), html.If(model.DatabaseError != "", html.Div(html.Attrs{html.Attr("class", "muted")}, html.Text(model.DatabaseError)))), html.Div(html.Attrs{html.Attr("class", "stat")}, html.Div(html.Attrs{html.Attr("class", "label")}, html.Static("Discord gateway")), html.Div(html.Attrs{html.Attr("class", "value")}, html.If(model.DiscordOK, html.Text("Ready"), html.Text("Not ready")))), html.Div(html.Attrs{html.Attr("class", "stat")}, html.Div(html.Attrs{html.Attr("class", "label")}, html.Static("Uptime")), html.Div(html.Attrs{html.Attr("class", "value")}, html.Text(model.Uptime))), html.Div(html.Attrs{html.Attr("class", "stat")}, html.Div(html.Attrs{html.Attr("class", "label")}, html.Static("Answers")), html.Div(html.Attrs{html.Attr("class", "value")}, html.Text(model.Answered)), html.Div(html.Attrs{html.Attr("class", "muted")}, html.Static("since restart"))), html.Div(html.Attrs{html.Attr("class", "stat")}, html.Div(html.Attrs{html.Attr("class", "label")}, html.Static("Errors")), html.Div(html.Attrs{html.Attr("class", "value")}, html.Text(model.Errors)), html.Div(html.Attrs{html.Attr("class", "muted")}, html.Static("since restart"))), html.Div(html.Attrs{html.Attr("class", "stat")}, html.Div(html.Attrs{html.Attr("class", "label")}, html.Static("Denials")), html.Div(html.Attrs{html.Attr("class", "value")}, html.Text(model.Denied)), html.Div(html.Attrs{html.Attr("class", "muted")}, html.Static("since restart"))), html.Div(html.Attrs{html.Attr("class", "stat")}, html.Div(html.Attrs{html.Attr("class", "label")}, html.Static("Queue drops")), html.Div(html.Attrs{html.Attr("class", "value")}, html.Text(model.QueueDrops)), html.Div(html.Attrs{html.Attr("class", "muted")}, html.Static("since restart")))), html.Div(html.Attrs{html.Attr("class", "card")}, html.H2(html.Attrs{}, html.Static("Knowledge base")), html.Dl(html.Attrs{html.Attr("class", "facts")}, html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Active documents")), html.Dd(html.Attrs{}, html.Text(model.Documents))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Chunks")), html.Dd(html.Attrs{}, html.Text(model.Chunks))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Items")), html.Dd(html.Attrs{}, html.Text(model.ItemItems))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Item data version")), html.Dd(html.Attrs{}, html.If(model.ItemVersion != "", html.Text(model.ItemVersion), html.Text("not synced")))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Item data fetched")), html.Dd(html.Attrs{}, html.Text(model.ItemFetched))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Parser data version")), html.Dd(html.Attrs{}, html.Text(model.ItemDataVersion)))), html.If(len(model.Sources) > 0, html.Div(html.Attrs{html.Attr("class", "table-wrap")}, html.Table(html.Attrs{}, html.Thead(html.Attrs{}, html.Tr(html.Attrs{}, html.Th(html.Attrs{}, html.Static("Source")), html.Th(html.Attrs{}, html.Static("Documents")), html.Th(html.Attrs{}, html.Static("Newest fetch")))), html.Tbody(html.Attrs{}, html.For(model.Sources, func(source SourceView, _ int) gothic.Component {
 		return html.Tr(html.Attrs{}, html.Td(html.Attrs{}, html.Code(html.Attrs{}, html.Text(source.SourceID))), html.Td(html.Attrs{}, html.Text(source.Documents)), html.Td(html.Attrs{}, html.Text(source.Fetched)))
 	})))))), html.Div(html.Attrs{html.Attr("class", "card")}, html.H2(html.Attrs{}, html.Static("Recent ingestion runs")), html.If(len(model.Runs) > 0, html.Div(html.Attrs{html.Attr("class", "table-wrap")}, html.Table(html.Attrs{}, html.Thead(html.Attrs{}, html.Tr(html.Attrs{}, html.Th(html.Attrs{}, html.Static("Source")), html.Th(html.Attrs{}, html.Static("Started")), html.Th(html.Attrs{}, html.Static("Status")), html.Th(html.Attrs{}, html.Static("Seen")), html.Th(html.Attrs{}, html.Static("Changed")), html.Th(html.Attrs{}, html.Static("Chunks")), html.Th(html.Attrs{}, html.Static("Errors")))), html.Tbody(html.Attrs{}, html.For(model.Runs, func(run RunView, _ int) gothic.Component {
 		return html.Tr(html.Attrs{}, html.Td(html.Attrs{}, html.Code(html.Attrs{}, html.Text(run.SourceID))), html.Td(html.Attrs{}, html.Text(run.Started)), html.Td(html.Attrs{}, html.Text(run.Status)), html.Td(html.Attrs{}, html.Text(run.Seen)), html.Td(html.Attrs{}, html.Text(run.Changed)), html.Td(html.Attrs{}, html.Text(run.Chunks)), html.Td(html.Attrs{}, html.Text(run.Errors)))
-	})))), html.P(html.Attrs{html.Attr("class", "muted")}, html.Static("No ingestion runs recorded. Run sherpa ingest.")))), html.Div(html.Attrs{html.Attr("class", "card")}, html.H2(html.Attrs{}, html.Static("Backups")), html.Dl(html.Attrs{html.Attr("class", "facts")}, html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Directory")), html.Dd(html.Attrs{}, html.If(model.BackupDir != "", html.Code(html.Attrs{}, html.Text(model.BackupDir)), html.Text("disabled")))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Newest backup")), html.Dd(html.Attrs{}, html.If(model.HasBackup, html.Text(model.LastBackup), html.Text("none")))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Keep")), html.Dd(html.Attrs{}, html.Text(model.BackupKeep)))), html.If(len(model.Backups) > 0, html.Div(html.Attrs{html.Attr("class", "table-wrap")}, html.Table(html.Attrs{}, html.Thead(html.Attrs{}, html.Tr(html.Attrs{}, html.Th(html.Attrs{}, html.Static("File")), html.Th(html.Attrs{}, html.Static("Size")), html.Th(html.Attrs{}, html.Static("Written")))), html.Tbody(html.Attrs{}, html.For(model.Backups, func(item BackupView, _ int) gothic.Component {
-		return html.Tr(html.Attrs{}, html.Td(html.Attrs{}, html.Code(html.Attrs{}, html.Text(item.Name))), html.Td(html.Attrs{}, html.Text(item.Size)), html.Td(html.Attrs{}, html.Text(item.Written)))
-	})))), html.P(html.Attrs{html.Attr("class", "muted")}, html.Static("No backups found.")))), html.Div(html.Attrs{html.Attr("class", "card")}, html.H2(html.Attrs{}, html.Static("Build and configuration")), html.Dl(html.Attrs{html.Attr("class", "facts")}, html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Version")), html.Dd(html.Attrs{}, html.Text(model.Version))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Commit")), html.Dd(html.Attrs{}, html.Code(html.Attrs{}, html.Text(model.Commit)))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Built")), html.Dd(html.Attrs{}, html.Text(model.BuildTime))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Chat model")), html.Dd(html.Attrs{}, html.Code(html.Attrs{}, html.Text(model.ChatModel)))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Embedding model")), html.Dd(html.Attrs{}, html.Code(html.Attrs{}, html.Text(model.EmbeddingModel)))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Vector search")), html.Dd(html.Attrs{}, html.If(model.VectorSearch, html.Text("on"), html.Text("off")))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Item sync")), html.Dd(html.Attrs{}, html.If(model.ItemsSync, html.Text("on"), html.Text("off")))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Beta mode")), html.Dd(html.Attrs{}, html.If(model.BetaMode, html.Text("on"), html.Text("off")))))))))
+	})))), html.P(html.Attrs{html.Attr("class", "muted")}, html.Static("No ingestion runs recorded. Run sherpa ingest.")))), html.Div(html.Attrs{html.Attr("class", "card")}, html.H2(html.Attrs{}, html.Static("Build and configuration")), html.Dl(html.Attrs{html.Attr("class", "facts")}, html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Version")), html.Dd(html.Attrs{}, html.Text(model.Version))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Commit")), html.Dd(html.Attrs{}, html.Code(html.Attrs{}, html.Text(model.Commit)))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Built")), html.Dd(html.Attrs{}, html.Text(model.BuildTime))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Chat model")), html.Dd(html.Attrs{}, html.Code(html.Attrs{}, html.Text(model.ChatModel)))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Embedding model")), html.Dd(html.Attrs{}, html.Code(html.Attrs{}, html.Text(model.EmbeddingModel)))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Vector search")), html.Dd(html.Attrs{}, html.If(model.VectorSearch, html.Text("on"), html.Text("off")))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Item sync")), html.Dd(html.Attrs{}, html.If(model.ItemsSync, html.Text("on"), html.Text("off")))), html.Div(html.Attrs{}, html.Dt(html.Attrs{}, html.Static("Beta mode")), html.Dd(html.Attrs{}, html.If(model.BetaMode, html.Text("on"), html.Text("off")))))))))
 }
 
 func StatusPage() gothic.Component {

@@ -24,7 +24,6 @@ func Railway(ctx railway.Context) railway.Project {
 		"env": map[string]any{
 			"ADMIN_PASSWORD":              railway.Preserve(),
 			"ADMIN_USERNAME":              railway.Preserve(),
-			"BACKUP_DIR":                  railway.Preserve(),
 			"BOT_NAME":                    railway.Preserve(),
 			"CHAT_BUILD_MAX_TOKENS":       "1200",
 			"CHAT_CONTEXT_MESSAGES":       "6",

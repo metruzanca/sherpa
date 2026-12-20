@@ -10,7 +10,6 @@ import (
 
 	"github.com/charmbracelet/log"
 	"github.com/metruzanca/gothic"
-	"github.com/metruzanca/sherpa/internal/backup"
 	"github.com/metruzanca/sherpa/internal/kb"
 )
 
@@ -150,13 +149,6 @@ type SourceView struct {
 	Fetched   string
 }
 
-// BackupView is one backup file row.
-type BackupView struct {
-	Name    string
-	Size    string
-	Written string
-}
-
 // StatusData is everything the status page needs.
 type StatusData struct {
 	Version       string
@@ -172,16 +164,9 @@ type StatusData struct {
 	Items         ItemView
 	Runs          []RunView
 	Sources       []SourceView
-	Backups       []BackupView
-	LastBackup    string
-	HasBackup     bool
 	Warnings      []string
 	Notices       []string
 	Environment   Environment
-	BackupDir     string
-	BackupKeep    int
-
-	lastBackupAt time.Time
 }
 
 // GuildEditData is everything the guild form needs.
@@ -399,19 +384,6 @@ func (s *Server) forgetUser(ctx context.Context, id, query string) (UsageData, e
 		log.Info("admin user forgotten", "user", id)
 	}
 	return s.loadUsage(ctx, query)
-}
-
-func (s *Server) backupNow(ctx context.Context) (StatusData, error) {
-	if s.backupDir == "" {
-		return StatusData{}, gothic.BadRequest("Backups are disabled: BACKUP_DIR is empty.")
-	}
-	info, err := backup.Snapshot(ctx, s.store, s.backupDir, s.backupKeep)
-	if err != nil {
-		log.Error("admin backup failed", "err", err)
-		return StatusData{}, gothic.Internal("Backup failed. Check the logs.", err)
-	}
-	log.Info("admin backup written", "path", info.Path, "size", info.Size)
-	return s.loadStatus(ctx)
 }
 
 func (s *Server) testGuildKey(ctx context.Context, id string) (KeyTestResult, error) {
@@ -692,9 +664,6 @@ func statusModel(data StatusData) StatusModel {
 		ItemItems:       data.Items.Items,
 		Runs:            data.Runs,
 		Sources:         data.Sources,
-		Backups:         data.Backups,
-		LastBackup:      data.LastBackup,
-		HasBackup:       data.HasBackup,
 		Warnings:        data.Warnings,
 		Notices:         data.Notices,
 		BetaMode:        data.Environment.BetaMode,
@@ -702,8 +671,6 @@ func statusModel(data StatusData) StatusModel {
 		ItemsSync:       data.Environment.ItemsSync,
 		ChatModel:       data.Environment.Model,
 		EmbeddingModel:  data.Environment.EmbeddingModel,
-		BackupDir:       data.BackupDir,
-		BackupKeep:      data.BackupKeep,
 	}
 }
 

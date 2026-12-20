@@ -71,8 +71,6 @@ type Config struct {
 	Username          string
 	Password          string
 	SessionTTL        time.Duration
-	BackupDir         string
-	BackupKeep        int
 	OpenRouterBaseURL string
 	Settings          *settings.Store
 	Ingest            *settings.StatusStore
@@ -86,8 +84,6 @@ type Server struct {
 	username      string
 	password      string
 	ttl           time.Duration
-	backupDir     string
-	backupKeep    int
 	openRouterURL string
 	settings      *settings.Store
 	ingest        *settings.StatusStore
@@ -123,8 +119,6 @@ func New(cfg Config) *Server {
 		username:      strings.TrimSpace(cfg.Username),
 		password:      cfg.Password,
 		ttl:           cfg.SessionTTL,
-		backupDir:     strings.TrimSpace(cfg.BackupDir),
-		backupKeep:    cfg.BackupKeep,
 		openRouterURL: strings.TrimRight(baseURL, "/"),
 		settings:      cfg.Settings,
 		ingest:        cfg.Ingest,

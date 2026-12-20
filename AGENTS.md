@@ -48,7 +48,7 @@ A deploy is green when all three hold:
 
 Check this in Railway, normally the dashboard or the Railway MCP; use the CLI only when debugging. The admin page shows the running commit, which confirms the deploy matches the push.
 
-If startup ingest fails, wait for it to release the ingest lock, then run `ingest` inside the service, or roll back in Railway. A rollback is temporary: revert the commit and push the fix. Run `sherpa backup` before deploying a migration.
+If startup ingest fails, wait for it to release the ingest lock, then run `ingest` inside the service, or roll back in Railway. A rollback is temporary: revert the commit and push the fix.
 
 ## Ingestion
 
@@ -65,7 +65,7 @@ If startup ingest fails, wait for it to release the ingest lock, then run `inges
 
 ## Architecture
 
-- `cmd/sherpa` is the entrypoint for the bot, ingest, eval, and backup. `internal/config` holds environment config and the game profile.
+- `cmd/sherpa` is the entrypoint for the bot, ingest, and eval. `internal/config` holds environment config and the game profile.
 - Data: `internal/kb` (SQLite, FTS5, sqlite-vec, hybrid search), `internal/ingest`, `internal/retrieve`, `internal/items`, `internal/riven`, `internal/source`, `internal/sources/*`.
 - Model: `internal/llm` (OpenRouter chat and embeddings), `internal/agent` (prompt assembly, grounding, citation validation), `internal/exemplar` (style examples loaded from `curated/exemplars/`).
 - Surfaces: `internal/discord`, `internal/admin`, `internal/dashboard`, `internal/eval`.

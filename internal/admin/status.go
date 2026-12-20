@@ -6,14 +6,11 @@ import (
 	"time"
 
 	"github.com/charmbracelet/log"
-	"github.com/metruzanca/sherpa/internal/backup"
 )
 
 func (s *Server) loadStatus(ctx context.Context) (StatusData, error) {
 	data := StatusData{
 		Environment: s.environment,
-		BackupDir:   s.backupDir,
-		BackupKeep:  s.backupKeep,
 	}
 	if s.runtime != nil {
 		data.Version = s.runtime.Version
@@ -78,24 +75,6 @@ func (s *Server) loadStatus(ctx context.Context) (StatusData, error) {
 		}
 	}
 
-	if backups, err := backup.List(s.backupDir); err != nil {
-		log.Error("admin list backups failed", "err", err)
-		data.Warnings = append(data.Warnings, "Could not read the backup directory.")
-	} else {
-		for _, info := range backups {
-			data.Backups = append(data.Backups, BackupView{
-				Name:    info.Name,
-				Size:    humanBytes(info.Size),
-				Written: humanWhen(info.ModTime),
-			})
-		}
-		if len(backups) > 0 {
-			data.HasBackup = true
-			data.LastBackup = humanWhen(backups[0].ModTime)
-			data.lastBackupAt = backups[0].ModTime
-		}
-	}
-
 	data.Warnings = append(data.Warnings, s.statusWarnings(ctx, data)...)
 	if s.environment.BetaMode {
 		data.Notices = append(data.Notices, "Beta mode is on: new users get the one-time notice.")
@@ -122,13 +101,6 @@ func (s *Server) statusWarnings(ctx context.Context, data StatusData) []string {
 	}
 	if !s.environment.ItemsSync {
 		warnings = append(warnings, "Automatic item sync is disabled.")
-	}
-	if s.backupDir == "" {
-		warnings = append(warnings, "Backups are disabled: BACKUP_DIR is empty.")
-	} else if !data.HasBackup {
-		warnings = append(warnings, "No database backup exists yet.")
-	} else if time.Since(data.lastBackupAt) > 48*time.Hour {
-		warnings = append(warnings, fmt.Sprintf("The newest backup is %s old.", humanWhen(data.lastBackupAt)))
 	}
 	if len(s.password) < 12 {
 		warnings = append(warnings, "The admin password is shorter than 12 characters.")

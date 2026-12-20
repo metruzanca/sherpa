@@ -1071,21 +1071,6 @@ func (s *Store) DocumentRelatedPages(ctx context.Context, documentID string) ([]
 	return pages, nil
 }
 
-// Backup writes a consistent copy of the database.
-func (s *Store) Backup(ctx context.Context, path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("cannot create backup directory: %w", err)
-	}
-	_ = os.Remove(path)
-	quoted := strings.ReplaceAll(path, "'", "''")
-	if _, err := s.db.ExecContext(ctx, fmt.Sprintf("VACUUM INTO '%s'", quoted)); err != nil {
-		return fmt.Errorf("cannot back up database: %w", err)
-	}
-	// Backups contain guild OpenRouter keys.
-	_ = os.Chmod(path, 0o600)
-	return nil
-}
-
 // DocumentID is a stable identifier for a source document.
 func DocumentID(sourceID, externalID string) string {
 	sum := sha256.Sum256([]byte(sourceID + "\x00" + externalID))

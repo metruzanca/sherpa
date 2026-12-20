@@ -8,7 +8,6 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -572,41 +571,6 @@ func TestAdminTestKey(t *testing.T) {
 	}
 }
 
-func TestAdminBackupNow(t *testing.T) {
-	store, err := kb.Open(filepath.Join(t.TempDir(), "test.db"), 3, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	backupDir := t.TempDir()
-	server := New(Config{
-		Store:      store,
-		Username:   "admin",
-		Password:   "correct horse battery staple",
-		SessionTTL: time.Hour,
-		BackupDir:  backupDir,
-		BackupKeep: 2,
-	})
-	client := newClient(t, server)
-	client.login()
-
-	result, status, message := client.call("BackupNow")
-	if status != http.StatusOK {
-		t.Fatalf("backup status = %d (%s)", status, message)
-	}
-	model := decode[StatusModel](t, result)
-	if !model.HasBackup {
-		t.Fatalf("backup result has no backup: %+v", model)
-	}
-	entries, err := os.ReadDir(backupDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) == 0 {
-		t.Fatal("backup directory is empty")
-	}
-}
-
 func TestAdminStatusPage(t *testing.T) {
 	server, store := newTestAdmin(t)
 	client := newClient(t, server)
@@ -619,7 +583,7 @@ func TestAdminStatusPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body := client.get("/admin/status")
-	for _, want := range []string{"Knowledge base", "Recent ingestion runs", "Backups are disabled"} {
+	for _, want := range []string{"Knowledge base", "Recent ingestion runs"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("status page missing %q:\n%s", want, body)
 		}

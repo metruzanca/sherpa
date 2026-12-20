@@ -8,4 +8,4 @@ The Discord bot has no global key fallback. Each request carries the guild's key
 
 An unauthorized guild, or a guild with no stored key, gets one generic message telling it to DM the configured contact. A key that OpenRouter rejects with 401, 402, or 403 gets a separate message for an authorized guild. Mention denials are rate limited per guild.
 
-The bot does not auto-leave unauthorized guilds, so the denial message can be delivered. It logs unauthorized joins and attempts. Because keys are stored in SQLite, the database and its backups must stay private.
+The bot does not auto-leave unauthorized guilds, so the denial message can be delivered. It logs unauthorized joins and attempts. Because keys are stored in SQLite, the database must stay private.

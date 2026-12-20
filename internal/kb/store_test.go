@@ -342,20 +342,3 @@ func TestItemReleaseMigrationRepairsMissingColumn(t *testing.T) {
 		t.Fatal("item release migration did not restore the unreleased column")
 	}
 }
-
-func TestBackup(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "test.db")
-	store, err := Open(path, 3, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-
-	backup := filepath.Join(t.TempDir(), "backup.db")
-	if err := store.Backup(context.Background(), backup); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Open(backup, 3, nil); err != nil {
-		t.Fatalf("backup is not a valid database: %v", err)
-	}
-}

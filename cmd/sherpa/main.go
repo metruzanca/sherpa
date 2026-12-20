@@ -20,7 +20,6 @@ import (
 	"github.com/charmbracelet/log"
 	"github.com/metruzanca/sherpa/internal/admin"
 	"github.com/metruzanca/sherpa/internal/agent"
-	"github.com/metruzanca/sherpa/internal/backup"
 	"github.com/metruzanca/sherpa/internal/config"
 	"github.com/metruzanca/sherpa/internal/dashboard"
 	"github.com/metruzanca/sherpa/internal/discord"
@@ -76,8 +75,6 @@ func main() {
 		runRatings(os.Args[2:])
 	case "credits":
 		runCredits(os.Args[2:])
-	case "backup":
-		runBackup(os.Args[2:])
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -96,10 +93,6 @@ func runBot() {
 	profile := mustProfile(config.String("GAME_PROFILE"))
 	store := openStore(profile, config.String("DB_PATH"))
 	defer store.Close()
-
-	backupCtx, stopBackups := context.WithCancel(context.Background())
-	defer stopBackups()
-	startBackups(backupCtx, store)
 
 	// Discord uses each guild's own key, supplied per request through the
 	// context. Do not fall back to a global key here.
@@ -169,8 +162,6 @@ func runBot() {
 		Username:          config.String("ADMIN_USERNAME"),
 		Password:          config.String("ADMIN_PASSWORD"),
 		SessionTTL:        time.Duration(config.Int("ADMIN_SESSION_HOURS")) * time.Hour,
-		BackupDir:         config.String("BACKUP_DIR"),
-		BackupKeep:        config.Int("BACKUP_KEEP"),
 		OpenRouterBaseURL: config.String("OPENROUTER_BASE_URL"),
 		Settings:          ingestSettings,
 		Ingest:            ingestStatus,
@@ -1537,53 +1528,6 @@ func filterRatings(ratings []kb.ResponseRating, vote string) []kb.ResponseRating
 	return out
 }
 
-func runBackup(args []string) {
-	fs := flag.NewFlagSet("backup", flag.ExitOnError)
-	dbPath := fs.String("db", config.String("DB_PATH"), "database path")
-	dir := fs.String("dir", config.String("BACKUP_DIR"), "backup directory")
-	_ = fs.Parse(args)
-
-	store, err := kb.Open(*dbPath, config.Int("EMBEDDING_DIMENSIONS"), nil)
-	if err != nil {
-		log.Fatal("cannot open database", "err", err)
-	}
-	defer store.Close()
-
-	info, err := backup.Snapshot(context.Background(), store, *dir, config.Int("BACKUP_KEEP"))
-	if err != nil {
-		log.Fatal("backup failed", "err", err)
-	}
-	log.Info("backup written", "path", info.Path)
-}
-
-func startBackups(ctx context.Context, store *kb.Store) {
-	dir := config.String("BACKUP_DIR")
-	if dir == "" {
-		return
-	}
-	keep := config.Int("BACKUP_KEEP")
-	if err := backup.Prune(dir, keep); err != nil {
-		log.Warn("cannot prune backups", "err", err)
-	}
-	go func() {
-		ticker := time.NewTicker(24 * time.Hour)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				info, err := backup.Snapshot(ctx, store, dir, keep)
-				if err != nil {
-					log.Error("scheduled backup failed", "err", err)
-					continue
-				}
-				log.Info("scheduled backup written", "path", info.Path)
-			}
-		}
-	}()
-}
-
 // buildInfo resolves the deployed version from ldflags, Railway, and the Go
 // build metadata, in that order.
 func buildInfo() (string, string, string) {
@@ -1620,9 +1564,6 @@ func buildInfo() (string, string, string) {
 }
 
 func logStartupWarnings(store *kb.Store) {
-	if config.String("BACKUP_DIR") == "" {
-		log.Warn("backups are disabled", "reason", "BACKUP_DIR is empty")
-	}
 	if config.Bool("BETA_MODE") {
 		log.Info("beta mode is on", "note", "new users get the one-time notice")
 	}
@@ -1902,7 +1843,6 @@ Usage:
   sherpa trace [flags]       inspect or clear stored answer traces
   sherpa ratings [flags]     list rated answers
   sherpa credits             show the OpenRouter balance
-  sherpa backup [flags]      copy the SQLite database
 
 Common flags:
   -profile path          game profile (default GAME_PROFILE)
@@ -1958,8 +1898,5 @@ Guild flags:
 Trace flags:
   -id message_id         print the stored trace payload for one answer
   -recent n              list the newest traces (default 10)
-  -clear                 delete every stored trace
-
-Backup flags:
-  -dir path              backup directory`)
+  -clear                 delete every stored trace`)
 }

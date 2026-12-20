@@ -68,12 +68,6 @@ func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
 		},
 	})
 	reg.RegisterProcedure(gothic.Procedure{
-		Name: "BackupNow",
-		Run: func(ctx context.Context, args any) (any, error) {
-			return impl.BackupNow(ctx)
-		},
-	})
-	reg.RegisterProcedure(gothic.Procedure{
 		Name: "ForgetUser",
 		Bind: func(body []byte) (any, error) {
 			var arg0 string
@@ -174,11 +168,6 @@ func DeleteGuild(arg0 string) error {
 // TestGuildKey is the client-side stub for the TestGuildKey procedure.
 func TestGuildKey(arg0 string) (KeyTestResult, error) {
 	panic("gothic: TestGuildKey is a client-only procedure")
-}
-
-// BackupNow is the client-side stub for the BackupNow procedure.
-func BackupNow() (StatusModel, error) {
-	panic("gothic: BackupNow is a client-only procedure")
 }
 
 // ForgetUser is the client-side stub for the ForgetUser procedure.
