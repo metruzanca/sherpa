@@ -141,8 +141,8 @@ func TestAskEphemeral(t *testing.T) {
 	private := &discordgo.InteractionCreate{Interaction: &discordgo.Interaction{
 		Context: discordgo.InteractionContextPrivateChannel,
 	}}
-	if !askEphemeral(private) {
-		t.Fatal("private channel answers should be ephemeral")
+	if askEphemeral(private) {
+		t.Fatal("private channel answers should be visible to everyone in the DM")
 	}
 }
 

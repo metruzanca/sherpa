@@ -81,15 +81,16 @@ func commandsForScope(commands []*discordgo.ApplicationCommand, guildID string) 
 	return out
 }
 
-// askEphemeral keeps user-installed answers private in shared spaces. A DM
-// with the bot and an answer where the app is installed as a guild bot stay
-// visible, so reactions and trace work there.
+// askEphemeral keeps user-installed answers private in guild channels. Answers
+// in DMs, including user-install private channels, stay visible to everyone in
+// the conversation, and guild-installed answers stay visible so feedback and
+// trace work there.
 func askEphemeral(i *discordgo.InteractionCreate) bool {
 	if i == nil || i.Interaction == nil {
 		return true
 	}
 	switch i.Context {
-	case discordgo.InteractionContextBotDM:
+	case discordgo.InteractionContextBotDM, discordgo.InteractionContextPrivateChannel:
 		return false
 	case discordgo.InteractionContextGuild:
 		_, guildInstalled := i.AuthorizingIntegrationOwners[discordgo.ApplicationIntegrationGuildInstall]
