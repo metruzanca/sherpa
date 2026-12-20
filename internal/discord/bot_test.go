@@ -734,37 +734,3 @@ func TestStoreTurns(t *testing.T) {
 		t.Fatalf("unexpected appended turns: %+v", memory.appended)
 	}
 }
-
-func TestAnswerReactions(t *testing.T) {
-	link := messageLink(testGuildID, "chan", "123456789012345678")
-	got := answerReactions(true, link)
-	if len(got) != 3 || got[0] != traceEmoji || got[1] != thumbsUp || got[2] != thumbsDown {
-		t.Fatalf("unexpected reactions: %v", got)
-	}
-	if got := answerReactions(false, link); len(got) != 1 || got[0] != traceEmoji {
-		t.Fatalf("ratings off should seed only the trace: %v", got)
-	}
-	if got := answerReactions(true, ""); len(got) != 1 || got[0] != traceEmoji {
-		t.Fatalf("missing link should seed only the trace: %v", got)
-	}
-}
-
-func TestRatingVote(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{name: "up", in: thumbsUp, want: "up"},
-		{name: "down", in: thumbsDown, want: "down"},
-		{name: "unrelated", in: "🔥", want: ""},
-		{name: "empty", in: "", want: ""},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if got := ratingVote(test.in); got != test.want {
-				t.Fatalf("ratingVote(%q) = %q, want %q", test.in, got, test.want)
-			}
-		})
-	}
-}

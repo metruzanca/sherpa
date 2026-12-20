@@ -10,21 +10,6 @@ import (
 	"github.com/metruzanca/sherpa/internal/retrieve"
 )
 
-func TestIsTraceReaction(t *testing.T) {
-	if !isTraceReaction(&discordgo.Emoji{Name: traceEmoji}) {
-		t.Fatal("expected the unicode question mark to match")
-	}
-	if isTraceReaction(&discordgo.Emoji{ID: "123", Name: traceEmoji}) {
-		t.Fatal("a custom emoji with the same name must not match")
-	}
-	if isTraceReaction(&discordgo.Emoji{Name: "x"}) {
-		t.Fatal("an unrelated emoji must not match")
-	}
-	if isTraceReaction(nil) {
-		t.Fatal("a nil emoji must not match")
-	}
-}
-
 func TestTraceEmbedKeepsWithinLimits(t *testing.T) {
 	looked := make([]string, 0, 200)
 	subjects := make([]diagnose.Subject, 0, 200)

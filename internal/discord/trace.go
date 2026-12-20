@@ -12,7 +12,6 @@ import (
 	"github.com/metruzanca/sherpa/internal/agent"
 	"github.com/metruzanca/sherpa/internal/diagnose"
 	"github.com/metruzanca/sherpa/internal/kb"
-	"github.com/metruzanca/sherpa/internal/llm"
 	"github.com/metruzanca/sherpa/internal/retrieve"
 )
 
@@ -78,27 +77,9 @@ type traceResponse struct {
 	TotalTokens      int    `json:"total_tokens"`
 }
 
-// isTraceReaction matches the unicode question mark. A custom emoji with the
-// same name carries an ID and must not trigger a trace.
-func isTraceReaction(emoji *discordgo.Emoji) bool {
-	return emoji != nil && emoji.ID == "" && emoji.Name == traceEmoji
-}
-
-// onTraceReaction serves one trace per message. The request is throttled per
-// user and per message, because a reaction can be toggled repeatedly.
-func (b *Bot) onTraceReaction(s *discordgo.Session, r *discordgo.MessageReactionAdd) {
-	if r.GuildID == "" || r.ChannelID == "" || r.MessageID == "" || b.Retriever == nil {
-		return
-	}
-	if !allow(b.explain, r.UserID) {
-		return
-	}
-	go b.serveTrace(s, r)
-}
-
-// serveTrace replies with the stored trace for an answer. Only when no record
-// exists does it rebuild the retrieval, and it says so in the footer.
-func (b *Bot) serveTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd) {
+// serveTraceInteraction replies with the stored trace for an answer. It runs
+// from the "Why this answer?" button and is throttled per user and per message.
+func (b *Bot) serveTraceInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	if s == nil || s.State == nil || s.State.User == nil {
 		return
 	}
@@ -106,56 +87,75 @@ func (b *Bot) serveTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd) 
 	if botID == "" {
 		return
 	}
-
-	timeout := b.Config.Timeout
-	if timeout <= 0 {
-		timeout = 60 * time.Second
+	messageID := interactionMessageID(i)
+	if i.GuildID == "" || i.ChannelID == "" || messageID == "" || b.Retriever == nil {
+		b.respondInteractionError(s, i, "Trace is not available right now.")
+		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	userID := interactionUserID(i)
+	if !allow(b.explain, userID) || !allow(b.traceMessage, messageID) {
+		b.respondInteractionError(s, i, "One at a time. Try that again in a moment.")
+		return
+	}
+	message := i.Message
+	if message == nil || message.Author == nil || message.Author.ID != botID || isTraceMessage(message) {
+		b.respondInteractionError(s, i, "I can only explain my own answers.")
+		return
+	}
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseDeferredMessageUpdate,
+	}); err != nil {
+		log.Warn("cannot acknowledge trace button", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-
-	accessCtx, cancelAccess := context.WithTimeout(ctx, 2*time.Second)
-	access, ok, err := b.guildAccess(accessCtx, r.GuildID)
-	cancelAccess()
-	if err != nil || !ok {
+	var send *discordgo.MessageSend
+	stored, ok, err := b.storedTrace(ctx, messageID)
+	if err == nil && ok {
+		send = &discordgo.MessageSend{
+			Embeds:     []*discordgo.MessageEmbed{traceEmbed(stored, true)},
+			Components: traceComponents(messageID),
+		}
+	} else {
+		send = &discordgo.MessageSend{
+			Content: "No stored trace for that answer. Ask again so the search path is captured.",
+		}
+	}
+	send.Reference = &discordgo.MessageReference{
+		MessageID: messageID,
+		ChannelID: i.ChannelID,
+		GuildID:   i.GuildID,
+	}
+	send.AllowedMentions = &discordgo.MessageAllowedMentions{Parse: []discordgo.AllowedMentionType{}}
+	if _, err := s.ChannelMessageSendComplex(i.ChannelID, send); err != nil {
+		log.Warn("cannot send trace", "err", err, "guild", i.GuildID, "channel", i.ChannelID, "message", messageID)
 		return
 	}
-	member := r.Member
-	if fetched, err := s.GuildMember(r.GuildID, r.UserID); err == nil {
-		member = fetched
-	}
-	allowed, err := b.memberAllowed(r.GuildID, r.UserID, member, access.AllowedRoles)
-	if err != nil || !allowed {
-		return
-	}
-	if !allow(b.traceMessage, r.MessageID) {
-		return
-	}
-	ctx = llm.WithAPIKey(ctx, access.APIKey)
-
-	message, err := s.ChannelMessage(r.ChannelID, r.MessageID)
-	if err != nil || message == nil || message.Author == nil || message.Author.ID != botID {
-		return
-	}
-	if isTraceMessage(message) {
-		return
-	}
-
-	if stored, ok, err := b.storedTrace(ctx, r.MessageID); err == nil && ok {
-		b.sendTraceEmbed(s, r, traceEmbed(stored, true))
+	if ok {
 		log.Info("answer traced",
-			"guild", r.GuildID,
-			"channel", r.ChannelID,
-			"message", r.MessageID,
-			"user", r.UserID,
+			"guild", i.GuildID,
+			"channel", i.ChannelID,
+			"message", messageID,
+			"user", userID,
 			"stage", string(stored.Verdict.Stage),
 			"source", "stored",
 		)
-		return
 	}
+}
 
-	b.sendTraceText(s, r, "No stored trace for that answer. Ask again so the search path is captured.")
-	return
+// traceComponents puts the suggestion button on a trace message.
+func traceComponents(messageID string) []discordgo.MessageComponent {
+	return []discordgo.MessageComponent{
+		discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+			discordgo.Button{
+				Label:    "Submit correct answer",
+				Style:    discordgo.SecondaryButton,
+				CustomID: suggestionButtonPrefix + messageID,
+			},
+		}},
+	}
 }
 
 // saveTrace stores the trace for an answer message. It runs after the reply and
@@ -692,35 +692,4 @@ func embedList(items []string) string {
 		return text
 	}
 	return string(runes[:1000]) + "..."
-}
-
-func (b *Bot) sendTraceText(s *discordgo.Session, r *discordgo.MessageReactionAdd, text string) {
-	b.sendTrace(s, r, &discordgo.MessageSend{Content: text})
-}
-
-func (b *Bot) sendTraceEmbed(s *discordgo.Session, r *discordgo.MessageReactionAdd, embed *discordgo.MessageEmbed) {
-	b.sendTrace(s, r, &discordgo.MessageSend{
-		Embeds: []*discordgo.MessageEmbed{embed},
-		Components: []discordgo.MessageComponent{
-			discordgo.ActionsRow{Components: []discordgo.MessageComponent{
-				discordgo.Button{
-					Label:    "Submit correct answer",
-					Style:    discordgo.SecondaryButton,
-					CustomID: suggestionButtonPrefix + r.MessageID,
-				},
-			}},
-		},
-	})
-}
-
-func (b *Bot) sendTrace(s *discordgo.Session, r *discordgo.MessageReactionAdd, data *discordgo.MessageSend) {
-	data.Reference = &discordgo.MessageReference{
-		MessageID: r.MessageID,
-		ChannelID: r.ChannelID,
-		GuildID:   r.GuildID,
-	}
-	data.AllowedMentions = &discordgo.MessageAllowedMentions{Parse: []discordgo.AllowedMentionType{}}
-	if _, err := s.ChannelMessageSendComplex(r.ChannelID, data); err != nil {
-		log.Warn("cannot send trace", "err", err, "guild", r.GuildID, "channel", r.ChannelID, "message", r.MessageID)
-	}
 }

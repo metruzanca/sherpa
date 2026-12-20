@@ -7,14 +7,14 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
-func TestSuggestionMessageID(t *testing.T) {
-	if got, ok := suggestionMessageID("suggest:123456789012345678", suggestionButtonPrefix); !ok || got != "123456789012345678" {
+func TestComponentMessageID(t *testing.T) {
+	if got, ok := componentMessageID("suggest:123456789012345678", suggestionButtonPrefix); !ok || got != "123456789012345678" {
 		t.Fatalf("got %q, %v", got, ok)
 	}
-	if _, ok := suggestionMessageID("other:123", suggestionButtonPrefix); ok {
+	if _, ok := componentMessageID("other:123", suggestionButtonPrefix); ok {
 		t.Fatal("unrelated custom id matched")
 	}
-	if _, ok := suggestionMessageID("suggest:", suggestionButtonPrefix); ok {
+	if _, ok := componentMessageID("suggest:", suggestionButtonPrefix); ok {
 		t.Fatal("empty id matched")
 	}
 }

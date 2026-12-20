@@ -158,7 +158,7 @@ func (b *Bot) handleAsk(s *discordgo.Session, i *discordgo.InteractionCreate, ac
 			"message", i.ID,
 			"wait", b.Config.QueueWait,
 		)
-		b.respondInteractionAnswer(s, i, "I'm handling a lot of questions right now. Give me a moment and try again.", ephemeral)
+		b.respondInteractionAnswer(s, i, "I'm handling a lot of questions right now. Give me a moment and try again.", ephemeral, nil)
 		return
 	}
 
@@ -185,7 +185,7 @@ func (b *Bot) handleAsk(s *discordgo.Session, i *discordgo.InteractionCreate, ac
 		} else if llm.IsKeyError(answer.Err) {
 			message = b.keyErrorMessage()
 		}
-		b.respondInteractionAnswer(s, i, message, ephemeral)
+		b.respondInteractionAnswer(s, i, message, ephemeral, nil)
 		return
 	}
 
@@ -201,15 +201,20 @@ func (b *Bot) handleAsk(s *discordgo.Session, i *discordgo.InteractionCreate, ac
 			"agent", answer.AgentTime,
 			"tool_calls", response.ToolCalls,
 		)
-		b.respondInteractionAnswer(s, i, "I couldn't put an answer together just now. Try again in a moment.", ephemeral)
+		b.respondInteractionAnswer(s, i, "I couldn't put an answer together just now. Try again in a moment.", ephemeral, nil)
 		return
 	}
 
-	last := b.respondInteractionAnswer(s, i, response.Text, ephemeral)
-	// Reactions and trace replies only work when the answer lives in a guild
-	// channel where the bot is installed and the response is public.
-	if strings.TrimSpace(i.GuildID) != "" && !ephemeral {
-		b.registerAnswer(s, i.GuildID, i.ChannelID, prompt, last)
+	// Feedback buttons and trace replies only work when the answer lives in a
+	// guild channel where the bot is installed and the response is public.
+	buttons := strings.TrimSpace(i.GuildID) != "" && !ephemeral
+	var components []discordgo.MessageComponent
+	if buttons {
+		components = b.answerActions()
+	}
+	last := b.respondInteractionAnswer(s, i, response.Text, ephemeral, components)
+	if buttons {
+		b.registerAnswer(i.GuildID, i.ChannelID, prompt, last)
 		b.saveTrace(i.GuildID, i.ChannelID, prompt, answer.Query, answer.FactType, answer.Retrieval, answer.Trace, &response, last)
 	}
 	b.answered.Add(1)
@@ -243,8 +248,9 @@ func (b *Bot) handleAsk(s *discordgo.Session, i *discordgo.InteractionCreate, ac
 }
 
 // respondInteractionAnswer replaces the deferred thinking message with the
-// answer and sends any remaining chunks as follow-ups.
-func (b *Bot) respondInteractionAnswer(s *discordgo.Session, i *discordgo.InteractionCreate, text string, ephemeral bool) *discordgo.Message {
+// answer and sends any remaining chunks as follow-ups. Components go on the
+// last chunk.
+func (b *Bot) respondInteractionAnswer(s *discordgo.Session, i *discordgo.InteractionCreate, text string, ephemeral bool, components []discordgo.MessageComponent) *discordgo.Message {
 	chunks := chunkText(suppressLinkPreviews(text), 1990)
 	if len(chunks) > maxAskChunks {
 		chunks = chunks[:maxAskChunks]
@@ -253,12 +259,17 @@ func (b *Bot) respondInteractionAnswer(s *discordgo.Session, i *discordgo.Intera
 	var last *discordgo.Message
 	emptyMentions := &discordgo.MessageAllowedMentions{Parse: []discordgo.AllowedMentionType{}}
 	for index, chunk := range chunks {
+		lastChunk := index == len(chunks)-1
 		if index == 0 {
 			content := chunk
-			sent, err := s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{
+			edit := &discordgo.WebhookEdit{
 				Content:         &content,
 				AllowedMentions: emptyMentions,
-			})
+			}
+			if lastChunk && len(components) > 0 {
+				edit.Components = &components
+			}
+			sent, err := s.InteractionResponseEdit(i.Interaction, edit)
 			if err != nil {
 				log.Error("cannot edit ask response", "err", err, "channel", i.ChannelID)
 				params := &discordgo.WebhookParams{
@@ -267,6 +278,9 @@ func (b *Bot) respondInteractionAnswer(s *discordgo.Session, i *discordgo.Intera
 				}
 				if ephemeral {
 					params.Flags = discordgo.MessageFlagsEphemeral
+				}
+				if lastChunk && len(components) > 0 {
+					params.Components = components
 				}
 				if sent, err = s.FollowupMessageCreate(i.Interaction, true, params); err != nil {
 					log.Error("cannot send ask follow-up", "err", err, "channel", i.ChannelID)
@@ -282,6 +296,9 @@ func (b *Bot) respondInteractionAnswer(s *discordgo.Session, i *discordgo.Intera
 		}
 		if ephemeral {
 			params.Flags = discordgo.MessageFlagsEphemeral
+		}
+		if lastChunk && len(components) > 0 {
+			params.Components = components
 		}
 		sent, err := s.FollowupMessageCreate(i.Interaction, true, params)
 		if err != nil {

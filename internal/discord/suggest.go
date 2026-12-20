@@ -2,6 +2,7 @@ package discord
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -19,8 +20,13 @@ const (
 	suggestionColor        = 0x22c55e
 )
 
-// suggestionMessageID reads the answer message id out of a component custom id.
-func suggestionMessageID(customID, prefix string) (string, bool) {
+var (
+	errSuggestionUnavailable = errors.New("suggestions are not available")
+	errSuggestionNoAnswer    = errors.New("answer not found")
+)
+
+// componentMessageID reads an answer message id out of a component custom id.
+func componentMessageID(customID, prefix string) (string, bool) {
 	if !strings.HasPrefix(customID, prefix) {
 		return "", false
 	}
@@ -31,9 +37,23 @@ func suggestionMessageID(customID, prefix string) (string, bool) {
 	return id, true
 }
 
-// onMessageComponent handles the suggestion button on a trace message.
+// onMessageComponent routes answer buttons, feedback buttons, and the
+// suggestion button on a trace message. It never relies on slash commands.
 func (b *Bot) onMessageComponent(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	messageID, ok := suggestionMessageID(i.MessageComponentData().CustomID, suggestionButtonPrefix)
+	customID := i.MessageComponentData().CustomID
+	switch {
+	case customID == answerUpID || customID == answerDownID || customID == answerTraceID:
+		b.onAnswerButton(s, i, customID)
+	case strings.HasPrefix(customID, feedbackOpenPrefix):
+		b.onFeedbackButton(s, i, customID)
+	case strings.HasPrefix(customID, suggestionButtonPrefix):
+		b.onSuggestionButton(s, i, customID)
+	}
+}
+
+// onSuggestionButton opens the suggestion modal from a trace message.
+func (b *Bot) onSuggestionButton(s *discordgo.Session, i *discordgo.InteractionCreate, customID string) {
+	messageID, ok := componentMessageID(customID, suggestionButtonPrefix)
 	if !ok {
 		return
 	}
@@ -41,21 +61,34 @@ func (b *Bot) onMessageComponent(s *discordgo.Session, i *discordgo.InteractionC
 		b.respondInteractionError(s, i, "One at a time. Try that again in a moment.")
 		return
 	}
-	if !b.authorizeSuggestion(s, i) {
+	if !b.authorizeComponent(s, i) {
 		return
 	}
-	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+	if err := s.InteractionRespond(i.Interaction, feedbackModalResponse(
+		suggestionModalPrefix+messageID,
+		"Submit a correct answer",
+		"What should the answer be?",
+		"This will be posted in the channel for others to see.",
+		suggestionInputID,
+	)); err != nil {
+		log.Warn("cannot open suggestion modal", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
+	}
+}
+
+// modalResponse builds a one-input modal response.
+func feedbackModalResponse(customID, title, label, placeholder, inputID string) *discordgo.InteractionResponse {
+	return &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseModal,
 		Data: &discordgo.InteractionResponseData{
-			CustomID: suggestionModalPrefix + messageID,
-			Title:    "Submit a correct answer",
+			CustomID: customID,
+			Title:    title,
 			Components: []discordgo.MessageComponent{
 				discordgo.ActionsRow{Components: []discordgo.MessageComponent{
 					discordgo.TextInput{
-						CustomID:    suggestionInputID,
-						Label:       "What should the answer be?",
+						CustomID:    inputID,
+						Label:       label,
 						Style:       discordgo.TextInputParagraph,
-						Placeholder: "This will be posted in the channel for others to see.",
+						Placeholder: placeholder,
 						Required:    true,
 						MinLength:   3,
 						MaxLength:   suggestionMaxChars,
@@ -63,23 +96,26 @@ func (b *Bot) onMessageComponent(s *discordgo.Session, i *discordgo.InteractionC
 				}},
 			},
 		},
-	}); err != nil {
-		log.Warn("cannot open suggestion modal", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
 	}
 }
 
-// onModalSubmit saves the suggestion, confirms to the author, and posts it
-// under the trace so the channel can see it and avoid repeats.
+// onModalSubmit handles both the suggestion modal and the answer feedback
+// modal.
 func (b *Bot) onModalSubmit(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	messageID, ok := suggestionMessageID(i.ModalSubmitData().CustomID, suggestionModalPrefix)
-	if !ok {
+	customID := i.ModalSubmitData().CustomID
+	if messageID, ok := componentMessageID(customID, suggestionModalPrefix); ok {
+		b.onSuggestionSubmit(s, i, messageID)
 		return
 	}
-	if !b.authorizeSuggestion(s, i) {
-		return
+	if messageID, ok := componentMessageID(customID, feedbackModalPrefix); ok {
+		b.onFeedbackSubmit(s, i, messageID)
 	}
-	if b.Store == nil {
-		b.respondInteractionError(s, i, "Suggestions are not available right now.")
+}
+
+// onSuggestionSubmit saves the suggestion, confirms to the author, and posts
+// it under the trace so the channel can see it and avoid repeats.
+func (b *Bot) onSuggestionSubmit(s *discordgo.Session, i *discordgo.InteractionCreate, messageID string) {
+	if !b.authorizeComponent(s, i) {
 		return
 	}
 	text := strings.TrimSpace(modalValue(i.ModalSubmitData().Components, suggestionInputID))
@@ -93,10 +129,43 @@ func (b *Bot) onModalSubmit(s *discordgo.Session, i *discordgo.InteractionCreate
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	question, err := b.recordSuggestion(ctx, i, messageID, text)
+	if err != nil {
+		b.reportSuggestionError(s, i, messageID, err)
+		return
+	}
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Content: "Saved. It is posted in the channel for others to see.",
+			Flags:   discordgo.MessageFlagsEphemeral,
+		},
+	}); err != nil {
+		log.Warn("cannot confirm suggestion", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
+	}
+	author := interactionDisplayName(i)
+	if author == "" {
+		author = interactionUserName(i)
+	}
+	b.postSuggestion(s, i, question, text, author)
+	log.Info("answer suggestion",
+		"guild", i.GuildID,
+		"channel", i.ChannelID,
+		"message", messageID,
+		"user", interactionUserID(i),
+		"chars", len([]rune(text)),
+	)
+}
+
+// recordSuggestion stores one user's text for an answer and returns the
+// question it belongs to.
+func (b *Bot) recordSuggestion(ctx context.Context, i *discordgo.InteractionCreate, messageID, text string) (string, error) {
+	if b.Store == nil {
+		return "", errSuggestionUnavailable
+	}
 	question, answer := b.suggestionContext(ctx, messageID)
 	if strings.TrimSpace(question) == "" && strings.TrimSpace(answer) == "" {
-		b.respondInteractionError(s, i, "I can't find the answer this belongs to.")
-		return
+		return "", errSuggestionNoAnswer
 	}
 	author := interactionDisplayName(i)
 	if author == "" {
@@ -112,27 +181,22 @@ func (b *Bot) onModalSubmit(s *discordgo.Session, i *discordgo.InteractionCreate
 		Answer:     answer,
 		Suggestion: text,
 	}); err != nil {
+		return "", fmt.Errorf("cannot save suggestion: %w", err)
+	}
+	return question, nil
+}
+
+// reportSuggestionError maps a record failure to an ephemeral message.
+func (b *Bot) reportSuggestionError(s *discordgo.Session, i *discordgo.InteractionCreate, messageID string, err error) {
+	switch {
+	case errors.Is(err, errSuggestionUnavailable):
+		b.respondInteractionError(s, i, "Suggestions are not available right now.")
+	case errors.Is(err, errSuggestionNoAnswer):
+		b.respondInteractionError(s, i, "I can't find the answer this belongs to.")
+	default:
 		log.Error("cannot save suggestion", "err", err, "guild", i.GuildID, "message", messageID, "user", interactionUserID(i))
 		b.respondInteractionError(s, i, "I couldn't save that. Try again in a moment.")
-		return
 	}
-	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-		Type: discordgo.InteractionResponseChannelMessageWithSource,
-		Data: &discordgo.InteractionResponseData{
-			Content: "Saved. It is posted in the channel for others to see.",
-			Flags:   discordgo.MessageFlagsEphemeral,
-		},
-	}); err != nil {
-		log.Warn("cannot confirm suggestion", "err", err, "guild", i.GuildID, "channel", i.ChannelID)
-	}
-	b.postSuggestion(s, i, question, text, author)
-	log.Info("answer suggestion",
-		"guild", i.GuildID,
-		"channel", i.ChannelID,
-		"message", messageID,
-		"user", interactionUserID(i),
-		"chars", len([]rune(text)),
-	)
 }
 
 // postSuggestion replies under the trace message. If the trace is gone, it
@@ -173,9 +237,9 @@ func (b *Bot) suggestionContext(ctx context.Context, messageID string) (string, 
 	return "", ""
 }
 
-// authorizeSuggestion applies the same gate as a normal Discord entry point:
+// authorizeComponent applies the same gate as a normal Discord entry point:
 // an authorized guild, its key, and an allowed member role.
-func (b *Bot) authorizeSuggestion(s *discordgo.Session, i *discordgo.InteractionCreate) bool {
+func (b *Bot) authorizeComponent(s *discordgo.Session, i *discordgo.InteractionCreate) bool {
 	if interactionFromBot(i) {
 		return false
 	}
